@@ -1,0 +1,1 @@
+export default {content:['./resources/**/*.blade.php','./resources/**/*.vue','./resources/**/*.js'],theme:{extend:{colors:{hivad:{gold:'#F3CB42',base:'#111215',panel:'#1B1D22'}},fontFamily:{sans:['Vazirmatn','Tahoma','sans-serif']}}},plugins:[]};
