@@ -1,0 +1,38 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\{AcademyAttempt,AcademyLesson,AcademyProgress,MembershipPackage,WalletEntry};
+use App\Services\AcademyService;
+use Illuminate\Http\Request;
+
+class AcademyController {
+    public function show(Request $r,AcademyService $s){
+        $u=$r->user();$s->assertMember($u);$order=$s->order($u);
+        $lessons=$order&&$order->snapshot['training']?AcademyLesson::where('published',true)->orderBy('position')->orderBy('id')->get():collect();
+        $done=AcademyProgress::where('user_id',$u->id)->pluck('lesson_id');
+        $attempt=AcademyAttempt::where('user_id',$u->id)->latest('id')->first();
+        return response()->json(['packages'=>MembershipPackage::where('active',true)->orderBy('price')->get(),
+            'order'=>$order,'lessons'=>$lessons,'completed_ids'=>$done,'progress'=>$s->progress($u),
+            'attempt'=>$attempt?$s->attemptData($attempt,true):null,'approved'=>$s->approved($u),
+            'market_access'=>$s->marketAccess($u),'gift_balance'=>$s->giftBalance($u),'demo'=>$s->demo()]);
+    }
+    public function purchase(Request $r,AcademyService $s){
+        $d=$r->validate(['package_id'=>'required|integer|min:1','expected_price'=>'required|integer|min:0','confirm'=>'accepted']);
+        return response()->json(['order'=>$s->purchase($r->user(),(int)$d['package_id'],(int)$d['expected_price'])]);
+    }
+    public function complete(Request $r,AcademyLesson $lesson,AcademyService $s){
+        $s->complete($r->user(),$lesson->id);return response()->json(['progress'=>$s->progress($r->user())]);
+    }
+    public function start(Request $r,AcademyService $s){
+        $r->validate(['acknowledged'=>'accepted']);return response()->json(['attempt'=>$s->attemptData($s->start($r->user(),true),true)]);
+    }
+    public function submit(Request $r,int $attempt,AcademyService $s){
+        $d=$r->validate(['answers'=>'required|array|max:100','answers.*'=>'required|integer|min:0|max:3']);
+        // Request data must be interpreted as integer selections, never scores.
+        $answers=array_map(fn($v)=>(int)$v,$d['answers']);
+        return response()->json(['attempt'=>$s->attemptData($s->submit($r->user(),$attempt,$answers))]);
+    }
+    public function wallet(Request $r,AcademyService $s){
+        $u=$r->user();$s->assertMember($u);
+        return response()->json(['gift_balance'=>$s->giftBalance($u),'entries'=>WalletEntry::where('user_id',$u->id)->latest('id')->paginate(20),'demo'=>$s->demo()]);
+    }
+}

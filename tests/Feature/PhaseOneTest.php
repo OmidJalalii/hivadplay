@@ -44,7 +44,7 @@ class PhaseOneTest extends TestCase {
     }
     public function test_admin_creates_and_updates_allowed_user():void{
         $admin=$this->account(['role'=>'admin']);$this->actingAs($admin);
-        $payload=['name'=>'عضو جدید','mobile'=>'+989120000992','role'=>'member','membership_level'=>2,'active'=>true];
+        $payload=['name'=>'عضو جدید','mobile'=>'+989120000992','role'=>'member','membership_level'=>1,'active'=>true];
         $id=$this->postJson('/api/v1/admin/users',$payload)->assertCreated()->assertJsonPath('user.mobile','09120000992')->json('user.id');
         $this->postJson('/api/v1/admin/users',$payload)->assertUnprocessable();
         $payload['active']=false;
@@ -80,3 +80,4 @@ class PhaseOneTest extends TestCase {
         $this->postJson('/api/v1/auth/verify',['code'=>$sent['code']])->assertOk();
     }
 }
+

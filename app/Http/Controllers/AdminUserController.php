@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Models\MembershipOrder;
 use App\Support\IranianMobile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,11 @@ class AdminUserController {
     private function validated(Request $r,?User $u=null):array{
         if(is_string($r->input('mobile')))$r->merge(['mobile'=>IranianMobile::normalize($r->input('mobile'))]);
         $d=$r->validate(['name'=>'required|string|max:100','mobile'=>['required','regex:/^09[0-9]{9}$/D',Rule::unique('users','mobile')->ignore($u?->id)],'role'=>['required',Rule::in(User::ROLES)],'membership_level'=>'required|integer|in:1,2','active'=>'required|boolean']);
-        if($d['role']!=='member')$d['membership_level']=1;
+        // Phase 02: membership elevation only through reviewed academy workflow.
+        if($u&&$d['role']!==$u->role&&MembershipOrder::where('user_id',$u->id)->exists())throw ValidationException::withMessages(['role'=>'نقش حساب دارای پکیج قابل تغییر نیست؛ برای توقف دسترسی حساب را غیرفعال کنید.']);
+        $expected=($u&&$u->role==='member'&&$d['role']==='member')?$u->membership_level:1;
+        if($d['role']==='member'&&(int)$d['membership_level']!==$expected)throw ValidationException::withMessages(['membership_level'=>'ارتقای سطح فقط از مسیر ارزیابی آکادمی انجام می‌شود.']);
+        $d['membership_level']=$expected;
         return $d;
     }
     public function store(Request $r){
@@ -30,7 +35,8 @@ class AdminUserController {
     public function update(Request $r,User $user){
         $d=$this->validated($r,$user);
         if($user->id===$r->user()->id&&(!$d['active']||$d['role']!=='admin'))throw ValidationException::withMessages(['role'=>'نمی‌توانید دسترسی مدیریتی حساب فعلی را حذف کنید.']);
-        $u=DB::transaction(function()use($d,$r,$user){$u=User::whereKey($user->id)->lockForUpdate()->firstOrFail();$before=$u->only(['role','active','membership_level']);$u->update($d);AuditLog::create(['actor_id'=>$r->user()->id,'subject_id'=>$u->id,'action'=>'user.updated','metadata'=>['before'=>$before,'after'=>$u->only(['role','active','membership_level'])]]);return $u;});
+        $u=DB::transaction(function()use($d,$r,$user){$u=User::whereKey($user->id)->lockForUpdate()->firstOrFail();$before=$u->only(['role','active','membership_level']);if($u->role!==$d['role']&&MembershipOrder::where('user_id',$u->id)->exists())throw ValidationException::withMessages(['role'=>'نقش حساب دارای پکیج قابل تغییر نیست.']);$d['membership_level']=($u->role==='member'&&$d['role']==='member')?$u->membership_level:1;$u->update($d);AuditLog::create(['actor_id'=>$r->user()->id,'subject_id'=>$u->id,'action'=>'user.updated','metadata'=>['before'=>$before,'after'=>$u->only(['role','active','membership_level'])]]);return $u;});
         return response()->json(['user'=>$u->publicData()]);
     }
 }
+

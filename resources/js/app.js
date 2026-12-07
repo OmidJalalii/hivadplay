@@ -5,5 +5,7 @@ import '@fontsource/vazirmatn/600.css';
 import '@fontsource/vazirmatn/700.css';
 import '@fontsource/vazirmatn/800.css';
 import '../css/app.css';
+import '../css/academy.css';
 import App from './App.vue';
 createApp(App).mount('#app');
+
