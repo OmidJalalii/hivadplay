@@ -56,7 +56,7 @@ final class AcademyService {
                 $progress=$this->progress($u);
                 if(!$progress['total']||$progress['completed']!==$progress['total'])$this->fail('ابتدا همه درس‌های منتشرشده را تکمیل کنید.');
             }
-            $questions=AcademyQuestion::where('published',true)->orderBy('id')->get();
+            $questions=AcademyQuestion::where('published',true)->orderBy('id')->limit(100)->get();
             if($questions->count()<3)$this->fail('آزمون هنوز آماده نیست.');
             $snapshot=$questions->map(fn($q)=>['id'=>$q->id,'prompt'=>$q->prompt,'options'=>$q->options,'correct_index'=>$q->correct_index])->values()->all();
             return AcademyAttempt::create(['user_id'=>$u->id,'order_id'=>$order->id,'status'=>'in_progress','snapshot'=>$snapshot,'pass_mark'=>70,'expires_at'=>now()->addMinutes(30)]);
@@ -107,6 +107,7 @@ final class AcademyService {
     }
     public function attemptData(AcademyAttempt $a,bool $includeQuestions=false):array {
         $out=$a->only(['id','status','score','pass_mark','expires_at','submitted_at','reviewed_at','review_note']);
+        if($a->status==='in_progress'&&!$a->expires_at->isFuture())$out['status']='expired';
         if($includeQuestions&&$a->status==='in_progress'&&$a->expires_at->isFuture())$out['questions']=array_map(fn($q)=>['id'=>$q['id'],'prompt'=>$q['prompt'],'options'=>$q['options']],$a->snapshot);
         return $out;
     }

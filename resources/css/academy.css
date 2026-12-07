@@ -2,3 +2,5 @@
 @media(max-width:1100px){.package-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.academy-banner{padding:22px 18px;gap:12px}.academy-emblem{width:65px;height:65px;border-radius:17px;box-shadow:0 0 0 8px #f3cb4209}.academy-emblem>svg:first-child{width:36px;height:36px}.emblem-star{width:15px;height:15px}.academy-banner h2{font-size:24px}.academy-banner p{font-size:12px}.package-grid,.lesson-layout{grid-template-columns:1fr}.package-card{padding:18px}.package-card h3{min-height:0}.academy-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.academy-metrics strong{font-size:14px}.academy-metrics>div{padding:11px}.lesson-body{padding:16px}.lesson-text{font-size:13px}.academy-tabs{gap:6px}.academy-tab{font-size:11px;padding:9px}.academy-admin-row{flex-wrap:wrap;gap:8px}.academy-admin-row>div:first-child{flex-basis:100%}.academy-admin-row .edit-btn{margin-right:auto}.checkout-total{flex-wrap:wrap}.question-card{padding:10px}.answer-row{padding:10px}.academy-editor .form-grid{grid-template-columns:1fr}}
 
+
+.version-track i{width:20%}

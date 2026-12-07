@@ -21,7 +21,7 @@ async function purchase(){if(!selected.value||!confirm.value)return;const p=sele
 async function complete(){if(!lesson.value)return;await perform(()=>api('/academy/lessons/'+lesson.value.id+'/complete','POST',{}),'پیشرفت درس ثبت شد.');}
 async function start(){if(!ack.value)return;await perform(async()=>{await api('/academy/exam/start','POST',{acknowledged:true});answers.value={};},'آزمون آغاز شد.');}
 async function submit(){if(!canSubmit.value)return;await perform(async()=>{await api('/academy/exam/'+attempt.value.id+'/submit','POST',{answers:answers.value});answers.value={};},'پاسخ‌ها ثبت شدند. نتیجه در همین صفحه نمایش داده می‌شود.');}
-onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>clearInterval(timer));
+onMounted(()=>{load().then(()=>{if(data.value)emit('updated');});timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>clearInterval(timer));
 </script>
 <template>
  <section class="academy-banner">
