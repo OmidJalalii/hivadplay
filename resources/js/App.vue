@@ -16,6 +16,7 @@ const AdminProduction=defineAsyncComponent(()=>import('./components/AdminProduct
 const MemberClub=defineAsyncComponent(()=>import('./components/MemberClub.vue'));
 const AdminClub=defineAsyncComponent(()=>import('./components/AdminClub.vue'));
 const AdminOperations=defineAsyncComponent(()=>import('./components/AdminOperations.vue'));
+const MemberNotices=defineAsyncComponent(()=>import('./components/MemberNotices.vue'));
 const AdminMemberDetail=defineAsyncComponent(()=>import('./components/AdminMemberDetail.vue'));
 const MemberHome=defineAsyncComponent(()=>import('./components/MemberHome.vue'));
 const MemberJourney=defineAsyncComponent(()=>import('./components/MemberJourney.vue'));
@@ -140,7 +141,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    <div class="sidebar-bottom"><div v-if="isAdmin" class="version-card"><div class="version-top"><span class="live-dot"></span> {{demo?'نسخه نمایشی':'سامانه'}}</div><div class="version-track"><i></i></div><small>نسخه پیش از انتشار عمومی</small></div><button class="nav-item logout" @click="logout"><LogOut :size="19"/><span>خروج از حساب</span></button></div>
   </aside>
   <section class="main-shell">
-   <header v-if="isMember" class="play-header"><a href="#/dashboard" class="play-brand" aria-label="خانه هیواد پلی"><Brand/></a><nav class="play-desktop-nav" aria-label="مسیرهای من"><a v-for="m in memberNav" :key="m.id" :href="'#/'+m.id" :class="{active:page===m.id||(page==='stages'&&m.id==='portfolio')}" :aria-current="page===m.id?'page':undefined"><component :is="m.icon" :size="19"/><span>{{m.id==='academy'?'مسیر ورود':m.id==='market'?'کشف بازی‌ها':m.label}}</span></a></nav><div class="play-header-end"><span v-if="demo" class="play-demo">نسخه آزمایشی</span><a href="#/profile" class="play-account" aria-label="حساب من"><div class="avatar">{{initials}}</div></a></div></header>
+   <header v-if="isMember" class="play-header"><a href="#/dashboard" class="play-brand" aria-label="خانه هیواد پلی"><Brand/></a><nav class="play-desktop-nav" aria-label="مسیرهای من"><a v-for="m in memberNav" :key="m.id" :href="'#/'+m.id" :class="{active:page===m.id||(page==='stages'&&m.id==='portfolio')}" :aria-current="page===m.id?'page':undefined"><component :is="m.icon" :size="19"/><span>{{m.id==='academy'?'مسیر ورود':m.id==='market'?'کشف بازی‌ها':m.label}}</span></a></nav><div class="play-header-end"><MemberNotices v-if="isMember" @auth-error="handleAuthError"/><span v-if="demo" class="play-demo">نسخه آزمایشی</span><a href="#/profile" class="play-account" aria-label="حساب من"><div class="avatar">{{initials}}</div></a></div></header>
    <header v-else class="topbar"><div class="top-title"><button class="icon-btn menu-btn" aria-label="باز کردن منو" @click="mobileMenu=true"><Menu :size="24"/></button><div><div class="breadcrumb">هیواد پلی <ChevronLeft :size="12"/> {{isAdmin?'مدیریت':'فضای شخصی'}}</div><h1>{{title}}</h1></div></div>
     <div class="header-actions"><span v-if="demo" class="demo-pill"><span class="dot"></span> آزمایشی</span><a class="header-profile" href="#/profile"><div class="avatar">{{initials}}</div><span class="profile-label"><b>{{user.name}}</b><small>{{roleLabel}}</small></span><ChevronLeft :size="15"/></a></div>
    </header>

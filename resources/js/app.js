@@ -19,3 +19,5 @@ import '../css/operations.css';
 import App from './App.vue';
 createApp(App).mount('#app');
 
+
+import '../css/notices.css';

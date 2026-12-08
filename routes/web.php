@@ -15,6 +15,7 @@ use App\Http\Controllers\ProjectFinanceController;
 use App\Http\Controllers\ProductionReportController;
 use App\Http\Controllers\ClubController;
 use App\Http\Controllers\AdminOperationsController;
+use App\Http\Controllers\MemberNoticeController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','app');Route::view('/login','app');
 Route::prefix('api/v1')->group(function(){
@@ -72,8 +73,16 @@ Route::prefix('api/v1')->group(function(){
         Route::get('/club/leaderboard',[ClubController::class,'leaderboard'])->middleware('throttle:30,1');
         Route::put('/club/visibility',[ClubController::class,'visibility'])->middleware('throttle:10,1');
         Route::get('/projects/{project}/club',[ClubController::class,'project'])->whereNumber('project');
+        Route::get('/notifications',[MemberNoticeController::class,'index']);
+        Route::post('/notifications/sync',[MemberNoticeController::class,'sync'])->middleware('throttle:12,1');
+        Route::post('/notifications/read-all',[MemberNoticeController::class,'markAll']);
+        Route::post('/notifications/{id}/read',[MemberNoticeController::class,'mark'])->whereNumber('id');
+        Route::put('/notifications/preferences',[MemberNoticeController::class,'preferences']);
         Route::middleware('admin')->prefix('admin')->group(function(){
             Route::get('/club',[ClubController::class,'overview']);
+            Route::get('/announcements',[MemberNoticeController::class,'targets'])->middleware('throttle:30,1');
+            Route::post('/announcements/preview',[MemberNoticeController::class,'preview'])->middleware('throttle:20,1');
+            Route::post('/announcements',[MemberNoticeController::class,'send'])->middleware('throttle:5,1');
             Route::get('/chat',[StageChatController::class,'adminIndex']);
             Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
             Route::get('/dashboard',[DashboardController::class,'admin']);

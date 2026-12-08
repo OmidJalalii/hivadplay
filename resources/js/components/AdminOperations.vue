@@ -2,6 +2,7 @@
 import {ref,onMounted} from 'vue';
 import {ArrowLeft,RefreshCw,ClipboardList,Users,Gamepad2,Wallet,ShieldCheck} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
+import AdminAnnouncements from './AdminAnnouncements.vue';
 const emit=defineEmits(['auth-error']);const data=ref(null),busy=ref(false),error=ref('');
 const statuses={open:'باز',upcoming:'آینده',full:'تکمیل ظرفیت',paused:'متوقف',closed:'پایان‌یافته',draft:'پیش‌نویس'};
 async function load(){if(busy.value)return;busy.value=true;error.value='';try{data.value=await api('/admin/operations');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
@@ -30,6 +31,7 @@ onMounted(load);
     <a href="#/admin-academy"><small>ارزش سفارش‌های صوری</small><b>{{fa(data.metrics.demo_order_value)}} تومان</b></a>
     <div><small>از هدیه / شارژ صوری</small><b>{{fa(data.metrics.gift)}} / {{fa(data.metrics.cash)}} تومان</b></div>
    </div><div class="ops-market-status"><a v-for="(label,k) in statuses" :key="k" href="#/admin-market">{{label}} <b>{{fa(data.metrics.market_status[k])}}</b></a></div></section>
+   <AdminAnnouncements @auth-error="e=>emit('auth-error',e)"/>
    <section class="panel ops-policies"><div class="panel-head"><div><h3>قوانین و سیاست‌ها</h3><p>مرجع تنظیمات موجود و تصمیم‌های باز کسب‌وکار</p></div><ShieldCheck :size="21"/></div>
     <a href="#/admin-academy"><div><b>پکیج‌ها، قیمت، محتوای آموزشی و آزمون</b><small>ویرایش از بخش آکادمی؛ سفارش‌های قبلی ثابت می‌مانند.</small></div><ArrowLeft :size="17"/></a>
     <a href="#/admin-market"><div><b>فصل‌ها، ظرفیت، شرایط مشارکت و نقشه راه</b><small>تغییرات تابع کنترل تعهدات قبلی پروژه است.</small></div><ArrowLeft :size="17"/></a>
