@@ -29,7 +29,7 @@ final class StageService {
    'roadmap'=>!empty($p->roadmap)
   ];
   $deadline=$season&&$season->closes_at->lt($p->closes_at)?$season->closes_at:$p->closes_at;
-  return ['market_status'=>$status,'checks'=>$checks,'ready'=>!$p->paused&&!in_array(false,$checks,true),'closes_at'=>$deadline?->toIso8601String()];
+  return ['market_status'=>$status,'funded'=>$funded,'funding_floor'=>$p->funding_floor,'eligible_members'=>$eligible,'required_members'=>7,'checks'=>$checks,'ready'=>!$p->paused&&!in_array(false,$checks,true),'closes_at'=>$deadline?->toIso8601String()];
  }
  public function initialize(User $admin,int $projectId):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);
