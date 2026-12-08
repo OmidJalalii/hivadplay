@@ -1,0 +1,61 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\{ProjectStage,User};
+use App\Services\StageChatService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class StageChatController {
+ public function index(Request $r,int $stage,StageChatService $s){
+  $d=$r->validate(['before'=>'nullable|integer|min:1']);return response()->json($s->payload(ProjectStage::findOrFail($stage),$r->user(),isset($d['before'])?(int)$d['before']:null));
+ }
+ public function send(Request $r,int $stage,StageChatService $s){
+  $d=$r->validate(['body'=>'required|string|max:2000','reply_to_id'=>'nullable|integer|min:1','request_key'=>'required|uuid']);
+  $body=trim($d['body']);if($body==='')$s->fail('متن پیام خالی است.');
+  $id=$s->locked($stage,function($p)use($r,$s,$d,$body){
+   $u=User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();$s->read($u,$p);
+   $old=DB::table('stage_messages')->where('user_id',$u->id)->where('request_key',$d['request_key'])->first();
+   if($old){if((int)$old->project_stage_id!==$p->id||$old->body!==$body||($old->reply_to_id??null)!=($d['reply_to_id']??null))$s->fail('شناسه ارسال قبلاً استفاده شده است.');return (int)$old->id;}
+   $s->write($u,$p);if(!empty($d['reply_to_id'])){$reply=$s->message($p,(int)$d['reply_to_id']);if($reply->hidden_at)$s->fail('پیام مورد پاسخ در دسترس نیست.');}
+   return DB::table('stage_messages')->insertGetId(['project_stage_id'=>$p->id,'user_id'=>$u->id,'reply_to_id'=>$d['reply_to_id']??null,'request_key'=>$d['request_key'],'body'=>$body,'created_at'=>now(),'updated_at'=>now()]);
+  });$s->notify($stage);return response()->json(['id'=>$id],201);
+ }
+ public function react(Request $r,int $stage,int $message,StageChatService $s){
+  $d=$r->validate(['reaction'=>'required|in:helpful,disagree,none']);
+  $s->locked($stage,function($p)use($r,$s,$d,$message){$u=User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();$s->write($u,$p);$m=$s->message($p,$message,true);abort_if($m->hidden_at||$m->user_id==$u->id,422,'واکنش به این پیام مجاز نیست.');
+   $q=DB::table('stage_message_reactions')->where('stage_message_id',$message)->where('user_id',$u->id);
+   if($d['reaction']==='none')$q->delete();else DB::table('stage_message_reactions')->updateOrInsert(['stage_message_id'=>$message,'user_id'=>$u->id],['reaction'=>$d['reaction'],'created_at'=>now(),'updated_at'=>now()]);
+  });$s->notify($stage);return response()->json(['ok'=>true]);
+ }
+ public function circle(Request $r,int $stage,StageChatService $s){
+  $d=$r->validate(['option_id'=>'present|nullable|integer|min:1']);
+  $s->locked($stage,function($p)use($r,$s,$d){$u=User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();$s->write($u,$p);abort_if($u->isAdmin(),403);$id=$d['option_id'];
+   if($id===null)DB::table('stage_circles')->where('project_stage_id',$p->id)->where('user_id',$u->id)->delete();
+   else{abort_unless($p->options()->whereKey($id)->where('approved',true)->exists(),422,'گزینه نامعتبر است.');DB::table('stage_circles')->updateOrInsert(['project_stage_id'=>$p->id,'user_id'=>$u->id],['stage_option_id'=>$id,'created_at'=>now(),'updated_at'=>now()]);}
+  });$s->notify($stage);return response()->json(['ok'=>true]);
+ }
+ public function report(Request $r,int $stage,int $message,StageChatService $s){
+  $d=$r->validate(['reason'=>'required|string|max:500']);
+  $s->locked($stage,function($p)use($r,$s,$d,$message){$u=$r->user();$s->read($u,$p);$m=$s->message($p,$message,true);abort_if($m->hidden_at||$m->user_id==$u->id,422);
+   DB::table('stage_message_reports')->insertOrIgnore(['stage_message_id'=>$message,'user_id'=>$u->id,'reason'=>trim($d['reason']),'created_at'=>now(),'updated_at'=>now()]);
+  });return response()->json(['ok'=>true]);
+ }
+ public function adminIndex(Request $r){
+  $d=$r->validate(['stage_id'=>'nullable|integer|min:1','reported'=>'nullable|boolean']);
+  $q=DB::table('stage_messages as m')->join('users as u','u.id','=','m.user_id')->join('project_stages as s','s.id','=','m.project_stage_id')->join('game_projects as p','p.id','=','s.game_project_id')->select('m.id','m.project_stage_id','m.body','m.created_at','m.hidden_at','m.hidden_reason','u.name','p.title as project_title','s.title as stage_title')
+   ->selectSub(DB::table('stage_message_reports as r')->selectRaw('count(*)')->whereColumn('r.stage_message_id','m.id')->whereNull('r.resolved_at'),'pending_reports');
+  if(!empty($d['stage_id']))$q->where('m.project_stage_id',$d['stage_id']);if(!empty($d['reported']))$q->whereExists(fn($r)=>$r->selectRaw('1')->from('stage_message_reports as r')->whereColumn('r.stage_message_id','m.id')->whereNull('r.resolved_at'));
+  $rows=$q->orderByDesc('m.id')->paginate(30)->through(function($m){$m->reports=DB::table('stage_message_reports')->where('stage_message_id',$m->id)->whereNull('resolved_at')->get(['id','reason']);return $m;});
+  return response()->json(['messages'=>$rows,'stages'=>DB::table('project_stages as s')->join('game_projects as p','p.id','=','s.game_project_id')->select('s.id','s.title','p.title as project_title')->orderByDesc('s.id')->get(),'pending_reports'=>DB::table('stage_message_reports')->whereNull('resolved_at')->count()]);
+ }
+ public function moderate(Request $r,int $stage,int $message,StageChatService $s){
+  $d=$r->validate(['action'=>'required|in:hide,restore,dismiss_reports','reason'=>'required|string|max:500']);
+  $s->locked($stage,function($p)use($r,$s,$d,$message){$u=$r->user();$m=$s->message($p,$message,true);$changes=['updated_at'=>now()];
+   if($d['action']==='hide')$changes+=['hidden_at'=>now(),'hidden_by'=>$u->id,'hidden_reason'=>$d['reason']];
+   if($d['action']==='restore')$changes+=['hidden_at'=>null,'hidden_by'=>null,'hidden_reason'=>null];
+   if($d['action']!=='dismiss_reports')DB::table('stage_messages')->where('id',$m->id)->update($changes);
+   DB::table('stage_message_reports')->where('stage_message_id',$m->id)->whereNull('resolved_at')->update(['resolved_at'=>now(),'resolved_by'=>$u->id,'updated_at'=>now()]);
+   $s->audit($u,$p,'moderated',['message_id'=>$m->id,'action'=>$d['action'],'reason'=>$d['reason']]);
+  });$s->notify($stage);return response()->json(['ok'=>true]);
+ }
+}
