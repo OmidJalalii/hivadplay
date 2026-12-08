@@ -10,6 +10,7 @@ import Market from './components/Market.vue';
 import AdminMarket from './components/AdminMarket.vue';
 import Portfolio from './components/Portfolio.vue';
 import StageWorkspace from './components/StageWorkspace.vue';
+import AdminChat from './components/AdminChat.vue';
 import MemberHome from './components/MemberHome.vue';
 import MemberJourney from './components/MemberJourney.vue';
 import {api,fa,dateFa,roleNames} from './api';
@@ -25,24 +26,24 @@ const isMember=computed(()=>user.value?.role==='member');
 const roleLabel=computed(()=>roleNames[user.value?.role]||'عضو');
 const level=computed(()=>user.value?.membership_level||1);
 const initials=computed(()=>user.value?.name?.trim().slice(0,1)||'ه');
-const adminNav=[{id:'dashboard',label:'نمای کلی',icon:LayoutDashboard},{id:'users',label:'مدیریت کاربران',icon:Users},{id:'admin-academy',label:'مدیریت آکادمی و پکیج‌ها',icon:GraduationCap},{id:'admin-market',label:'فصل‌ها و بازی‌ها',icon:Store},{id:'admin-stages',label:'سطح‌ساز پروژه',icon:Layers3},{id:'profile',label:'حساب کاربری',icon:UserRound}];
+const adminNav=[{id:'dashboard',label:'نمای کلی',icon:LayoutDashboard},{id:'users',label:'مدیریت کاربران',icon:Users},{id:'admin-academy',label:'مدیریت آکادمی و پکیج‌ها',icon:GraduationCap},{id:'admin-market',label:'فصل‌ها و بازی‌ها',icon:Store},{id:'admin-stages',label:'سطح‌ساز پروژه',icon:Layers3},{id:'admin-chat',label:'مدیریت گفتگوها',icon:MessagesSquare},{id:'profile',label:'حساب کاربری',icon:UserRound}];
 const memberNav=computed(()=>[{id:'dashboard',label:'خانه',icon:LayoutDashboard},...(isMember.value?(Number(level.value)>=2?[{id:'market',label:'بازار بازی‌ها',icon:Store},{id:'portfolio',label:'بازی‌های من',icon:Gamepad2},{id:'wallet',label:'کیف پول',icon:Wallet}]:[{id:'academy',label:'آکادمی و ارزیابی',icon:GraduationCap}]):[]),{id:'profile',label:'حساب من',icon:UserRound}]);
 const modules=[
  {label:'گفت‌وگوها',icon:MessagesSquare,phase:6,desc:'جامعه تخصصی بازی‌سازی'},
  {label:'مرکز شفافیت',icon:FileText,phase:8,desc:'پیشرفت و مستندات'},
  {label:'باشگاه صاحبان بازی',icon:Trophy,phase:9,desc:'سبد بازی‌ها و افتخارات'}
 ];
-const adminModules=[{label:'مدیریت گفتگوها',icon:MessagesSquare,phase:6},{label:'امور مالی و تسویه',icon:Wallet,phase:7},{label:'تولید و گزارش‌ها',icon:FileText,phase:8},{label:'رتبه‌بندی',icon:Trophy,phase:9}];
+const adminModules=[{label:'امور مالی و تسویه',icon:Wallet,phase:7},{label:'تولید و گزارش‌ها',icon:FileText,phase:8},{label:'رتبه‌بندی',icon:Trophy,phase:9}];
 const demoAccounts=[{mobile:'09120000001',label:'مدیر کل'},{mobile:'09120000002',label:'مدیر تولید'},{mobile:'09120000003',label:'مدیر مالی'},{mobile:'09120000004',label:'فراگیر'},{mobile:'09120000005',label:'عضو تأییدشده'},{mobile:'09120000006',label:'حساب غیرفعال'}];
 const journey=[{n:1,title:'آغاز مسیر',desc:'آموزش و شناخت صنعت',icon:BookOpen},{n:2,title:'ورود به بازار',desc:'تأیید صلاحیت',icon:ShieldCheck},{n:3,title:'خلق یک بازی',desc:'انتخاب و تصمیم‌گیری',icon:Gamepad2},{n:4,title:'صاحب مشارکت',desc:'انتشار و درآمد',icon:Trophy}];
-const title=computed(()=>page.value==='stages'?'مسیر خلق بازی':page.value==='admin-stages'?'مدیریت سطح‌ساز':page.value==='market'?'بازار فصلی بازی‌ها':page.value==='portfolio'?'بازی‌های من':page.value==='admin-market'?'مدیریت فصل‌ها و بازی‌ها':page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
+const title=computed(()=>page.value==='admin-chat'?'مدیریت گفتگوها':page.value==='stages'?'مسیر خلق بازی':page.value==='admin-stages'?'مدیریت سطح‌ساز':page.value==='market'?'بازار فصلی بازی‌ها':page.value==='portfolio'?'بازی‌های من':page.value==='admin-market'?'مدیریت فصل‌ها و بازی‌ها':page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
 const stats=[{label:'کل کاربران',key:'total',icon:Users,kind:'gold'},{label:'حساب فعال',key:'active',icon:CheckCircle2,kind:'green'},{label:'فراگیران',key:'learners',icon:GraduationCap,kind:'blue'},{label:'اعضای تأییدشده',key:'approved',icon:ShieldCheck,kind:'gold'}];
 function toast(text){notice.value=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.value='',4000);}
 function go(p){window.location.hash='/'+p;syncPage();}
 function syncPage(){
  const requested=window.location.hash.replace(/^#\/?/,'')||'dashboard';
  if(!user.value){page.value='login';return;}
- const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-stages']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages']:[])];
+ const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-stages','admin-chat']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages']:[])];
  const next=allowed.includes(requested)?requested:'dashboard';
  page.value=next;mobileMenu.value=false;
  if(requested!==next)window.history.replaceState(null,'','#/'+next);
@@ -119,7 +120,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    </form>
    <div class="secure-note"><LockKeyhole :size="14"/> ورود فقط برای شماره‌های تعریف‌شده توسط مدیریت</div>
    <details v-if="demo" class="demo-accounts" open><summary>حساب‌های تست <ChevronLeft :size="15"/></summary><div v-for="a in demoAccounts" :key="a.mobile" class="account-row"><span>{{a.label}}</span><button class="text-btn" type="button" dir="ltr" @click="chooseDemo(a)">{{a.mobile}}</button></div></details>
-   <footer class="login-footer">آینده پردازان هیواد <span>نسخه آزمایشی · فاز ۵.۱</span></footer>
+   <footer class="login-footer">آینده پردازان هیواد <span>نسخه آزمایشی · فاز ۶</span></footer>
   </div></section>
  </main>
  <div v-else class="app-shell" :class="{'play-shell':isMember}">
@@ -129,7 +130,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    <div class="workspace-label"><div class="workspace-icon"><component :is="isAdmin?Shield:Gamepad2" :size="18"/></div><div><b>{{isAdmin?'فضای مدیریت':'فضای اعضا'}}</b><small>{{roleLabel}}</small></div></div>
    <p class="nav-caption">فضای کاری</p><nav aria-label="منوی اصلی"><a v-for="m in (isAdmin?adminNav:memberNav)" :key="m.id" :href="'#/'+m.id" class="nav-item" :class="{selected:page===m.id}" :aria-current="page===m.id?'page':undefined"><component :is="m.icon" :size="19"/><span>{{m.label}}</span><ChevronLeft v-if="page===m.id" :size="14"/></a></nav>
    <p v-if="isAdmin" class="nav-caption">نقشه توسعه <span>فازهای آینده</span></p><div v-if="isAdmin" class="locked-nav"><div v-for="m in adminModules" :key="m.label" class="nav-item locked" :title="'در فاز '+m.phase+' فعال می‌شود'"><component :is="m.icon" :size="17"/><span>{{m.label}}</span><LockKeyhole :size="13"/></div></div>
-   <div class="sidebar-bottom"><div v-if="isAdmin" class="version-card"><div class="version-top"><span class="live-dot"></span> فاز ۵.۱ · محیط {{demo?'آزمایشی':'سامانه'}}</div><div class="version-track"><i></i></div><small>شورا و تصمیم‌گیری بازی‌ها</small></div><button class="nav-item logout" @click="logout"><LogOut :size="19"/><span>خروج از حساب</span></button></div>
+   <div class="sidebar-bottom"><div v-if="isAdmin" class="version-card"><div class="version-top"><span class="live-dot"></span> فاز ۶ · محیط {{demo?'آزمایشی':'سامانه'}}</div><div class="version-track"><i></i></div><small>شورا و تصمیم‌گیری بازی‌ها</small></div><button class="nav-item logout" @click="logout"><LogOut :size="19"/><span>خروج از حساب</span></button></div>
   </aside>
   <section class="main-shell">
    <header v-if="isMember" class="play-header"><a href="#/dashboard" class="play-brand" aria-label="خانه هیواد پلی"><Brand/></a><nav class="play-desktop-nav" aria-label="مسیرهای من"><a v-for="m in memberNav" :key="m.id" :href="'#/'+m.id" :class="{active:page===m.id||(page==='stages'&&m.id==='portfolio')}" :aria-current="page===m.id?'page':undefined"><component :is="m.icon" :size="19"/><span>{{m.id==='academy'?'مسیر ورود':m.id==='market'?'کشف بازی‌ها':m.label}}</span></a></nav><div class="play-header-end"><span v-if="demo" class="play-demo">نسخه آزمایشی</span><a href="#/profile" class="play-account" aria-label="حساب من"><div class="avatar">{{initials}}</div></a></div></header>
@@ -148,7 +149,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
       <section class="panel"><div class="panel-head"><div><h3>ترکیب نقش‌ها</h3><p>توزیع واقعی کاربران سامانه</p></div><ChartPie :size="21" class="muted"/></div><RoleChart v-if="dash" :roles="dash.roles"/><div v-else class="empty-state">در انتظار داده‌ها</div><div v-if="dash" class="chart-legend"><span>غیرفعال: <b>{{fa(dash.counts.inactive)}}</b></span><span>کل: <b>{{fa(dash.counts.total)}}</b></span></div></section>
       <section class="panel"><div class="panel-head"><div><h3>آخرین رویدادها</h3><p>سوابق ثبت‌شده سامانه</p></div><Activity :size="21" class="muted"/></div><div v-if="!dash?.activities?.length" class="empty-state">هنوز رویدادی ثبت نشده است.</div><div v-for="a in dash?.activities||[]" :key="a.id" class="activity-row"><div class="activity-icon"><component :is="a.action==='auth.login'?ShieldCheck:Users" :size="17"/></div><div><b>{{activityName(a.action)}}</b><small>{{a.actor_name||'سامانه'}} · {{a.subject_name||'—'}}</small></div><time>{{dateFa(a.created_at)}}</time></div></section>
      </div>
-     <section class="panel"><div class="panel-head"><div><h3>مسیر ساخت سامانه</h3><p>امکانات هر فاز بعد از پیاده‌سازی فعال خواهند شد.</p></div><span class="status-tag success">فاز ۵ · فعال</span></div><div class="module-grid"><div v-for="m in adminModules" :key="m.label" class="module-card"><div class="module-top"><component :is="m.icon" :size="22"/><LockKeyhole :size="14"/></div><b>{{m.label}}</b><small>فاز {{fa(m.phase)}} · برنامه توسعه</small></div></div></section>
+     <section class="panel"><div class="panel-head"><div><h3>مسیر ساخت سامانه</h3><p>امکانات هر فاز بعد از پیاده‌سازی فعال خواهند شد.</p></div><span class="status-tag success">فاز ۶ · فعال</span></div><div class="module-grid"><div v-for="m in adminModules" :key="m.label" class="module-card"><div class="module-top"><component :is="m.icon" :size="22"/><LockKeyhole :size="14"/></div><b>{{m.label}}</b><small>فاز {{fa(m.phase)}} · برنامه توسعه</small></div></div></section>
     </template>
     <MemberHome v-else-if="page==='dashboard'&&isMember" :name="user.name" @auth-error="handleAuthError"/>
     <template v-else-if="page==='dashboard'">
@@ -175,6 +176,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <AdminMarket v-else-if="page==='admin-market'&&isAdmin" @auth-error="handleAuthError"/>
     <MemberJourney v-else-if="page==='stages'&&isMember" @auth-error="handleAuthError"/>
     <StageWorkspace v-else-if="page==='admin-stages'&&isAdmin" :admin="true" @auth-error="handleAuthError"/>
+    <AdminChat v-else-if="page==='admin-chat'&&isAdmin" @auth-error="handleAuthError"/>
     <template v-else-if="page==='profile'"><section class="panel profile-panel"><div class="profile-cover"><div class="avatar huge">{{initials}}</div><div><div class="eyebrow">{{roleLabel}}</div><h2>{{user.name}}</h2><span class="status-tag success"><span class="dot"></span> حساب فعال</span></div></div><div class="profile-info"><div><small>شماره موبایل</small><b dir="ltr">{{user.mobile}}</b></div><div><small>نقش</small><b>{{roleLabel}}</b></div><div><small>سطح عضویت</small><b>{{isMember?'سطح '+fa(level):'—'}}</b></div><div><small>آخرین ورود</small><b>{{dateFa(user.last_login_at)}}</b></div><div><small>تاریخ ایجاد حساب</small><b>{{dateFa(user.created_at)}}</b></div></div><div class="hint justify"><ShieldCheck :size="17"/> تغییر شماره از طریق مدیریت و ارتقای سطح عضویت از مسیر آکادمی انجام می‌شود.</div><button class="btn subtle" @click="logout"><LogOut :size="18"/> خروج امن</button></section></template>
     <footer class="app-footer"><span>آینده پردازان هیواد · نوآوری در مسیر آینده</span><span>HIVAD PLAY V2 / PHASE 05.1</span></footer>
    </main>
