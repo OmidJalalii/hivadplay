@@ -47,7 +47,7 @@ const stats=[{label:'کل کاربران',key:'total',icon:Users,kind:'gold'},{l
 function toast(text){notice.value=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.value='',4000);}
 function go(p){window.location.hash='/'+p;syncPage();}
 function syncPage(){
- const requested=window.location.hash.replace(/^#\/?/,'')||'dashboard';
+ const requested=window.location.hash.replace(/^#\/?/,'').split('?')[0]||'dashboard';
  if(!user.value){page.value='login';return;}
  const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-stages','admin-chat','finance','production','admin-club']:[]),...(isProduction.value?['production']:[]),...(isFinance.value?['finance']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages','club']:[])];
  const next=allowed.includes(requested)?requested:'dashboard';
