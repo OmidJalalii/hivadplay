@@ -1,0 +1,79 @@
+import {test,expect} from '@playwright/test';
+
+// These are browser UI contract tests, not server authorization tests.
+// All member/staff responses in the mock tests are synthetic and confined to
+// Playwright's page.route; there is no application-side authentication shortcut.
+const packages=[
+ {id:1,title:'آموزش صرف',description:'آشنایی',price:3000000,gift:0,training:true,market:false},
+ {id:2,title:'آموزش + عضویت بازار',description:'مسیر کامل',price:5000000,gift:5000000,training:true,market:true,featured:true},
+ {id:3,title:'عضویت بازار',description:'ارزیابی',price:8000000,gift:5000000,training:false,market:true}
+];
+const roadmap=[{title:'انتخاب ایده',days:4,description:'مرحله نمونه'}];
+const game=(id,title)=>({id,title,description:'پروژه نمونه مرورگر',genre:'پازل',art:'puzzle',minimum:1000000,capacity:30000000,funding_floor:12000000,max_percent:15,duration_days:45,risk:'medium',risk_notes:'بدون تضمین درآمد',roadmap,status:'open',remaining:30000000,personal_amount:0,season:{title:'فصل آزمایشی'},opens_at:'2020-01-01T00:00:00Z',closes_at:'2099-01-01T00:00:00Z'});
+const sampleGames=[game(101,'بازی نمونه نخست'),game(102,'بازی نمونه دوم')];
+const paginate=data=>({data,current_page:1,last_page:1,total:data.length});
+function errors(page){const messages=[];page.on('pageerror',e=>messages.push(e.message));return messages;}
+async function fit(page){await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBe(true);}
+async function shot(page,info,name){await info.attach(name,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});}
+async function mock(page,{verified=false,exam=false}={}){
+ const user={id:700,name:'عضو نمونه',role:'member',active:true,membership_level:verified?2:1,created_at:'2026-01-01T00:00:00Z'};
+ const order=verified||exam?{id:700,paid_at:'2026-01-01T00:00:00Z',snapshot:packages[1]}:null;
+ const academy={packages,order,lessons:[],completed_ids:[],progress:{total:exam?2:0,completed:exam?2:0,percent:exam?100:0},attempt:exam?{id:70,status:'in_progress',score:null,expires_at:'2099-01-01T00:00:00Z',questions:[{id:1,prompt:'سؤال نمونه اول',options:['الف','ب','ج','د']},{id:2,prompt:'سؤال نمونه دوم',options:['یک','دو','سه','چهار']}]}:null,approved:verified,market_access:verified,gift_balance:5000000,demo:true};
+ const projects=sampleGames.map(g=>({id:g.id,title:g.title,roadmap:g.roadmap,stages:[]}));
+ const portfolio={projects:sampleGames.map(g=>({project:g,investment:{amount:1000000,created_at:'2026-01-01T00:00:00Z'}})),total:2000000};
+ const fixtures={'/config':{demo:true},'/me':{user},'/academy':academy,'/portfolio':portfolio,'/stages':{projects},'/market':{market_access:true,demo:true,server_time:new Date().toISOString(),balances:{available_balance:5000000,gift_balance:5000000,cash_balance:0},seasons:[],projects:paginate(sampleGames)},'/club':{eligible:true,profile:{alias:null,visible:false},rank_enabled:verified,badges:[{code:'qualified',title:'نشان شایستگی',description:'ارزیابی',earned:verified}],stats:{completed_stages:0,completed_councils:0,distinct_helpful_peers:0}}};
+ await page.route('**/api/v1/**',async route=>{
+  const path=new URL(route.request().url()).pathname.replace('/api/v1','');
+  const response=fixtures[path];
+  if(route.request().method()!=='GET'||!response)return route.fulfill({status:403,json:{message:'Outside UI fixture scope'}});
+  return route.fulfill({json:response});
+ });
+}
+test('real public entrance renders on desktop and mobile',async({page},info)=>{
+ const err=errors(page);
+ for(const width of [1440,390,360]){
+  await page.setViewportSize({width,height:900});await page.goto('/');
+  await expect(page.locator('#mobile')).toBeVisible();await expect(page.locator('.login-card')).toBeVisible();await fit(page);
+  await shot(page,info,'entrance-'+width);
+ }
+ expect(err).toEqual([]);
+});
+test('mock learner sees a focused entry journey, no admin sidebar',async({page},info)=>{
+ const err=errors(page);await page.setViewportSize({width:390,height:844});await mock(page);await page.goto('/');
+ await expect(page.locator('.member-home')).toBeVisible();await expect(page.locator('.sidebar')).toHaveCount(0);await expect(page.locator('.play-bottom-nav')).toBeVisible();
+ await page.getByRole('button',{name:'شروع مسیر'}).click();
+ await expect(page.locator('.package-card')).toHaveCount(3);
+ await page.locator('.package-card').filter({hasText:'آموزش + عضویت بازار'}).getByRole('button',{name:'انتخاب پکیج'}).click();
+ await expect(page.locator('.package-card')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'ثبت پرداخت آزمایشی'})).toBeDisabled();
+ await page.locator('.checkout-panel input[type=checkbox]').check();
+ await expect(page.getByRole('button',{name:'ثبت پرداخت آزمایشی'})).toBeEnabled();
+ await fit(page);await shot(page,info,'entry-checkout-mobile');expect(err).toEqual([]);
+});
+test('mock exam shows one question at a time and preserves answer while navigating',async({page},info)=>{
+ const err=errors(page);await mock(page,{exam:true});await page.goto('/#/academy');
+ await expect(page.locator('.question-card')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'سؤال بعدی'})).toBeDisabled();
+ await page.locator('.question-card input[type=radio]').nth(1).check();await page.getByRole('button',{name:'سؤال بعدی'}).click();
+ await expect(page.locator('.question-card legend')).toHaveText('سؤال نمونه دوم');await expect(page.getByRole('button',{name:'ثبت نهایی آزمون'})).toBeDisabled();
+ await page.getByRole('button',{name:'قبلی',exact:true}).click();await expect(page.locator('.question-card input[type=radio]').nth(1)).toBeChecked();
+ await shot(page,info,'exam-one-question');expect(err).toEqual([]);
+});
+test('mock member keeps the selected game after refresh; extra sections stay collapsed',async({page},info)=>{
+ const err=errors(page);await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});await page.goto('/#/portfolio');
+ await page.locator('.hp-game-tile').filter({hasText:'بازی نمونه دوم'}).getByRole('button',{name:'ورود به مسیر بازی'}).click();
+ await expect(page).toHaveURL(/#\/stages\?project=102/);await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ await page.reload();await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);
+ await shot(page,info,'game-journey-mobile');
+ await page.goto('/#/stages?project=999');await expect(page.getByText('این بازی در مسیر شما نیست.',{exact:true})).toBeVisible();
+ await page.goto('/#/admin-market');await expect(page.locator('.member-home')).toBeVisible();expect(err).toEqual([]);
+});
+test('mock market separates list and detail and shows risk before confirmation',async({page},info)=>{
+ const err=errors(page);await mock(page,{verified:true});await page.goto('/#/market');
+ await expect(page.locator('.game-card')).toHaveCount(2);
+ await page.locator('.game-card').first().getByRole('button',{name:'کشف این بازی'}).click();
+ await expect(page.locator('.game-grid')).toHaveCount(0);await expect(page.locator('.market-detail')).toContainText('بدون تضمین درآمد');
+ await shot(page,info,'market-detail-desktop');
+ await page.getByRole('button',{name:'بازگشت به بازار'}).click();await expect(page.locator('.game-card')).toHaveCount(2);expect(err).toEqual([]);
+});
