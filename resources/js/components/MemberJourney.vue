@@ -11,12 +11,13 @@ import ProductionReports from './ProductionReports.vue';
 import ProjectClub from './ProjectClub.vue';
 const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),clock=ref(Date.now());let key=requestKey(),timer,seq=0;
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const action=computed(()=>stageAction(stage.value));const done=computed(()=>project.value?.stages.filter(s=>s.status==='completed')||[]);const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&stage.value?.membership?.status!=='active'&&stage.value?.quote?.allowed);
-function pick(p){selected.value=p.id;ack.value=false;notice.value='';key=requestKey();}
-async function load(){const id=++seq;try{const r=await api('/stages');if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length)pick(projects.value.find(p=>p.id===selected.value)||projects.value[0]);loaded.value=true;error.value='';}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}}
+function pick(p){if(!p)return;selected.value=p.id;ack.value=false;notice.value='';key=requestKey();const hash='#/stages?project='+p.id;if(window.location.hash!==hash)window.history.replaceState(null,'',hash);}
+function syncSelection(){const id=takeRequestedProject();if(id!==selected.value){selected.value=id;load();}}
+async function load(){const id=++seq;try{const r=await api('/stages');if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length){if(selected.value!==null){error.value='این بازی در مسیر شما نیست.';loaded.value=true;return;}pick(projects.value[0]);}loaded.value=true;error.value='';}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}}
 function remaining(v){if(!v||!Number.isFinite(Date.parse(v)))return 'در انتظار تعیین زمان';const n=Math.max(0,Math.floor((Date.parse(v)-clock.value)/60000));return fa(Math.floor(n/60))+' ساعت و '+fa(n%60)+' دقیقه';}
 async function join(){if(!canJoin.value||!ack.value||busy.value)return;busy.value=true;error.value='';try{await api('/stages/'+stage.value.id+'/join','POST',{amount:stage.value.quote.required,request_key:key,confirm:true});notice.value='ورود شما به این مرحله ثبت شد.';ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 watch(()=>stage.value?.id,()=>{ack.value=false;key=requestKey();});
-onMounted(()=>{selected.value=takeRequestedProject();load();timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&Math.floor(clock.value/1000)%30===0)load();},1000);});onBeforeUnmount(()=>{clearInterval(timer);seq++;});
+onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);load();timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&Math.floor(clock.value/1000)%30===0)load();},1000);});onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('hashchange',syncSelection);seq++;});
 </script>
 <template>
  <div class="member-experience">
