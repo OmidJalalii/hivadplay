@@ -5,26 +5,25 @@ import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
 import {openStageChatSocket} from '../stageChatSocket';
 const props=defineProps({stage:{type:Object,required:true}});const emit=defineEmits(['auth-error']);
-const opened=ref(false),data=ref(null),messages=ref([]),draft=ref(''),reply=ref(null),error=ref(''),busy=ref(false),live=ref(false),older=ref(false),reporting=ref(null),reason=ref(''),notice=ref(''),list=ref(null);
+const opened=ref(false),data=ref(null),messages=ref([]),draft=ref(''),reply=ref(null),error=ref(''),busy=ref(false),live=ref(false),older=ref(false),reporting=ref(null),reason=ref(''),notice=ref(''),list=ref(null),historyBefore=ref(null);
 let stopSocket=null,poller=null,refreshTimer=null,disposed=false,sequence=0,key=requestKey(),socketKey='';
 const base=computed(()=>'/stages/'+props.stage.id+'/chat');
 const phaseLabel=computed(()=>data.value?.can_write?'گفت‌وگو باز است':'فقط خواندنی');
 const visible=computed(()=>messages.value.length>0);
-function scheduleRefresh(){if(disposed||!opened.value)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>load(),180);}
+function scheduleRefresh(){if(disposed||!opened.value)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>load(historyBefore.value),180);}
 function scrollDown(){nextTick(()=>{if(list.value)list.value.scrollTop=list.value.scrollHeight;});}
 function attach(config){
  const k=config?JSON.stringify(config):'';
  if(k===socketKey)return;stopSocket?.();socketKey=k;
  stopSocket=config?openStageChatSocket(config,scheduleRefresh,v=>{live.value=v;}):null;
 }
-async function load(before=null){
+async function load(before=historyBefore.value){
  const seq=++sequence;
  try{
   const r=await api(base.value+(before?'?before='+before:''));
   if(disposed||!opened.value||seq!==sequence)return;
   const previous=messages.value,nearEnd=!list.value||list.value.scrollHeight-list.value.scrollTop-list.value.clientHeight<100;
-  if(before){messages.value=[...r.messages,...previous];older.value=r.has_more;}
-  else{messages.value=r.messages;older.value=r.has_more;}
+  messages.value=r.messages;older.value=r.has_more;historyBefore.value=before;
   data.value=r;error.value='';attach(r.socket);
   if(!before&&(!previous.length||nearEnd))scrollDown();
  }catch(e){if(disposed||seq!==sequence)return;error.value=e.message;if([401,403].includes(e.status)){messages.value=[];data.value=null;stopSocket?.();socketKey='';emit('auth-error',e);}}
@@ -32,7 +31,7 @@ async function load(before=null){
 function toggle(){
  opened.value=!opened.value;
  if(opened.value){load();poller=setInterval(()=>{if(!busy.value)load();},15000);}
- else{clearInterval(poller);clearTimeout(refreshTimer);stopSocket?.();stopSocket=null;socketKey='';sequence++;messages.value=[];data.value=null;}
+ else{clearInterval(poller);clearTimeout(refreshTimer);stopSocket?.();stopSocket=null;socketKey='';sequence++;messages.value=[];data.value=null;historyBefore.value=null;}
 }
 function onDraft(){key=requestKey();}
 async function perform(fn,success){
@@ -42,7 +41,7 @@ async function perform(fn,success){
 async function send(){
  if(!data.value?.can_write||!draft.value.trim()||busy.value)return;
  const body=draft.value.trim(),replyId=reply.value?.id||null;
- if(await perform(()=>api(base.value,'POST',{body,reply_to_id:replyId,request_key:key}),'پیام ثبت شد.')){draft.value='';reply.value=null;key=requestKey();scrollDown();}
+ if(await perform(()=>api(base.value,'POST',{body,reply_to_id:replyId,request_key:key}),'پیام ثبت شد.')){draft.value='';reply.value=null;key=requestKey();historyBefore.value=null;await load(null);scrollDown();}
 }
 async function react(m,r){if(!data.value?.can_write||m.mine||m.hidden)return;await perform(()=>api(base.value+'/'+m.id+'/reaction','POST',{reaction:m.my_reaction===r?'none':r}));}
 function beginReply(m){if(!data.value?.can_write||m.hidden)return;reply.value=m;key=requestKey();}
@@ -58,7 +57,7 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
    <p v-if="data&&!data.can_write" class="hp-note">در این بازه پیام‌های قبلی قابل مطالعه‌اند؛ ارسال پیام در بازه مذاکره برای اعضای فعال باز می‌شود.</p>
    <div v-if="error" class="error-box" role="alert">{{error}}</div><p v-if="notice" class="hp-note" role="status">{{notice}}</p>
    <div ref="list" class="chat-stream" aria-label="پیام‌های اتاق">
-    <button v-if="older" class="text-btn chat-older" @click="load(messages[0]?.id)">پیام‌های قدیمی‌تر</button>
+    <div class="chat-history-actions"><button v-if="historyBefore" class="text-btn chat-older" @click="load(null)">بازگشت به تازه‌ترین پیام‌ها</button><button v-if="older" class="text-btn chat-older" @click="load(messages[0]?.id)">پیام‌های قدیمی‌تر</button></div>
     <p v-if="!data&&!error" class="hp-note">در حال دریافت پیام‌ها...</p><p v-else-if="data&&!visible" class="chat-empty">هنوز گفت‌وگویی ثبت نشده است.</p>
     <article v-for="m in messages" :key="m.id" class="chat-message" :class="{mine:m.mine,hidden:m.hidden}">
      <div v-if="m.hidden" class="hp-note">پیام توسط مدیریت پنهان شده است.</div>
