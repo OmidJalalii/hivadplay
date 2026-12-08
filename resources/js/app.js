@@ -11,6 +11,7 @@ import '../css/stages.css';
 import '../css/council.css';
 import '../css/member-experience.css';
 import '../css/stage-chat.css';
+import '../css/finance.css';
 import App from './App.vue';
 createApp(App).mount('#app');
 
