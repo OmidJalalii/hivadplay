@@ -12,6 +12,7 @@ use App\Http\Controllers\AdminStageController;
 use App\Http\Controllers\CouncilController;
 use App\Http\Controllers\StageChatController;
 use App\Http\Controllers\ProjectFinanceController;
+use App\Http\Controllers\ProductionReportController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','app');Route::view('/login','app');
 Route::prefix('api/v1')->group(function(){
@@ -53,6 +54,17 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/projects/{project}/entries/{entry}/reverse',[ProjectFinanceController::class,'reverse'])->whereNumber('project')->whereNumber('entry');
             Route::post('/projects/{project}/exits/{exit}/review',[ProjectFinanceController::class,'reviewExit'])->whereNumber('project')->whereNumber('exit');
             Route::post('/projects/{project}/scenario',[ProjectFinanceController::class,'scenario'])->whereNumber('project');
+        });
+        Route::get('/projects/{project}/reports',[ProductionReportController::class,'member'])->whereNumber('project');
+        Route::get('/projects/{project}/reports/{report}/media/{media}',[ProductionReportController::class,'image'])->whereNumber('project')->whereNumber('report')->whereNumber('media');
+        Route::prefix('production')->group(function(){
+            Route::get('/projects',[ProductionReportController::class,'projects']);
+            Route::get('/projects/{project}/reports',[ProductionReportController::class,'staff'])->whereNumber('project');
+            Route::post('/projects/{project}/reports',[ProductionReportController::class,'create'])->whereNumber('project');
+            Route::put('/projects/{project}/reports/{report}',[ProductionReportController::class,'update'])->whereNumber('project')->whereNumber('report');
+            Route::post('/projects/{project}/reports/{report}/publish',[ProductionReportController::class,'publish'])->whereNumber('project')->whereNumber('report');
+            Route::post('/projects/{project}/reports/{report}/media',[ProductionReportController::class,'upload'])->whereNumber('project')->whereNumber('report')->middleware('throttle:20,1');
+            Route::delete('/projects/{project}/reports/{report}/media/{media}',[ProductionReportController::class,'deleteMedia'])->whereNumber('project')->whereNumber('report')->whereNumber('media');
         });
         Route::middleware('admin')->prefix('admin')->group(function(){
             Route::get('/chat',[StageChatController::class,'adminIndex']);
