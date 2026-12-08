@@ -11,6 +11,7 @@ use App\Http\Controllers\StageController;
 use App\Http\Controllers\AdminStageController;
 use App\Http\Controllers\CouncilController;
 use App\Http\Controllers\StageChatController;
+use App\Http\Controllers\ProjectFinanceController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','app');Route::view('/login','app');
 Route::prefix('api/v1')->group(function(){
@@ -41,6 +42,18 @@ Route::prefix('api/v1')->group(function(){
         Route::post('/stages/{stage}/chat/{message}/reaction',[StageChatController::class,'react'])->whereNumber('stage')->whereNumber('message')->middleware('throttle:60,1');
         Route::post('/stages/{stage}/chat/{message}/report',[StageChatController::class,'report'])->whereNumber('stage')->whereNumber('message')->middleware('throttle:10,1');
         Route::post('/stages/{stage}/chat/circle',[StageChatController::class,'circle'])->whereNumber('stage')->middleware('throttle:20,1');
+        Route::get('/projects/{project}/finance',[ProjectFinanceController::class,'member'])->whereNumber('project');
+        Route::post('/projects/{project}/finance/exit',[ProjectFinanceController::class,'exitRequest'])->whereNumber('project')->middleware('throttle:10,1');
+        Route::post('/projects/{project}/finance/exit/{exit}/cancel',[ProjectFinanceController::class,'cancelExit'])->whereNumber('project')->whereNumber('exit')->middleware('throttle:10,1');
+        Route::prefix('finance')->group(function(){
+            Route::get('/projects',[ProjectFinanceController::class,'projects']);
+            Route::get('/projects/{project}',[ProjectFinanceController::class,'detail'])->whereNumber('project');
+            Route::post('/projects/{project}/entries',[ProjectFinanceController::class,'draft'])->whereNumber('project');
+            Route::post('/projects/{project}/entries/{entry}/review',[ProjectFinanceController::class,'review'])->whereNumber('project')->whereNumber('entry');
+            Route::post('/projects/{project}/entries/{entry}/reverse',[ProjectFinanceController::class,'reverse'])->whereNumber('project')->whereNumber('entry');
+            Route::post('/projects/{project}/exits/{exit}/review',[ProjectFinanceController::class,'reviewExit'])->whereNumber('project')->whereNumber('exit');
+            Route::post('/projects/{project}/scenario',[ProjectFinanceController::class,'scenario'])->whereNumber('project');
+        });
         Route::middleware('admin')->prefix('admin')->group(function(){
             Route::get('/chat',[StageChatController::class,'adminIndex']);
             Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
