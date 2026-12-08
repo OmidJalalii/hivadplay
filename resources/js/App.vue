@@ -6,6 +6,9 @@ import RoleChart from './components/RoleChart.vue';
 import Academy from './components/Academy.vue';
 import AdminAcademy from './components/AdminAcademy.vue';
 import WalletPage from './components/Wallet.vue';
+import Market from './components/Market.vue';
+import AdminMarket from './components/AdminMarket.vue';
+import Portfolio from './components/Portfolio.vue';
 import {api,fa,dateFa,roleNames} from './api';
 
 const user=ref(null),booting=ref(true),demo=ref(false),page=ref('dashboard'),mobileMenu=ref(false);
@@ -19,26 +22,25 @@ const isMember=computed(()=>user.value?.role==='member');
 const roleLabel=computed(()=>roleNames[user.value?.role]||'عضو');
 const level=computed(()=>user.value?.membership_level||1);
 const initials=computed(()=>user.value?.name?.trim().slice(0,1)||'ه');
-const adminNav=[{id:'dashboard',label:'نمای کلی',icon:LayoutDashboard},{id:'users',label:'مدیریت کاربران',icon:Users},{id:'admin-academy',label:'مدیریت آکادمی و پکیج‌ها',icon:GraduationCap},{id:'profile',label:'حساب کاربری',icon:UserRound}];
-const memberNav=computed(()=>[{id:'dashboard',label:'داشبورد من',icon:LayoutDashboard},...(isMember.value?[{id:'academy',label:'آکادمی و ارزیابی',icon:GraduationCap},{id:'wallet',label:'کیف پول',icon:Wallet}]:[]),{id:'profile',label:'پروفایل من',icon:UserRound}]);
+const adminNav=[{id:'dashboard',label:'نمای کلی',icon:LayoutDashboard},{id:'users',label:'مدیریت کاربران',icon:Users},{id:'admin-academy',label:'مدیریت آکادمی و پکیج‌ها',icon:GraduationCap},{id:'admin-market',label:'فصل‌ها و بازی‌ها',icon:Store},{id:'profile',label:'حساب کاربری',icon:UserRound}];
+const memberNav=computed(()=>[{id:'dashboard',label:'داشبورد من',icon:LayoutDashboard},...(isMember.value?[{id:'academy',label:'آکادمی و ارزیابی',icon:GraduationCap},{id:'market',label:'بازار بازی‌ها',icon:Store},{id:'portfolio',label:'بازی‌های من',icon:Gamepad2},{id:'wallet',label:'کیف پول',icon:Wallet}]:[]),{id:'profile',label:'پروفایل من',icon:UserRound}]);
 const modules=[
- {label:'بازار بازی‌ها',icon:Store,phase:3,desc:'کشف فرصت‌های فصل'},
  {label:'اتاق تصمیم‌گیری',icon:Vote,phase:5,desc:'انتخاب مسیر خلق بازی'},
  {label:'گفت‌وگوها',icon:MessagesSquare,phase:6,desc:'جامعه تخصصی بازی‌سازی'},
  {label:'مرکز شفافیت',icon:FileText,phase:8,desc:'پیشرفت و مستندات'},
  {label:'باشگاه صاحبان بازی',icon:Trophy,phase:9,desc:'سبد بازی‌ها و افتخارات'}
 ];
-const adminModules=[{label:'فصل‌ها و بازی‌ها',icon:Gamepad2,phase:3},{label:'سطح‌ساز پروژه',icon:Layers3,phase:4},{label:'شورای رأی‌گیری',icon:Vote,phase:5},{label:'مدیریت گفتگوها',icon:MessagesSquare,phase:6},{label:'امور مالی و تسویه',icon:Wallet,phase:7},{label:'تولید و گزارش‌ها',icon:FileText,phase:8},{label:'رتبه‌بندی',icon:Trophy,phase:9}];
+const adminModules=[{label:'سطح‌ساز پروژه',icon:Layers3,phase:4},{label:'شورای رأی‌گیری',icon:Vote,phase:5},{label:'مدیریت گفتگوها',icon:MessagesSquare,phase:6},{label:'امور مالی و تسویه',icon:Wallet,phase:7},{label:'تولید و گزارش‌ها',icon:FileText,phase:8},{label:'رتبه‌بندی',icon:Trophy,phase:9}];
 const demoAccounts=[{mobile:'09120000001',label:'مدیر کل'},{mobile:'09120000002',label:'مدیر تولید'},{mobile:'09120000003',label:'مدیر مالی'},{mobile:'09120000004',label:'فراگیر'},{mobile:'09120000005',label:'عضو تأییدشده'},{mobile:'09120000006',label:'حساب غیرفعال'}];
 const journey=[{n:1,title:'آغاز مسیر',desc:'آموزش و شناخت صنعت',icon:BookOpen},{n:2,title:'ورود به بازار',desc:'تأیید صلاحیت',icon:ShieldCheck},{n:3,title:'خلق یک بازی',desc:'انتخاب و تصمیم‌گیری',icon:Gamepad2},{n:4,title:'صاحب مشارکت',desc:'انتشار و درآمد',icon:Trophy}];
-const title=computed(()=>page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
+const title=computed(()=>page.value==='market'?'بازار فصلی بازی‌ها':page.value==='portfolio'?'بازی‌های من':page.value==='admin-market'?'مدیریت فصل‌ها و بازی‌ها':page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
 const stats=[{label:'کل کاربران',key:'total',icon:Users,kind:'gold'},{label:'حساب فعال',key:'active',icon:CheckCircle2,kind:'green'},{label:'فراگیران',key:'learners',icon:GraduationCap,kind:'blue'},{label:'اعضای تأییدشده',key:'approved',icon:ShieldCheck,kind:'gold'}];
 function toast(text){notice.value=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.value='',4000);}
 function go(p){window.location.hash='/'+p;syncPage();}
 function syncPage(){
  const requested=window.location.hash.replace(/^#\/?/,'')||'dashboard';
  if(!user.value){page.value='login';return;}
- const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy']:[]),...(isMember.value?['academy','wallet']:[])];
+ const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market']:[]),...(isMember.value?['academy','wallet','market','portfolio']:[])];
  const next=allowed.includes(requested)?requested:'dashboard';
  page.value=next;mobileMenu.value=false;
  if(requested!==next)window.history.replaceState(null,'','#/'+next);
@@ -77,7 +79,7 @@ async function saveUser(){if(formBusy.value)return;formBusy.value=true;formError
  try{const r=await api('/admin/users'+(id?'/'+id:''),id?'PUT':'POST',payload);if(r.user.id===user.value.id)user.value=r.user;dialog.value=false;toast(id?'اطلاعات کاربر به‌روزرسانی شد.':'کاربر مجاز جدید ایجاد شد.');listPage.value=1;loadUsers();}
  catch(e){formError.value=e.message;handleAuthError(e);}finally{formBusy.value=false;}}
 async function refreshMember(){try{user.value=(await api('/me')).user;}catch(e){handleAuthError(e);}}
-function activityName(action){return({'academy.purchase_demo':'خرید آزمایشی پکیج','academy.submitted':'ثبت آزمون','academy.approved':'تأیید صلاحیت','academy.rejected':'رد صلاحیت','academy.admin_package':'مدیریت پکیج','academy.admin_lesson':'مدیریت درس','academy.admin_question':'مدیریت سؤال','auth.login':'ورود به سامانه','user.created':'تعریف کاربر جدید','user.updated':'ویرایش حساب'})[action]||action;}
+function activityName(action){return({'market.demo_topup':'شارژ صوری کیف پول','market.invest_demo':'ثبت مشارکت بازی','market.admin_project':'مدیریت بازی','market.admin_season':'مدیریت فصل','academy.purchase_demo':'خرید آزمایشی پکیج','academy.submitted':'ثبت آزمون','academy.approved':'تأیید صلاحیت','academy.rejected':'رد صلاحیت','academy.admin_package':'مدیریت پکیج','academy.admin_lesson':'مدیریت درس','academy.admin_question':'مدیریت سؤال','auth.login':'ورود به سامانه','user.created':'تعریف کاربر جدید','user.updated':'ویرایش حساب'})[action]||action;}
 function chooseDemo(a){mobile.value=a.mobile;step.value=1;error.value='';}
 function keyHandler(e){if(e.key==='Escape'){closeForm();mobileMenu.value=false;}}
 onMounted(()=>{initialize();window.addEventListener('hashchange',syncPage);window.addEventListener('keydown',keyHandler);timer=setInterval(()=>{if(resend.value>0)resend.value--;if(expiry.value>0)expiry.value--;},1000);});
@@ -115,7 +117,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    </form>
    <div class="secure-note"><LockKeyhole :size="14"/> ورود فقط برای شماره‌های تعریف‌شده توسط مدیریت</div>
    <details v-if="demo" class="demo-accounts" open><summary>حساب‌های تست <ChevronLeft :size="15"/></summary><div v-for="a in demoAccounts" :key="a.mobile" class="account-row"><span>{{a.label}}</span><button class="text-btn" type="button" dir="ltr" @click="chooseDemo(a)">{{a.mobile}}</button></div></details>
-   <footer class="login-footer">آینده پردازان هیواد <span>نسخه آزمایشی · فاز ۰۲</span></footer>
+   <footer class="login-footer">آینده پردازان هیواد <span>نسخه آزمایشی · فاز ۰۳</span></footer>
   </div></section>
  </main>
  <div v-else class="app-shell">
@@ -125,7 +127,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    <div class="workspace-label"><div class="workspace-icon"><component :is="isAdmin?Shield:Gamepad2" :size="18"/></div><div><b>{{isAdmin?'فضای مدیریت':'فضای اعضا'}}</b><small>{{roleLabel}}</small></div></div>
    <p class="nav-caption">فضای کاری</p><nav aria-label="منوی اصلی"><a v-for="m in (isAdmin?adminNav:memberNav)" :key="m.id" :href="'#/'+m.id" class="nav-item" :class="{selected:page===m.id}" :aria-current="page===m.id?'page':undefined"><component :is="m.icon" :size="19"/><span>{{m.label}}</span><ChevronLeft v-if="page===m.id" :size="14"/></a></nav>
    <p class="nav-caption">نقشه توسعه <span>فازهای آینده</span></p><div class="locked-nav"><div v-for="m in (isAdmin?adminModules:modules)" :key="m.label" class="nav-item locked" :title="'در فاز '+m.phase+' فعال می‌شود'"><component :is="m.icon" :size="17"/><span>{{m.label}}</span><LockKeyhole :size="13"/></div></div>
-   <div class="sidebar-bottom"><div class="version-card"><div class="version-top"><span class="live-dot"></span> فاز ۰۲ · محیط {{demo?'آزمایشی':'سامانه'}}</div><div class="version-track"><i></i></div><small>آکادمی و مدیریت عضویت</small></div><button class="nav-item logout" @click="logout"><LogOut :size="19"/><span>خروج از حساب</span></button></div>
+   <div class="sidebar-bottom"><div class="version-card"><div class="version-top"><span class="live-dot"></span> فاز ۰۳ · محیط {{demo?'آزمایشی':'سامانه'}}</div><div class="version-track"><i></i></div><small>بازار و مشارکت در بازی‌ها</small></div><button class="nav-item logout" @click="logout"><LogOut :size="19"/><span>خروج از حساب</span></button></div>
   </aside>
   <section class="main-shell">
    <header class="topbar"><div class="top-title"><button class="icon-btn menu-btn" aria-label="باز کردن منو" @click="mobileMenu=true"><Menu :size="24"/></button><div><div class="breadcrumb">هیواد پلی <ChevronLeft :size="12"/> {{isAdmin?'مدیریت':'فضای شخصی'}}</div><h1>{{title}}</h1></div></div>
@@ -143,12 +145,12 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
       <section class="panel"><div class="panel-head"><div><h3>ترکیب نقش‌ها</h3><p>توزیع واقعی کاربران سامانه</p></div><ChartPie :size="21" class="muted"/></div><RoleChart v-if="dash" :roles="dash.roles"/><div v-else class="empty-state">در انتظار داده‌ها</div><div v-if="dash" class="chart-legend"><span>غیرفعال: <b>{{fa(dash.counts.inactive)}}</b></span><span>کل: <b>{{fa(dash.counts.total)}}</b></span></div></section>
       <section class="panel"><div class="panel-head"><div><h3>آخرین رویدادها</h3><p>سوابق ثبت‌شده سامانه</p></div><Activity :size="21" class="muted"/></div><div v-if="!dash?.activities?.length" class="empty-state">هنوز رویدادی ثبت نشده است.</div><div v-for="a in dash?.activities||[]" :key="a.id" class="activity-row"><div class="activity-icon"><component :is="a.action==='auth.login'?ShieldCheck:Users" :size="17"/></div><div><b>{{activityName(a.action)}}</b><small>{{a.actor_name||'سامانه'}} · {{a.subject_name||'—'}}</small></div><time>{{dateFa(a.created_at)}}</time></div></section>
      </div>
-     <section class="panel"><div class="panel-head"><div><h3>مسیر ساخت سامانه</h3><p>امکانات هر فاز بعد از پیاده‌سازی فعال خواهند شد.</p></div><span class="status-tag success">فاز ۲ · فعال</span></div><div class="module-grid"><div v-for="m in adminModules" :key="m.label" class="module-card"><div class="module-top"><component :is="m.icon" :size="22"/><LockKeyhole :size="14"/></div><b>{{m.label}}</b><small>فاز {{fa(m.phase)}} · برنامه توسعه</small></div></div></section>
+     <section class="panel"><div class="panel-head"><div><h3>مسیر ساخت سامانه</h3><p>امکانات هر فاز بعد از پیاده‌سازی فعال خواهند شد.</p></div><span class="status-tag success">فاز ۳ · فعال</span></div><div class="module-grid"><div v-for="m in adminModules" :key="m.label" class="module-card"><div class="module-top"><component :is="m.icon" :size="22"/><LockKeyhole :size="14"/></div><b>{{m.label}}</b><small>فاز {{fa(m.phase)}} · برنامه توسعه</small></div></div></section>
     </template>
     <template v-else-if="page==='dashboard'">
      <section class="hero"><div class="hero-text"><div class="eyebrow"><Sparkles :size="15"/> {{isMember?'به جامعه هیواد پلی خوش آمدید':'فضای تخصصی تیم هیواد'}}</div><h2>{{user.name}}،<br><span>{{isMember?'وقت خلق کردن است.':'به فضای کاری خوش آمدید.'}}</span></h2><p class="justify">{{isMember?'مسیر شما از شناخت صنعت بازی آغاز می‌شود. در فازهای بعد، فرصت‌های واقعی مشارکت، تصمیم‌گیری و ساخت بازی در همین فضا قرار می‌گیرند.':'دسترسی شما مطابق نقش تخصصی تعریف شده است. امکانات اجرایی این نقش در فازهای بعد فعال می‌شوند.'}}</p><a class="btn primary" :href="isMember?'#/academy':'#/profile'">{{isMember?'ورود به آکادمی':'مشاهده پروفایل'}} <ArrowLeft :size="17"/></a></div><div class="hero-graphic" aria-hidden="true"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit o3"></div><div class="hero-core"><Gamepad2 :size="65"/></div><div class="orbit-chip chip1"><Sparkles :size="19"/></div><div class="orbit-chip chip2"><Trophy :size="19"/></div><div class="orbit-chip chip3"><Target :size="19"/></div></div></section>
      <div class="stat-grid member-stats"><div class="stat-card"><div class="stat-icon gold"><Trophy :size="22"/></div><div><small>{{isMember?'سطح عضویت':'نقش تخصصی'}}</small><strong class="small-stat">{{isMember?'سطح '+fa(level):roleLabel}}</strong></div></div><div class="stat-card"><div class="stat-icon green"><ShieldCheck :size="22"/></div><div><small>وضعیت دسترسی</small><strong class="small-stat">فعال</strong></div></div><div class="stat-card"><div class="stat-icon blue"><Clock3 :size="22"/></div><div><small>آخرین ورود</small><strong class="small-stat date-stat">{{dateFa(user.last_login_at)}}</strong></div></div></div>
-     <section v-if="isMember" class="panel"><div class="panel-head"><div><h3>مسیر عضویت شما</h3><p>سطح‌های عضویت از مراحل اختصاصی هر بازی جدا هستند.</p></div><span class="status-tag gold">سطح {{fa(level)}}</span></div><div class="journey-grid"><div v-for="j in journey" :key="j.n" class="journey-card" :class="{done:j.n<level,current:j.n===level,future:j.n>level}"><div class="journey-circle"><component :is="j.n<level?CheckCircle2:j.icon" :size="24"/></div><b>{{j.title}}</b><small>{{j.desc}}</small><span class="journey-state">{{j.n<level?'تکمیل شده':j.n===level?'جایگاه فعلی':'فاز آینده'}}</span></div></div><div class="hint justify">پکیج و ارزیابی صلاحیت را از آکادمی تکمیل کنید. بازار فصلی در فاز بعد فعال می‌شود.</div></section>
+     <section v-if="isMember" class="panel"><div class="panel-head"><div><h3>مسیر عضویت شما</h3><p>سطح‌های عضویت از مراحل اختصاصی هر بازی جدا هستند.</p></div><span class="status-tag gold">سطح {{fa(level)}}</span></div><div class="journey-grid"><div v-for="j in journey" :key="j.n" class="journey-card" :class="{done:j.n<level,current:j.n===level,future:j.n>level}"><div class="journey-circle"><component :is="j.n<level?CheckCircle2:j.icon" :size="24"/></div><b>{{j.title}}</b><small>{{j.desc}}</small><span class="journey-state">{{j.n<level?'تکمیل شده':j.n===level?'جایگاه فعلی':'فاز آینده'}}</span></div></div><div class="hint justify">پکیج و ارزیابی صلاحیت را از آکادمی تکمیل کنید. بازار فصلی برای اعضای تأییدشده فعال است.</div></section>
      <div class="section-title"><div><h2>دنیای هیواد پلی</h2><p>ماژول‌هایی که به‌تدریج فعال می‌شوند</p></div></div><div class="member-modules"><div v-for="m in modules" :key="m.label" class="module-card"><div class="module-top"><component :is="m.icon" :size="25"/><LockKeyhole :size="14"/></div><b>{{m.label}}</b><small>{{m.desc}}</small><span class="phase-chip">فاز {{fa(m.phase)}}</span></div></div>
     </template>
     <template v-else-if="page==='users'&&isAdmin">
@@ -164,8 +166,11 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <Academy v-else-if="page==='academy'&&isMember" @updated="refreshMember" @auth-error="handleAuthError"/>
     <AdminAcademy v-else-if="page==='admin-academy'&&isAdmin" @updated="refreshMember" @auth-error="handleAuthError"/>
     <WalletPage v-else-if="page==='wallet'&&isMember" @auth-error="handleAuthError"/>
+    <Market v-else-if="page==='market'&&isMember" @auth-error="handleAuthError"/>
+    <Portfolio v-else-if="page==='portfolio'&&isMember" @auth-error="handleAuthError"/>
+    <AdminMarket v-else-if="page==='admin-market'&&isAdmin" @auth-error="handleAuthError"/>
     <template v-else-if="page==='profile'"><section class="panel profile-panel"><div class="profile-cover"><div class="avatar huge">{{initials}}</div><div><div class="eyebrow">{{roleLabel}}</div><h2>{{user.name}}</h2><span class="status-tag success"><span class="dot"></span> حساب فعال</span></div></div><div class="profile-info"><div><small>شماره موبایل</small><b dir="ltr">{{user.mobile}}</b></div><div><small>نقش</small><b>{{roleLabel}}</b></div><div><small>سطح عضویت</small><b>{{isMember?'سطح '+fa(level):'—'}}</b></div><div><small>آخرین ورود</small><b>{{dateFa(user.last_login_at)}}</b></div><div><small>تاریخ ایجاد حساب</small><b>{{dateFa(user.created_at)}}</b></div></div><div class="hint justify"><ShieldCheck :size="17"/> تغییر شماره از طریق مدیریت و ارتقای سطح عضویت از مسیر آکادمی انجام می‌شود.</div><button class="btn subtle" @click="logout"><LogOut :size="18"/> خروج امن</button></section></template>
-    <footer class="app-footer"><span>آینده پردازان هیواد · نوآوری در مسیر آینده</span><span>HIVAD PLAY V2 / PHASE 02</span></footer>
+    <footer class="app-footer"><span>آینده پردازان هیواد · نوآوری در مسیر آینده</span><span>HIVAD PLAY V2 / PHASE 03</span></footer>
    </main>
   </section>
   <div v-if="dialog&&isAdmin" class="modal-backdrop" @click.self="closeForm"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="panel-head"><div><h3 id="modal-title">{{form.id?'ویرایش حساب':'تعریف کاربر مجاز'}}</h3><p>شماره موبایل، نقش و سطح عضویت</p></div><button class="icon-btn" aria-label="بستن" @click="closeForm"><X :size="21"/></button></div>

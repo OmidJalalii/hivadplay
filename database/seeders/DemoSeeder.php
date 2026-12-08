@@ -17,6 +17,7 @@ class DemoSeeder extends Seeder {
         ];
         foreach($rows as [$name,$mobile,$role,$level,$active])User::firstOrCreate(['mobile'=>$mobile],['name'=>$name,'role'=>$role,'membership_level'=>$level,'active'=>$active]);
         $this->call(AcademyDemoSeeder::class);
+        $this->call(MarketDemoSeeder::class);
     }
 }
 

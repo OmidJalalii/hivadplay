@@ -5,6 +5,8 @@ use App\Http\Controllers\DashboardController;
 use App\Services\OtpSender;
 use App\Http\Controllers\AcademyController;
 use App\Http\Controllers\AdminAcademyController;
+use App\Http\Controllers\MarketController;
+use App\Http\Controllers\AdminMarketController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','app');Route::view('/login','app');
 Route::prefix('api/v1')->group(function(){
@@ -21,9 +23,18 @@ Route::prefix('api/v1')->group(function(){
         Route::post('/academy/exam/start',[AcademyController::class,'start']);
         Route::post('/academy/exam/{attempt}/submit',[AcademyController::class,'submit']);
         Route::get('/wallet',[AcademyController::class,'wallet']);
+        Route::post('/wallet/topup',[MarketController::class,'topup']);
+        Route::get('/market',[MarketController::class,'index']);
+        Route::post('/market/projects/{project}/invest',[MarketController::class,'invest'])->whereNumber('project');
+        Route::get('/portfolio',[MarketController::class,'portfolio']);
         Route::middleware('admin')->prefix('admin')->group(function(){
             Route::get('/dashboard',[DashboardController::class,'admin']);
             Route::get('/academy',[AdminAcademyController::class,'show']);
+            Route::get('/market',[AdminMarketController::class,'index']);
+            Route::post('/market/seasons',[AdminMarketController::class,'season']);
+            Route::put('/market/seasons/{id}',[AdminMarketController::class,'season'])->whereNumber('id');
+            Route::post('/market/projects',[AdminMarketController::class,'project']);
+            Route::put('/market/projects/{id}',[AdminMarketController::class,'project'])->whereNumber('id');
             Route::post('/academy/packages',[AdminAcademyController::class,'package']);
             Route::put('/academy/packages/{id}',[AdminAcademyController::class,'package'])->whereNumber('id');
             Route::post('/academy/lessons',[AdminAcademyController::class,'lesson']);

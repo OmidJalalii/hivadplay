@@ -31,8 +31,8 @@ class AcademyController {
         $answers=array_map(fn($v)=>(int)$v,$d['answers']);
         return response()->json(['attempt'=>$s->attemptData($s->submit($r->user(),$attempt,$answers))]);
     }
-    public function wallet(Request $r,AcademyService $s){
+    public function wallet(Request $r,AcademyService $s,\App\Services\MarketService $market){
         $u=$r->user();$s->assertMember($u);
-        return response()->json(['gift_balance'=>$s->giftBalance($u),'entries'=>WalletEntry::where('user_id',$u->id)->latest('id')->paginate(20),'demo'=>$s->demo()]);
+        return response()->json(array_merge($market->balances($u),['market_access'=>$market->access($u),'entries'=>WalletEntry::where('user_id',$u->id)->latest('id')->paginate(20),'demo'=>$s->demo()]));
     }
 }

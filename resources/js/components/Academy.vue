@@ -52,10 +52,10 @@ onMounted(()=>{load().then(()=>{if(data.value)emit('updated');});timer=setInterv
   </template>
   <template v-else>
    <section class="panel academy-summary"><div class="panel-head"><div><h3>{{pack.title}}</h3><p>ثبت شده در {{dateFa(order.paid_at)}} · پرداخت آزمایشی</p></div><span class="status-tag" :class="data.market_access?'success':'gold'">{{data.market_access?'بازار تأیید شده':'مسیر عضویت'}}</span></div>
-    <div class="academy-metrics"><div><small>مبلغ پکیج</small><strong>{{fa(pack.price)}} تومان</strong></div><div><small>اعتبار هدیه فعال</small><strong class="gold-text">{{fa(data.gift_balance)}} تومان</strong></div><div><small>وضعیت صلاحیت</small><strong>{{statusLabels[attempt?.status]||'ارزیابی نشده'}}</strong></div></div>
+    <div class="academy-metrics"><div><small>مبلغ پکیج</small><strong>{{fa(pack.price)}} تومان</strong></div><div><small>اعتبار هدیه باقی‌مانده</small><strong class="gold-text">{{fa(data.gift_balance)}} تومان</strong></div><div><small>وضعیت صلاحیت</small><strong>{{statusLabels[attempt?.status]||'ارزیابی نشده'}}</strong></div></div>
     <div v-if="pack.market&&!data.market_access" class="hint"><LockKeyhole :size="16"/> اعتبار هدیه {{fa(pack.gift)}} تومان، پس از قبولی و تأیید مدیریت فعال خواهد شد.</div>
     <div v-if="data.approved&&!pack.market" class="hint"><Info :size="16"/> صلاحیت آموزشی تأیید شده، اما پکیج آموزش صرف دسترسی بازار ندارد.</div>
-    <div v-if="data.market_access" class="academy-success"><ShieldCheck :size="19"/> سطح دو فعال است. بازار فصلی در فاز بعدی توسعه فعال خواهد شد.</div>
+    <div v-if="data.market_access" class="academy-success"><ShieldCheck :size="19"/> سطح دو فعال است. بازار فصلی برای شما فعال است.</div>
    </section>
    <section v-if="pack.training" class="panel">
     <div class="panel-head"><div><h3>دوره آشنایی با هیواد پلی</h3><p>{{fa(data.progress.completed)}} درس از {{fa(data.progress.total)}} درس تکمیل شده</p></div><span class="status-tag gold">{{fa(data.progress.percent)}}٪</span></div>

@@ -14,7 +14,7 @@ final class AcademyService {
     public function marketAccess(User $u):bool {
         return $u->role==='member'&&$u->active&&$u->membership_level===2&&($this->order($u)?->snapshot['market']??false)&&$this->approved($u);
     }
-    public function giftBalance(User $u):int {return (int)WalletEntry::where('user_id',$u->id)->where('kind','gift')->sum('amount');}
+    public function giftBalance(User $u):int {return (int)WalletEntry::where('user_id',$u->id)->whereIn('kind',['gift','investment_gift'])->sum('amount');}
     public function purchase(User $user, int $packageId,int $expectedPrice):MembershipOrder {
         abort_unless($this->demo(),403,'پرداخت صوری فقط در محیط آزمایشی فعال است.');
         return DB::transaction(function()use($user,$packageId,$expectedPrice){
