@@ -23,8 +23,10 @@ try {
   Write-Host 'HIVAD PLAY V2 / Phase 01' -ForegroundColor Yellow
   $pidFile=Join-Path $runtime 'services.json'
   if (Test-Path $pidFile) {throw 'Existing service state found. Run stop.bat first.'}
-  $xampp=@('C:\xampp','D:\xampp','E:\xampp','F:\xampp','G:\xampp')
-  $php=Find-Executable 'php.exe' ($xampp | ForEach-Object {Join-Path $_ 'php\php.exe'})
+  $xampp=@($env:XAMPP_HOME,'F:\xampp','C:\xampp','D:\xampp','E:\xampp','G:\xampp') | Where-Object { $_ -and [System.IO.Directory]::Exists($_) } | Select-Object -Unique
+  $php=$xampp | ForEach-Object {[System.IO.Path]::Combine($_,'php\php.exe')} | Where-Object {[System.IO.File]::Exists($_)} | Select-Object -First 1
+  if (-not $php) {$php=Find-Executable 'php.exe' @()}
+  Write-Host "Using PHP: $php"
   $env:Path="$(Split-Path -Parent $php);$env:Path"
   Invoke-Checked $php @('scripts/preflight.php')
   $composer=Find-Executable 'composer.bat' @("$env:ProgramData\ComposerSetup\bin\composer.bat")
@@ -43,7 +45,7 @@ try {
   if ((Get-Content '.env' -Raw) -notmatch '(?m)^APP_KEY=\S+') {Invoke-Checked $php @('artisan','key:generate','--force')}
   & $php 'scripts/prepare-db.php'
   if ($LASTEXITCODE -eq 3) {
-    $mysqlStart=$xampp | ForEach-Object {Join-Path $_ 'mysql_start.bat'} | Where-Object {Test-Path $_} | Select-Object -First 1
+    $mysqlStart=$xampp | ForEach-Object {[System.IO.Path]::Combine($_,'mysql_start.bat')} | Where-Object {[System.IO.File]::Exists($_)} | Select-Object -First 1
     if ($mysqlStart -and -not (Port-Open 3306)) {
       Write-Host 'Starting local XAMPP MySQL...' -ForegroundColor Yellow
       Start-Process -FilePath $mysqlStart -WorkingDirectory (Split-Path $mysqlStart) | Out-Null
