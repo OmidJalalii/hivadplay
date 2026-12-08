@@ -1,6 +1,6 @@
 <script setup>
 import {ref,computed,onMounted} from 'vue';
-import {ArrowLeft,Gamepad2,ShieldCheck,GraduationCap,Wallet,Clock3,Compass,CheckCircle2,RefreshCw,Flag} from 'lucide-vue-next';
+import {ArrowLeft,Gamepad2,ShieldCheck,GraduationCap,Wallet,Clock3,Compass,CheckCircle2,RefreshCw,Flag,Trophy} from 'lucide-vue-next';
 import {api,fa} from '../api';
 import {goToGame,stageAction} from '../memberJourney';
 const props=defineProps({name:{type:String,default:''}});
@@ -8,7 +8,6 @@ const emit=defineEmits(['auth-error']);
 const academy=ref(null),portfolio=ref(null),projects=ref([]),error=ref(''),loading=ref(false);
 const verified=computed(()=>academy.value?.market_access===true);
 const firstName=computed(()=>props.name.trim().split(/\s+/)[0]||'همراه');
-const achievements=computed(()=>[{title:'آغاز مسیر',caption:'ثبت مسیر عضویت',done:!!academy.value?.order,icon:Compass},{title:'نشان شایستگی',caption:'تأیید ارزیابی',done:!!academy.value?.approved,icon:ShieldCheck},{title:'عضو سازندگان',caption:'تأیید دسترسی بازار',done:verified.value,icon:Flag}]);
 const showWelcome=ref(false);const welcomeKey=computed(()=>academy.value?.order?.id?'hp-welcome-'+academy.value.order.id:null);
 function dismissWelcome(){showWelcome.value=false;if(welcomeKey.value)try{localStorage.setItem(welcomeKey.value,'1');}catch{}}
 function maybeWelcome(){if(!verified.value||!welcomeKey.value)return;try{showWelcome.value=!localStorage.getItem(welcomeKey.value);}catch{showWelcome.value=false;}}
@@ -25,7 +24,7 @@ onMounted(load);
   <div v-if="loading&&!next" class="panel empty-state">در حال آماده کردن مسیر شما…</div>
   <section v-if="next" class="hp-mission club-mission"><div class="hp-mission-icon"><component :is="next.icon" :size="28"/></div><div class="hp-mission-body"><span class="hp-kicker">قدم بعدی شما</span><h2>{{next.title}}</h2><p>{{next.desc}}</p><button class="btn primary" @click="proceed">{{next.cta}} <ArrowLeft :size="18"/></button></div></section>
   <div v-if="verified" class="hp-quick-grid"><a href="#/portfolio" class="hp-quick"><Gamepad2 :size="24"/><div><small>بازی‌های من</small><strong>{{portfolio?fa(portfolio.projects.length):'—'}}</strong></div><ArrowLeft :size="17"/></a><a href="#/wallet" class="hp-quick"><Wallet :size="24"/><div><small>هدیه باقی‌مانده</small><strong>{{fa(academy.gift_balance)}} تومان</strong></div><ArrowLeft :size="17"/></a></div>
-  <section v-if="academy" class="club-achievements"><div class="club-section-head"><div><span class="hp-kicker">دستاوردهای واقعی</span><h2>نشان‌های مسیر من</h2></div><small>{{fa(achievements.filter(a=>a.done).length)}} از {{fa(achievements.length)}}</small></div><div class="club-badges"><div v-for="a in achievements" :key="a.title" class="club-badge" :class="{earned:a.done}"><div class="club-badge-symbol"><component :is="a.icon" :size="29" :stroke-width="1.5"/></div><b>{{a.title}}</b><small>{{a.done?'به دست آمده':a.caption}}</small></div></div><a v-if="verified" href="#/academy" class="text-btn">مشاهده سوابق آکادمی</a></section>
+  <a href="#/club" class="club-home-link"><span class="stage-chat-symbol"><Trophy :size="24"/></span><div><b>تالار دستاوردهای من</b><small>نشان‌ها و کارنامه مسیر ساخت</small></div><ArrowLeft :size="18"/></a>
   <section v-if="tasks.length>1" class="panel"><h3>سایر اقدام‌های در دسترس</h3><button v-for="t in tasks.slice(1)" :key="t.project.id" class="hp-task-row" @click="goToGame(t.project.id)"><div><b>{{t.project.title}}</b><small>{{t.title}}</small></div><ArrowLeft :size="18"/></button></section>
   <section v-if="showWelcome" class="club-welcome" role="region" aria-label="دستاورد جدید"><div class="club-welcome-symbol"><ShieldCheck :size="38"/></div><div><span class="hp-kicker">نشان شایستگی دریافت شد</span><h2>به جامعه سازندگان پیوستی</h2><p>صلاحیت و دسترسی بازار تو تأیید شده است. بررسی فرصت‌ها اختیاری است.</p></div><button class="btn primary" @click="dismissWelcome">ادامه مسیر <ArrowLeft :size="17"/></button></section>
   <p class="hp-note">جایگاه و دستاوردها به تکمیل مسیر و مشارکت آگاهانه مربوط‌اند، نه مقدار پول. همه تراکنش‌های این نسخه آزمایشی هستند و سودی تضمین نمی‌شود.</p>
