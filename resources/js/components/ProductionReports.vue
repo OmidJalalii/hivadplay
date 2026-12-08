@@ -1,16 +1,18 @@
 <script setup>
-import {ref,onBeforeUnmount} from 'vue';
+import {ref,onBeforeUnmount,watch} from 'vue';
 import {CalendarDays,ChevronDown,RefreshCw,Image,CheckCircle2} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
-const props=defineProps({project:{type:Object,required:true}});const emit=defineEmits(['auth-error']);
+const props=defineProps({project:{type:Object,required:true},autoOpen:String});const emit=defineEmits(['auth-error']);
 const open=ref(false),data=ref(null),page=ref(1),error=ref('');let seq=0;
 async function load(){const id=++seq;try{const r=await api('/projects/'+props.project.id+'/reports?page='+page.value);if(id!==seq||!open.value)return;data.value=r;error.value='';}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}}
 function toggle(){open.value=!open.value;if(open.value)load();else seq++;}
+let lastAuto=null;
+watch(()=>props.autoOpen,(key)=>{if(key&&key!==lastAuto){lastAuto=key;open.value=true;load();}},{immediate:true});
 onBeforeUnmount(()=>seq++);
 </script>
 <template>
  <section class="stage-chat production-reports">
-  <button type="button" class="stage-chat-toggle" :aria-expanded="open" @click="toggle"><span class="stage-chat-symbol"><CalendarDays :size="23"/></span><span><b>دفترچه ساخت بازی</b><small>گزارش‌های هفتگی و تصاویر واقعی پیشرفت</small></span><ChevronDown :size="20" :class="{rotated:open}"/></button>
+  <button type="button" class="stage-chat-toggle" :aria-expanded="open" @click="toggle"><span class="stage-chat-symbol"><CalendarDays :size="23"/></span><span><b>دفترچه ساخت بازی</b><small>{{project.journey?.sections?.missing_reports?'گزارش هفتگی عقب افتاده است':'گزارش‌های هفتگی تیم سازنده'}}</small></span><ChevronDown :size="20" :class="{rotated:open}"/></button>
   <div v-if="open" class="stage-chat-body">
    <div class="hp-subnav"><small>آخرین گزارش‌های تیم</small><button class="icon-btn" aria-label="تازه‌سازی گزارش‌ها" @click="load"><RefreshCw :size="18"/></button></div>
    <p v-if="error" class="error-box" role="alert">{{error}}</p><p v-if="!data&&!error" class="hp-note">در حال دریافت گزارش‌ها...</p>

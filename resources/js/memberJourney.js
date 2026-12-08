@@ -68,3 +68,21 @@ export function gameMission(project,stage,now=Date.now()){
   default:return out('در انتظار وضعیت بعدی',name,'ثبت وضعیت جدید توسط سامانه.','فعلاً کاری لازم نیست انجام دهید.','به‌روزرسانی وضعیت');
  }
 }
+
+export function journeyLevels(project,currentStage){
+ const steps=roadmapSteps(project,currentStage),next=steps.find(s=>!s.done);
+ return [
+  {position:1,title:'شروع عضویت',description:'انتخاب آموزش یا شرکت مستقیم در آزمون',state:'completed',stateLabel:'انجام شده'},
+  {position:2,title:'ورود به بازار',description:'قبولی در آزمون، تأیید مدیر و انتخاب بازی',state:'completed',stateLabel:'انجام شده'},
+  ...steps.map(s=>({...s,state:s.done?'completed':s.current?'current':!currentStage&&s.position===next?.position?'next':'future',
+   stateLabel:s.done?'انجام شده':s.current?(s.status==='blocked'||project.journey?.paused?'متوقف شده':'مرحله فعلی'):!currentStage&&s.position===next?.position?'مرحله بعد':'هنوز شروع نشده'}))
+ ];
+}
+export function journeySections(project,stage,mission){
+ const s=project?.journey?.sections;
+ const completed=Number(s?.completed_stages??project?.stages?.filter(x=>x.status==='completed').length??0);
+ const report=Number(s?.latest_report_id||0),missing=Number(s?.missing_reports||0);
+ const reports=report>0||missing>0,club=completed>0;
+ const auto=mission?.tone==='action'?null:report>0?'reports:'+report:club?'club:'+completed:null;
+ return {reports,club,finance:true,missing,auto,stageDetails:!!stage&&!['preparation','scheduled'].includes(stage.status)};
+}

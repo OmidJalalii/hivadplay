@@ -72,14 +72,16 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await expect(mission).toContainText('مشارکت ثبت‌شده شما');
  await expect(mission.locator('.gm-check')).toHaveCount(6);
  await expect(mission.locator('.gm-cta')).toHaveCount(0);
- await expect(page.locator('.hp-membership-step')).toHaveCount(2);
- await expect(page.locator('.hp-membership-step').nth(0)).toContainText('شروع عضویت');
- await expect(page.locator('.hp-membership-step').nth(1)).toContainText('تأیید عضویت و ورود به بازار');
+ await expect(page.locator('.jr-levels [data-position="1"]')).toHaveAttribute('data-state','completed');
+ await expect(page.locator('.jr-levels [data-position="2"]')).toHaveAttribute('data-state','completed');
+ await expect(page.locator('.jr-levels [data-position="3"]')).toHaveAttribute('data-state','next');
+ await expect(page.locator('.jr-levels [data-state="current"]')).toHaveCount(0);
+ await expect(page.locator('.jr-focus')).toContainText('گام بعدی، هنوز باز نشده است');
  await expect(page.locator('.hp-path [role=progressbar]')).toHaveAttribute('aria-valuenow','0');
- await page.getByText('مشاهده نقشه راه ساخت بازی',{exact:true}).click();
- await expect(page.locator('.hp-history [data-position="3"]')).toHaveAttribute('data-state','future');
- await expect(page.locator('.hp-history [data-state="current"]')).toHaveCount(0);
- await expect(page.locator('.hp-history [data-position="3"]')).toContainText('در انتظار آغاز');
+ await expect(page.locator('.production-reports')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/ردپای من در این بازی/})).toHaveCount(0);
+ await expect(page.locator('.project-finance')).toBeVisible();
+ await expect(page.locator('.jr-unlocks')).toContainText('دستاوردهای این بازی پس از پایان اولین مرحله ساخت');
  await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);
  await shot(page,info,'game-journey-mobile');
  await page.goto('/login#/stages?project=999');await expect(page.getByText('این بازی در مسیر شما نیست.',{exact:true})).toBeVisible();
@@ -141,4 +143,18 @@ test('mission follows readiness, access and current council phase',async()=>{
  p.journey.council.phase='final_due';expect(gameMission(p,s,now).cta).toBeUndefined();
  s.status='awaiting_delivery';expect(gameMission(p,s,now).title).toBe('تیم در حال اجرای مرحله است');
  s.status='blocked';expect(gameMission(p,s,now).tone).toBe('blocked');
+});
+
+test('unlocks depend on actual reports and completed stages, not page visits',async()=>{
+ const {journeyLevels,journeySections}=await import('../../resources/js/memberJourney.js');
+ const p={roadmap:[{title:'ایده'},{title:'هنر'}],stages:[],journey:{sections:{latest_report_id:null,missing_reports:0,completed_stages:0}}};
+ expect(journeyLevels(p,null).map(s=>s.state)).toEqual(['completed','completed','next','future']);
+ expect(journeySections(p,null,{})).toMatchObject({reports:false,club:false,finance:true,auto:null,stageDetails:false});
+ p.journey.sections.missing_reports=1;expect(journeySections(p,null,{})).toMatchObject({reports:true,auto:null});
+ p.journey.sections.latest_report_id=9;expect(journeySections(p,null,{}).auto).toBe('reports:9');
+ expect(journeySections(p,null,{tone:'action'}).auto).toBeNull();
+ p.journey.sections.latest_report_id=null;p.journey.sections.completed_stages=1;
+ p.stages=[{id:3,position:3,status:'completed'},{id:4,position:4,status:'admission'}];
+ expect(journeyLevels(p,p.stages[1]).map(s=>s.state)).toEqual(['completed','completed','completed','current']);
+ expect(journeySections(p,p.stages[1],{})).toMatchObject({club:true,auto:'club:1',stageDetails:true});
 });
