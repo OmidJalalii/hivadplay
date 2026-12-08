@@ -14,6 +14,7 @@ use App\Http\Controllers\StageChatController;
 use App\Http\Controllers\ProjectFinanceController;
 use App\Http\Controllers\ProductionReportController;
 use App\Http\Controllers\ClubController;
+use App\Http\Controllers\AdminOperationsController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','app');Route::view('/login','app');
 Route::prefix('api/v1')->group(function(){
@@ -76,6 +77,8 @@ Route::prefix('api/v1')->group(function(){
             Route::get('/chat',[StageChatController::class,'adminIndex']);
             Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
             Route::get('/dashboard',[DashboardController::class,'admin']);
+            Route::get('/operations',[AdminOperationsController::class,'index'])->middleware('throttle:30,1');
+            Route::get('/members/{id}',[AdminOperationsController::class,'member'])->whereNumber('id')->middleware('throttle:60,1');
             Route::get('/academy',[AdminAcademyController::class,'show']);
             Route::get('/market',[AdminMarketController::class,'index']);
             Route::get('/stages',[AdminStageController::class,'index']);
