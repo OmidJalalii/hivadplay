@@ -25,8 +25,8 @@ try {
     [pscustomobject]@{ProcessId=10004;CommandLine='php.exe artisan queue:work'},
     [pscustomobject]@{ProcessId=10005;CommandLine='php.exe artisan reverb:start'}
   )
-  function Get-Process {param([int]$Id,$ErrorAction) $script:fakeProcesses[$Id]}
-  function Get-CimInstance {param($ClassName,$Filter,$ErrorAction) $script:fakeCim}
+  function Get-Process {[CmdletBinding()]param([int]$Id) $script:fakeProcesses[$Id]}
+  function Get-CimInstance {[CmdletBinding()]param($ClassName,$Filter) $script:fakeCim}
   @(
     @{pid=10004;start=$now.Ticks.ToString()},
     @{pid=10005;start=$now.AddDays(-1).Ticks.ToString()}
