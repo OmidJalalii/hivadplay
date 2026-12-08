@@ -15,6 +15,22 @@ final class StageService {
  private function positions(GameProject $p){return $p->investments()->where('status','committed')->lockForUpdate()->get();}
  private function owners($positions){return $positions->groupBy('user_id')->map(fn($rows)=>(int)$rows->sum('amount'))->filter(fn($n)=>$n>0);}
  private function activeOwners($owners){return User::whereIn('id',$owners->keys())->where('active',true)->where('role','member')->get()->filter(fn($u)=>$this->market->access($u))->pluck('id');}
+ // Read-only launch checklist uses the same conditions as initialize().
+ public function launchReadiness(GameProject $p):array {
+  $owners=$this->owners($p->investments()->where('status','committed')->get(['user_id','amount']));
+  $funded=(int)$owners->sum();$eligible=$this->activeOwners($owners)->count();
+  $season=$p->season;$status=$this->market->status($p,$funded,$season);
+  $checks=[
+   'published'=>$p->published&&($season?->published??false),
+   'market_finished'=>in_array($status,['closed','full'],true),
+   'funding'=>$funded>=$p->funding_floor,
+   'members'=>$eligible>=7,
+   'distribution'=>$funded>0&&$owners->max()*100<=$funded*$p->max_percent,
+   'roadmap'=>!empty($p->roadmap)
+  ];
+  $deadline=$season&&$season->closes_at->lt($p->closes_at)?$season->closes_at:$p->closes_at;
+  return ['market_status'=>$status,'checks'=>$checks,'ready'=>!$p->paused&&!in_array(false,$checks,true),'closes_at'=>$deadline?->toIso8601String()];
+ }
  public function initialize(User $admin,int $projectId):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);
   return DB::transaction(function()use($admin,$projectId){

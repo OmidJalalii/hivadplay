@@ -72,6 +72,14 @@ final class CouncilService {
   $this->complete($c,$s,$u,$result,(int)$keys[0]);return true;
  });}
  public function tie(User $u,int $id,int $option,string $reason){$this->admin($u);return $this->withStage($id,function($p,$s,$c)use($u,$option,$reason){if(!$c||$p->paused||$c->status!=='tie_break')$this->fail('حق رفع تساوی فعال نیست.');$result=$this->decode($c->result);if(!in_array($option,$result['tie_options']??[],true))$this->fail('تنها گزینه‌های مساوی مجازند.');$result['tie_reason']=$reason;$result['hivad_reserved_points']=5;$this->complete($c,$s,$u,$result,$option,true);return true;});}
+ // Owner-facing mission summary: no other members' ballots or capital requests.
+ public function memberMission(User $u,ProjectStage $s):?array{
+  $c=$this->council($s->id);if(!$c)return null;
+  $phase=$this->phase($c);$round=in_array($phase,['runoff','runoff_due','tie_break'],true)?2:1;
+  $i=['discussion1'=>0,'capital1'=>1,'discussion2'=>2,'capital2'=>3,'locked_discussion'=>4,'final_vote'=>5][$phase]??null;
+  $deadline=$phase==='runoff'?Carbon::parse($c->runoff_ends_at):($i!==null?$this->dates($c)[$i]:null);
+  return ['phase'=>$phase,'deadline'=>$deadline?->toIso8601String(),'has_seat'=>$this->t('council_seats')->where('council_id',$c->id)->where('user_id',$u->id)->where('stake','>',0)->exists(),'voted'=>$this->t('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists()];
+ }
  public function view(User $u,int $id):array{
   $s=ProjectStage::findOrFail($id);$c=$this->council($id);$admin=$u->isAdmin();if(!$admin){$this->market->requireAccess($u);abort_unless(GameInvestment::where('game_project_id',$s->game_project_id)->where('user_id',$u->id)->where('status','committed')->exists(),403);}
   if(!$c)return ['council'=>null,'stage_status'=>$s->status];$stakes=$this->seats($c);$phase=$this->phase($c);$round=in_array($phase,['runoff','runoff_due','tie_break'],true)?2:1;$own=$stakes[$u->id]??0;$ballot=$this->t('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->value('stage_option_id');

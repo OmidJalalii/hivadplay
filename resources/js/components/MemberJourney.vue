@@ -3,14 +3,16 @@ import {ref,computed,onMounted,onBeforeUnmount,watch} from 'vue';
 import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2} from 'lucide-vue-next';
 import {api,fa} from '../api';
 import {requestKey} from '../market';
-import {takeRequestedProject,stageAction,roadmapSteps} from '../memberJourney';
+import {takeRequestedProject,roadmapSteps,gameMission} from '../memberJourney';
 import CouncilPanel from './CouncilPanel.vue';
+import GameMission from './GameMission.vue';
 import StageChat from './StageChat.vue';
 import ProjectFinance from './ProjectFinance.vue';
 import ProductionReports from './ProductionReports.vue';
 import ProjectClub from './ProjectClub.vue';
 const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),clock=ref(Date.now());let key=requestKey(),timer,seq=0;
-const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const action=computed(()=>stageAction(stage.value));const done=computed(()=>project.value?.stages.filter(s=>s.status==='completed')||[]);const pathSteps=computed(()=>roadmapSteps(project.value,stage.value));const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&stage.value?.membership?.status!=='active'&&stage.value?.quote?.allowed);
+const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const done=computed(()=>project.value?.stages.filter(s=>s.status==='completed')||[]);const pathSteps=computed(()=>roadmapSteps(project.value,stage.value));const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry');
+function proceed(target){const node=document.getElementById(target==='entry'?'game-entry':'game-council');if(node){node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});node.focus({preventScroll:true});}}
 function pick(p){if(!p)return;selected.value=p.id;ack.value=false;notice.value='';key=requestKey();const hash='#/stages?project='+p.id;if(window.location.hash!==hash)window.history.replaceState(null,'',hash);}
 function syncSelection(){const id=takeRequestedProject();if(id!==selected.value){selected.value=id;load();}}
 async function load(){const id=++seq;try{const r=await api('/stages');if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length){if(selected.value!==null){error.value='این بازی در مسیر شما نیست.';loaded.value=true;return;}pick(projects.value[0]);}loaded.value=true;error.value='';}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}}
@@ -27,6 +29,7 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
   <section v-else-if="!project&&loaded" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
   <template v-if="project">
    <section class="hp-hero compact"><div class="hp-emblem"><Gamepad2 :size="42"/></div><div><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><p>{{stage?'مرحله '+fa(stage.position)+' · '+stage.title:done.length?'مسیر ثبت‌شده را ببینید.':'تیم پس از تحقق شرایط آغاز، مسیر بازی را فعال می‌کند.'}}</p></div><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></section>
+   <GameMission :mission="mission" :journey="project.journey" :clock="clock" @proceed="proceed"/>
    <section class="panel hp-path">
     <div class="hp-subnav"><h3>مسیر شما در هیواد پلی</h3><small>عضویت و ساخت بازی</small></div>
     <div class="hp-membership-path" aria-label="سطح‌های عضویت پیش از ساخت بازی">
@@ -38,17 +41,16 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
     <p class="hp-note">مسیر عضویت، پیش‌نیاز مشارکت بوده است؛ مراحل ساخت از سطح ۳ شروع می‌شوند. این پیش‌نیازها به معنی دسترسی فعلی به همه امکانات نیستند.</p>
     <details><summary>مشاهده نقشه راه ساخت بازی</summary><div class="hp-history"><div v-for="s in pathSteps" :key="s.position" :data-position="s.position" :data-state="s.done?'completed':s.current?'current':'future'"><span :class="{'is-done':s.done,'is-current':s.current}">{{fa(s.position)}}</span><div><b>{{s.title}}</b><small>{{s.stateLabel}}</small><p v-if="s.result?.report">{{s.result.report}}</p><p v-if="s.result?.winner">نتیجه: {{s.options?.find(o=>o.id===s.result.winner)?.title||'نتیجه ثبت شده'}}</p></div></div></div></details>
    </section>
-   <section v-if="!stage" class="panel hp-empty"><Flag :size="32"/><h3>{{done.length?'مراحل ثبت‌شده تکمیل شدند':'در انتظار آغاز مسیر'}}</h3><p>در صورت باز شدن مرحله جدید، اقدام لازم در خانه شما نمایش داده می‌شود.</p></section>
-   <template v-else>
-    <section class="panel hp-current"><span class="hp-kicker">مرحله فعلی · {{fa(stage.position)}}</span><h2>{{stage.title}}</h2><p>{{stage.description}}</p><div v-if="['preparation','admission'].includes(stage.status)" class="hp-time"><Clock3 :size="20"/><div><b>{{stage.status==='preparation'?'آماده‌سازی تیم':'مهلت ورود به مرحله'}}</b><small>{{remaining(stage.status==='preparation'?stage.rest_until:stage.gate_close_at)}}</small></div></div>
+   <template v-if="stage">
+    <section id="game-entry" tabindex="-1" class="panel hp-current"><span class="hp-kicker">جزئیات مرحله · {{fa(stage.position)}}</span><h2>{{stage.title}}</h2><p>{{stage.description}}</p><div v-if="['preparation','admission'].includes(stage.status)" class="hp-time"><Clock3 :size="20"/><div><b>{{stage.status==='preparation'?'آماده‌سازی تیم':'مهلت ورود به مرحله'}}</b><small>{{remaining(stage.status==='preparation'?stage.rest_until:stage.gate_close_at)}}</small></div></div>
     <div v-if="stage.status==='admission'&&stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> ورود شما ثبت شده است؛ در انتظار شروع شورا.</div>
     <form v-else-if="canJoin" class="form-stack hp-entry" @submit.prevent="join"><h3>شرایط ورود</h3><strong class="hp-money">{{stage.quote.required?fa(stage.quote.required)+' تومان':'بدون مشارکت اضافه'}}</strong><details><summary>جزئیات محاسبه مبلغ</summary><p>اعتبار قبلی: {{fa(stage.quote.previous_credit)}} تومان · مراحل غیبت: {{fa(stage.quote.missed)}}</p></details><p class="hp-note">ورود اختیاری است؛ در صورت عدم ورود مشاهده‌گر می‌شوید و مشارکت قبلی محفوظ می‌ماند.</p><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و آزمایشی بودن مبلغ را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack">تأیید ورود <ArrowLeft :size="18"/></button></form>
     <div v-else-if="stage.status==='admission'" class="hint"><Eye :size="18"/> {{gateOpen?'ورود در این مرحله برای شما مجاز نیست.':'مهلت ورود تمام شده است.'}} مشارکت قبلی محفوظ می‌ماند.</div>
-    <p v-else-if="stage.status!=='voting'" class="hint">{{action.title}}. در زمان مناسب، اقدام بعدی نمایش داده می‌شود.</p>
+    <p v-else-if="stage.status!=='voting'" class="hint">{{mission.you}}</p>
     <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
     <details><summary>قواعد مرحله و گزینه‌های منتشرشده</summary><p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p><div v-for="o in stage.options" :key="o.id" class="hp-option-brief"><b>{{o.title}}</b><p>{{o.description}}</p><small>هزینه برآوردی {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">ویدئو</a></div></details></section>
-    <CouncilPanel v-if="stage.rules.decision&&['awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status)" :key="stage.id" :stage="stage" @updated="load" @auth-error="e=>emit('auth-error',e)"/>
-    <StageChat v-if="['voting','awaiting_delivery','blocked'].includes(stage.status)" :key="'chat-'+stage.id" :stage="stage" @auth-error="e=>emit('auth-error',e)"/>
+    <div id="game-council" tabindex="-1" v-if="project.journey?.member_access&&stage.rules.decision&&['awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status)"><CouncilPanel :key="stage.id" :stage="stage" @updated="load" @auth-error="e=>emit('auth-error',e)"/></div>
+    <StageChat v-if="project.journey?.member_access&&['voting','awaiting_delivery','blocked'].includes(stage.status)" :key="'chat-'+stage.id" :stage="stage" @auth-error="e=>emit('auth-error',e)"/>
    </template>
    <ProductionReports :key="'reports-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectClub :key="'club-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>
