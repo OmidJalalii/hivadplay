@@ -13,6 +13,7 @@ import '../css/member-experience.css';
 import '../css/stage-chat.css';
 import '../css/finance.css';
 import '../css/production.css';
+import '../css/club.css';
 import App from './App.vue';
 createApp(App).mount('#app');
 
