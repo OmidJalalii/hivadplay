@@ -13,6 +13,7 @@ use App\Http\Controllers\CouncilController;
 use App\Http\Controllers\StageChatController;
 use App\Http\Controllers\ProjectFinanceController;
 use App\Http\Controllers\ProductionReportController;
+use App\Http\Controllers\ClubController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','app');Route::view('/login','app');
 Route::prefix('api/v1')->group(function(){
@@ -66,7 +67,12 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/projects/{project}/reports/{report}/media',[ProductionReportController::class,'upload'])->whereNumber('project')->whereNumber('report')->middleware('throttle:20,1');
             Route::delete('/projects/{project}/reports/{report}/media/{media}',[ProductionReportController::class,'deleteMedia'])->whereNumber('project')->whereNumber('report')->whereNumber('media');
         });
+        Route::get('/club',[ClubController::class,'personal']);
+        Route::get('/club/leaderboard',[ClubController::class,'leaderboard'])->middleware('throttle:30,1');
+        Route::put('/club/visibility',[ClubController::class,'visibility'])->middleware('throttle:10,1');
+        Route::get('/projects/{project}/club',[ClubController::class,'project'])->whereNumber('project');
         Route::middleware('admin')->prefix('admin')->group(function(){
+            Route::get('/club',[ClubController::class,'overview']);
             Route::get('/chat',[StageChatController::class,'adminIndex']);
             Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
             Route::get('/dashboard',[DashboardController::class,'admin']);
