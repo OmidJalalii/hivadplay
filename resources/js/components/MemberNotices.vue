@@ -18,12 +18,12 @@ onBeforeUnmount(()=>{stopped=true;clearInterval(timer);document.removeEventListe
  <div class="member-notices"><button type="button" class="notice-bell" aria-label="اعلان‌ها" :aria-expanded="open" @click="toggle"><Bell :size="22"/><span v-if="count" class="notice-count">{{count>99?'۹۹+':fa(count)}}</span></button>
   <section v-if="open" class="notice-panel" role="region" aria-label="صندوق اعلان‌ها"><header><div><h3>اعلان‌های من</h3><small>{{fa(count)}} خوانده‌نشده</small></div><button class="icon-btn" aria-label="تنظیم اعلان‌ها" :disabled="busy||!data" @click="settings=!settings"><Settings2 :size="19"/></button><button class="icon-btn" aria-label="بستن اعلان‌ها" @click="toggle"><X :size="20"/></button></header>
    <p v-if="error" class="error-box" role="alert">{{error}}</p>
-   <form v-if="settings" class="notice-settings" @submit.prevent="savePrefs"><label><input type="checkbox" v-model="preferences.reminders"/> یادآوری مهلت رأی</label><label><input type="checkbox" v-model="preferences.reports"/> گزارش‌های تولید</label><small>پیام مدیریت، وضعیت عضویت و رویداد اصلی بازی همیشه در صندوق قابل مشاهده‌اند.</small><button class="btn primary" :disabled="busy">ذخیره ترجیحات</button></form>
+   <form v-if="settings" class="notice-settings" @submit.prevent="savePrefs"><label><input type="checkbox" v-model="preferences.reminders"/> یادآوری مهلت رأی</label><label><input type="checkbox" v-model="preferences.reports"/> گزارش‌های تولید</label><small>پیام‌های مدیر و خبرهای مهم عضویت و بازی همیشه نمایش داده می‌شوند.</small><button class="btn primary" :disabled="busy">ذخیره ترجیحات</button></form>
    <div v-else><div class="notice-actions"><button class="text-btn" :disabled="busy||!count" @click="mark(null)"><Check :size="16"/> خواندن همه</button><button class="icon-btn" aria-label="تازه‌سازی اعلان‌ها" :disabled="busy" @click="load(true)"><RefreshCw :size="17"/></button></div>
    <p v-if="!data&&!error" class="hp-note">در حال دریافت...</p><p v-else-if="data&&!data.notices.data.length" class="empty-state">اعلان جدیدی وجود ندارد.</p>
    <article v-for="n in data?.notices.data||[]" :key="n.id" class="notice-item" :class="{unread:!n.read_at}"><div><b>{{n.title}}</b><small>{{dateFa(n.event_at)}}</small></div><p>{{n.body}}</p><div class="notice-item-actions"><button v-if="n.link" class="text-btn" @click="follow(n)">مشاهده <ArrowLeft :size="14"/></button><button v-if="!n.read_at" class="text-btn" :disabled="busy" @click="mark(n.id)">خوانده شد</button></div></article>
    <div v-if="data?.notices.last_page>1" class="finance-pagination"><button class="btn subtle" :disabled="busy||page<=1" @click="page--;load()">قبلی</button><span>{{fa(page)}}</span><button class="btn subtle" :disabled="busy||page>=data.notices.last_page" @click="page++;load()">بعدی</button></div></div>
-   <footer>اعلان داخل سامانه · به‌روزرسانی هنگام استفاده</footer>
+   <footer>اعلان‌ها هنگام باز بودن سامانه تازه می‌شوند.</footer>
   </section>
  </div>
 </template>
