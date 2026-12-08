@@ -10,7 +10,7 @@ const packages=[
 ];
 const roadmap=[{title:'انتخاب ایده',days:4,description:'مرحله نمونه'}];
 const game=(id,title)=>({id,title,description:'پروژه نمونه مرورگر',genre:'پازل',art:'puzzle',minimum:1000000,capacity:30000000,funding_floor:12000000,max_percent:15,duration_days:45,risk:'medium',risk_notes:'بدون تضمین درآمد',roadmap,status:'open',remaining:30000000,personal_amount:0,season:{title:'فصل آزمایشی'},opens_at:'2020-01-01T00:00:00Z',closes_at:'2099-01-01T00:00:00Z'});
-const sampleGames=[game(101,'بازی نمونه نخست'),game(102,'بازی نمونه دوم')];
+const sampleGames=[{...game(101,'بازی نمونه نخست'),code:'demo-light'},{...game(102,'بازی نمونه دوم'),code:'demo-ludo'}];
 const paginate=data=>({data,current_page:1,last_page:1,total:data.length});
 function errors(page){const messages=[];page.on('pageerror',e=>messages.push(e.message));return messages;}
 async function fit(page){await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBe(true);}
@@ -76,4 +76,18 @@ test('mock market separates list and detail and shows risk before confirmation',
  await expect(page.locator('.game-grid')).toHaveCount(0);await expect(page.locator('.market-detail')).toContainText('بدون تضمین درآمد');
  await shot(page,info,'market-detail-desktop');
  await page.getByRole('button',{name:'بازگشت به بازار'}).click();await expect(page.locator('.game-card')).toHaveCount(2);expect(err).toEqual([]);
+});
+
+test('demo concept artwork is served locally and labeled; welcome is dismissible',async({page},info)=>{
+ const err=errors(page);await mock(page,{verified:true});await page.goto('/');
+ const welcome=page.getByRole('region',{name:'دستاورد جدید'});await expect(welcome).toBeVisible();
+ await expect(welcome).toContainText('غیرقابل برداشت');
+ await welcome.getByRole('button',{name:'متوجه شدم'}).click();await expect(welcome).toHaveCount(0);
+ await page.reload();await expect(page.locator('.hp-mission')).toBeVisible();await expect(welcome).toHaveCount(0);
+ await page.goto('/#/market');await expect(page.locator('.game-card')).toHaveCount(2);
+ const img=page.locator('.game-card img').first();
+ await expect(img).toHaveAttribute('src','/demo-art/light.svg');
+ await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+ await expect(page.locator('.cover-concept').first()).toHaveText('تصویر مفهومی');
+ await shot(page,info,'demo-market-art');expect(err).toEqual([]);
 });
