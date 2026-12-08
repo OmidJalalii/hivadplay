@@ -24,6 +24,7 @@ async function mock(page,{verified=false,exam=false}={}){
  const fixtures={'/config':{demo:true},'/me':{user},'/academy':academy,'/portfolio':portfolio,'/stages':{projects},'/market':{market_access:true,demo:true,server_time:new Date().toISOString(),balances:{available_balance:5000000,gift_balance:5000000,cash_balance:0},seasons:[],projects:paginate(sampleGames)},'/club':{eligible:true,profile:{alias:null,visible:false},rank_enabled:verified,badges:[{code:'qualified',title:'نشان شایستگی',description:'ارزیابی',earned:verified}],stats:{completed_stages:0,completed_councils:0,distinct_helpful_peers:0}}};
  await page.route('**/api/v1/**',async route=>{
   const path=new URL(route.request().url()).pathname.replace('/api/v1','');
+  if(path==='/notifications/sync'&&route.request().method()==='POST')return route.fulfill({json:{created:0,unread:0}});
   const response=fixtures[path];
   if(route.request().method()!=='GET'||!response)return route.fulfill({status:403,json:{message:'Outside UI fixture scope'}});
   return route.fulfill({json:response});
@@ -32,14 +33,14 @@ async function mock(page,{verified=false,exam=false}={}){
 test('real public entrance renders on desktop and mobile',async({page},info)=>{
  const err=errors(page);
  for(const width of [1440,390,360]){
-  await page.setViewportSize({width,height:900});await page.goto('/');
+  await page.setViewportSize({width,height:900});await page.goto('/login');
   await expect(page.locator('#mobile')).toBeVisible();await expect(page.locator('.login-card')).toBeVisible();await fit(page);
   await shot(page,info,'entrance-'+width);
  }
  expect(err).toEqual([]);
 });
 test('mock learner sees a focused entry journey, no admin sidebar',async({page},info)=>{
- const err=errors(page);await page.setViewportSize({width:390,height:844});await mock(page);await page.goto('/');
+ const err=errors(page);await page.setViewportSize({width:390,height:844});await mock(page);await page.goto('/login');
  await expect(page.locator('.member-home')).toBeVisible();await expect(page.locator('.sidebar')).toHaveCount(0);await expect(page.locator('.play-bottom-nav')).toBeVisible();
  await page.getByRole('button',{name:'شروع مسیر'}).click();
  await expect(page.locator('.package-card')).toHaveCount(3);
@@ -51,7 +52,7 @@ test('mock learner sees a focused entry journey, no admin sidebar',async({page},
  await fit(page);await shot(page,info,'entry-checkout-mobile');expect(err).toEqual([]);
 });
 test('mock exam shows one question at a time and preserves answer while navigating',async({page},info)=>{
- const err=errors(page);await mock(page,{exam:true});await page.goto('/#/academy');
+ const err=errors(page);await mock(page,{exam:true});await page.goto('/login#/academy');
  await expect(page.locator('.question-card')).toHaveCount(1);
  await expect(page.getByRole('button',{name:'سؤال بعدی'})).toBeDisabled();
  await page.locator('.question-card input[type=radio]').nth(1).check();await page.getByRole('button',{name:'سؤال بعدی'}).click();
@@ -60,17 +61,17 @@ test('mock exam shows one question at a time and preserves answer while navigati
  await shot(page,info,'exam-one-question');expect(err).toEqual([]);
 });
 test('mock member keeps the selected game after refresh; extra sections stay collapsed',async({page},info)=>{
- const err=errors(page);await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});await page.goto('/#/portfolio');
+ const err=errors(page);await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});await page.goto('/login#/portfolio');
  await page.locator('.hp-game-tile').filter({hasText:'بازی نمونه دوم'}).getByRole('button',{name:'ورود به مسیر بازی'}).click();
  await expect(page).toHaveURL(/#\/stages\?project=102/);await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
  await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);
  await shot(page,info,'game-journey-mobile');
- await page.goto('/#/stages?project=999');await expect(page.getByText('این بازی در مسیر شما نیست.',{exact:true})).toBeVisible();
- await page.goto('/#/admin-market');await expect(page.locator('.member-home')).toBeVisible();expect(err).toEqual([]);
+ await page.goto('/login#/stages?project=999');await expect(page.getByText('این بازی در مسیر شما نیست.',{exact:true})).toBeVisible();
+ await page.goto('/login#/admin-market');await expect(page.locator('.member-home')).toBeVisible();expect(err).toEqual([]);
 });
 test('mock market separates list and detail and shows risk before confirmation',async({page},info)=>{
- const err=errors(page);await mock(page,{verified:true});await page.goto('/#/market');
+ const err=errors(page);await mock(page,{verified:true});await page.goto('/login#/market');
  await expect(page.locator('.game-card')).toHaveCount(2);
  await page.locator('.game-card').first().getByRole('button',{name:'کشف این بازی'}).click();
  await expect(page.locator('.game-grid')).toHaveCount(0);await expect(page.locator('.market-detail')).toContainText('بدون تضمین درآمد');
@@ -79,12 +80,12 @@ test('mock market separates list and detail and shows risk before confirmation',
 });
 
 test('demo concept artwork is served locally and labeled; welcome is dismissible',async({page},info)=>{
- const err=errors(page);await mock(page,{verified:true});await page.goto('/');
+ const err=errors(page);await mock(page,{verified:true});await page.goto('/login');
  const welcome=page.getByRole('region',{name:'دستاورد جدید'});await expect(welcome).toBeVisible();
  await expect(welcome).toContainText('غیرقابل برداشت');
  await welcome.getByRole('button',{name:'متوجه شدم'}).click();await expect(welcome).toHaveCount(0);
  await page.reload();await expect(page.locator('.hp-mission')).toBeVisible();await expect(welcome).toHaveCount(0);
- await page.goto('/#/market');await expect(page.locator('.game-card')).toHaveCount(2);
+ await page.goto('/login#/market');await expect(page.locator('.game-card')).toHaveCount(2);
  const img=page.locator('.game-card img').first();
  await expect(img).toHaveAttribute('src','/demo-art/light.svg');
  await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
