@@ -1,10 +1,10 @@
 param([Parameter(Mandatory=$true)][ValidateSet('test','reset')]$Action)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
-$php=(Get-Command php.exe -ErrorAction SilentlyContinue).Source
-if (-not $php) {
-  $php=@('C:\xampp\php\php.exe','D:\xampp\php\php.exe','E:\xampp\php\php.exe','F:\xampp\php\php.exe','G:\xampp\php\php.exe')|Where-Object {Test-Path $_}|Select-Object -First 1
-}
+$xampp=@($env:XAMPP_HOME,'F:\xampp','C:\xampp','D:\xampp','E:\xampp','G:\xampp') | Where-Object { $_ -and [System.IO.Directory]::Exists($_) } | Select-Object -Unique
+$php=$xampp | ForEach-Object {[System.IO.Path]::Combine($_,'php\php.exe')} | Where-Object {[System.IO.File]::Exists($_)} | Select-Object -First 1
+if (-not $php) {$php=(Get-Command php.exe -ErrorAction SilentlyContinue).Source}
+if ($php) {$env:Path="$(Split-Path -Parent $php);$env:Path"; Write-Host "Using PHP: $php"}
 if (-not $php) {throw 'PHP not found.'}
 if (-not (Test-Path 'vendor/autoload.php')) {throw 'Run easy-run.bat first.'}
 & $php artisan config:clear
