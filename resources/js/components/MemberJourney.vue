@@ -7,6 +7,7 @@ import {takeRequestedProject,stageAction} from '../memberJourney';
 import CouncilPanel from './CouncilPanel.vue';
 import StageChat from './StageChat.vue';
 import ProjectFinance from './ProjectFinance.vue';
+import ProductionReports from './ProductionReports.vue';
 const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),clock=ref(Date.now());let key=requestKey(),timer,seq=0;
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const action=computed(()=>stageAction(stage.value));const done=computed(()=>project.value?.stages.filter(s=>s.status==='completed')||[]);const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&stage.value?.membership?.status!=='active'&&stage.value?.quote?.allowed);
 function pick(p){selected.value=p.id;ack.value=false;notice.value='';key=requestKey();}
@@ -37,6 +38,7 @@ onMounted(()=>{selected.value=takeRequestedProject();load();timer=setInterval(()
     <CouncilPanel v-if="stage.rules.decision&&['awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status)" :key="stage.id" :stage="stage" @updated="load" @auth-error="e=>emit('auth-error',e)"/>
     <StageChat v-if="['voting','awaiting_delivery','blocked'].includes(stage.status)" :key="'chat-'+stage.id" :stage="stage" @auth-error="e=>emit('auth-error',e)"/>
    </template>
+   <ProductionReports :key="'reports-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectFinance :key="'finance-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>
   </template>
  </div>
