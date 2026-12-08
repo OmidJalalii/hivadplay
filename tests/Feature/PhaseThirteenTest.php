@@ -41,6 +41,7 @@ class PhaseThirteenTest extends TestCase {
   $this->actingAs($a);$before=$this->queue()['stages']['count'];
   $this->travel(49)->hours();$q=$this->queue();
   $this->assertSame($before+1,$q['stages']['count']);
+  $this->assertTrue(collect($q['stages']['items'])->contains(fn($item)=>$item['project_id']===$p->id&&$item['stage_id']===$s->id));
   $this->assertSame('admission',$s->fresh()->status);
  }
 }
