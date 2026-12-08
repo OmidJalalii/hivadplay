@@ -5,7 +5,7 @@ import {api,fa,dateFa} from '../api';
 const emit=defineEmits(['auth-error']);const data=ref(null),busy=ref(false),error=ref('');
 const statuses={open:'باز',upcoming:'آینده',full:'تکمیل ظرفیت',paused:'متوقف',closed:'پایان‌یافته',draft:'پیش‌نویس'};
 async function load(){if(busy.value)return;busy.value=true;error.value='';try{data.value=await api('/admin/operations');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
-function link(t,item){const query=new URLSearchParams();if(item?.project_id)query.set('project',item.project_id);if(t.key==='exits')query.set('tab','exits');if(t.key==='finance')query.set('state','draft');return '#/'+t.route+(query.size?'?'+query:'');}
+function link(t,item){const query=new URLSearchParams();if(item?.project_id)query.set('project',item.project_id);if(t.key==='academy')query.set('tab','reviews');if(t.key==='exits')query.set('tab','exits');if(t.key==='finance')query.set('state','draft');return '#/'+t.route+(query.size?'?'+query:'');}
 onMounted(load);
 </script>
 <template>
