@@ -14,6 +14,7 @@ import '../css/stage-chat.css';
 import '../css/finance.css';
 import '../css/production.css';
 import '../css/club.css';
+import '../css/demo-presentation.css';
 import App from './App.vue';
 createApp(App).mount('#app');
 
