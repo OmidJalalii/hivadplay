@@ -47,3 +47,44 @@ jobs:
       - name: Check Windows launcher syntax and simulated ownership
         shell: powershell
         run: .\scripts\test-service-control.ps1
+
+  browser-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl, dom, xml, zip
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: cp .env.example .env
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: php artisan key:generate
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Run browser UI checks
+        run: |
+          APP_ENV=testing SESSION_DRIVER=file BROADCAST_CONNECTION=null php artisan serve --host=127.0.0.1 --port=8010 > browser-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8010/up >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8010/up
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-ui-report
+          path: |
+            playwright-report/
+            test-results/
+            browser-server.log
+          retention-days: 7
