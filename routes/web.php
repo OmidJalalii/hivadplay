@@ -7,6 +7,9 @@ use App\Http\Controllers\AcademyController;
 use App\Http\Controllers\AdminAcademyController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\AdminMarketController;
+use App\Http\Controllers\StageController;
+use App\Http\Controllers\AdminStageController;
+use App\Http\Controllers\CouncilController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','app');Route::view('/login','app');
 Route::prefix('api/v1')->group(function(){
@@ -27,10 +30,26 @@ Route::prefix('api/v1')->group(function(){
         Route::get('/market',[MarketController::class,'index']);
         Route::post('/market/projects/{project}/invest',[MarketController::class,'invest'])->whereNumber('project');
         Route::get('/portfolio',[MarketController::class,'portfolio']);
+        Route::get('/stages',[StageController::class,'index']);
+        Route::post('/stages/{stage}/join',[StageController::class,'join'])->whereNumber('stage');
+        Route::get('/stages/{stage}/council',[CouncilController::class,'show'])->whereNumber('stage');
+        Route::post('/stages/{stage}/council/vote',[CouncilController::class,'vote'])->whereNumber('stage');
+        Route::post('/stages/{stage}/council/capital',[CouncilController::class,'capital'])->whereNumber('stage');
         Route::middleware('admin')->prefix('admin')->group(function(){
             Route::get('/dashboard',[DashboardController::class,'admin']);
             Route::get('/academy',[AdminAcademyController::class,'show']);
             Route::get('/market',[AdminMarketController::class,'index']);
+            Route::get('/stages',[AdminStageController::class,'index']);
+            Route::post('/stages/projects/{project}/initialize',[AdminStageController::class,'initialize'])->whereNumber('project');
+            Route::post('/stages/{stage}/options',[AdminStageController::class,'option'])->whereNumber('stage');
+            Route::put('/stages/{stage}/options/{option}',[AdminStageController::class,'option'])->whereNumber('stage')->whereNumber('option');
+            Route::post('/stages/{stage}/open',[AdminStageController::class,'open'])->whereNumber('stage');
+            Route::post('/stages/{stage}/close',[AdminStageController::class,'close'])->whereNumber('stage');
+            Route::post('/stages/{stage}/deliver',[AdminStageController::class,'deliver'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/start',[CouncilController::class,'start'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/settle',[CouncilController::class,'settle'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/finalize',[CouncilController::class,'finalize'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/tie',[CouncilController::class,'tie'])->whereNumber('stage');
             Route::post('/market/seasons',[AdminMarketController::class,'season']);
             Route::put('/market/seasons/{id}',[AdminMarketController::class,'season'])->whereNumber('id');
             Route::post('/market/projects',[AdminMarketController::class,'project']);

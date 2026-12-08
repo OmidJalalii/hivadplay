@@ -1,0 +1,49 @@
+<script setup>
+import {ref,computed,watch,onBeforeUnmount} from 'vue';
+import {Vote,Clock3,LockKeyhole,ShieldCheck,Wallet,RefreshCw,CheckCircle2,Info} from 'lucide-vue-next';
+import {api,fa,dateFa} from '../api';
+import {requestKey} from '../market';
+const props=defineProps({stage:{type:Object,required:true},admin:Boolean});const emit=defineEmits(['updated','auth-error']);
+const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(500000),ack=ref(false),reason=ref('');let key=requestKey(),serial=0,timer;
+const labels={discussion1:'گفت‌وگو و رأی اولیه',capital1:'پنجره محرمانه اول',settle1:'در انتظار پردازش پنجره اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'پنجره محرمانه دوم',settle2:'در انتظار پردازش پنجره دوم',locked_discussion:'قفل سرمایه و گفت‌وگو',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار تثبیت نتیجه',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'تساوی؛ حق رفع تساوی هیواد',completed:'نتیجه تثبیت‌شده',blocked:'متوقف؛ حد نصاب یا صلاحیت نامعتبر'};
+const phase=computed(()=>c.value?.phase);const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);
+const canVote=computed(()=>active.value&&remain.value>0&&['discussion1','capital1','discussion2','capital2','locked_discussion','final_vote','runoff'].includes(phase.value));
+const round=computed(()=>phase.value==='capital1'?1:phase.value==='capital2'?2:0);
+const canCapital=computed(()=>active.value&&remain.value>0&&round.value&&!c.value?.own_requests.some(r=>r.round===round.value));
+const options=computed(()=>props.stage.options.filter(o=>o.approved&&(phase.value==='runoff'?c.value.runoff_options.includes(o.id):phase.value==='tie_break'?c.value.result?.tie_options?.includes(o.id):true)));
+const deadline=computed(()=>{if(!c.value)return null;const idx={discussion1:0,capital1:1,discussion2:2,capital2:3,locked_discussion:4,final_vote:5}[phase.value];return phase.value==='runoff'?c.value.runoff_ends_at:idx===undefined?null:c.value.windows[idx];});
+const remain=computed(()=>Math.max(0,Math.floor((new Date(deadline.value||0).getTime()-clock.value)/1000)));
+const remaining=computed(()=>fa(Math.floor(remain.value/3600))+' ساعت · '+fa(Math.floor(remain.value%3600/60))+' دقیقه · '+fa(remain.value%60)+' ثانیه');
+async function load(){const id=++serial;try{const r=await api('/stages/'+props.stage.id+'/council');if(id!==serial)return;c.value=r.council;loaded.value=true;if(!choice.value)choice.value=c.value?.own_vote||null;}catch(e){if(id===serial){error.value=e.message;emit('auth-error',e);}}}
+async function action(name,body={}){if(busy.value)return;busy.value=true;error.value='';try{const path=(props.admin?'/admin':'')+'/stages/'+props.stage.id+'/council/'+name;const r=await api(path,'POST',body);c.value=r.council;choice.value=c.value?.own_vote||null;ack.value=false;emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+function capital(){return action('capital',{amount:amount.value,request_key:key,confirm:ack.value});}
+watch(()=>props.stage.id,()=>{c.value=null;loaded.value=false;choice.value=null;error.value='';reason.value='';key=requestKey();load();},{immediate:true});
+timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&Math.floor(clock.value/1000)%15===0)load();},1000);onBeforeUnmount(()=>{clearInterval(timer);serial++;});
+</script>
+<template>
+<section v-if="['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" class="panel council-panel" :class="{'member-council':!admin}">
+ <div class="panel-head"><div><div class="eyebrow"><Vote :size="18"/> شورای تصمیم‌گیری</div><h3>{{c?labels[phase]:'آماده آغاز شورا'}}</h3><p v-if="admin">وزن سرمایه ۶۵٪، وزن برابر ۳۰٪ و ۵٪ فقط رفع تساوی هیواد</p><p v-else>تصمیم شما بخشی از مسیر خلق بازی است.</p></div><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="18"/></button></div>
+ <div v-if="error" class="error-box" role="alert">{{error}}</div>
+ <div v-if="!loaded" class="empty-state">در حال دریافت اطلاعات شورا...</div>
+ <template v-else-if="!c"><button v-if="admin&&stage.status==='awaiting_vote'" class="btn primary" :disabled="busy" @click="action('start')">آغاز شورا</button><div v-else class="hint">شورا هنوز آغاز نشده است.</div></template>
+ <template v-else>
+  <div v-if="c.paused" class="hint"><LockKeyhole :size="18"/> پروژه متوقف است؛ ثبت رأی و عملیات مالی مجاز نیست.</div>
+  <details :open="admin?true:undefined"><summary>زمان‌بندی کامل و قواعد شورا</summary><p>وزن سرمایه ۶۵٪، وزن برابر ۳۰٪ و ۵٪ فقط برای رفع تساوی هیواد.</p><div class="council-timeline"><span v-for="(l,i) in ['گفت‌وگو','افزایش ۱','گفت‌وگو','افزایش ۲','قفل سرمایه','رأی نهایی']" :key="i"><b>{{fa(i+1)}}</b>{{l}}<small>{{dateFa(c.windows[i])}}</small></span></div>
+  
+  <div class="academy-metrics"><div><small>اعضای واجد شرایط در آغاز شورا</small><strong>{{fa(c.seat_count)}}</strong></div><div v-if="!admin"><small>مشارکت شما</small><strong>{{fa(c.own_stake)}} تومان</strong></div><div v-if="!admin"><small>وزن رأی شما از ۱۰۰ امتیاز</small><strong>{{fa(Math.round(c.own_weight*100)/100)}}</strong></div></div>
+  </details>
+  <div v-if="deadline" class="exam-timer"><Clock3 :size="19"/> {{remaining}}</div>
+  <p v-if="!admin&&!c.own_stake" class="hint"><Info :size="17"/> شما مشاهده‌گر این شورا هستید؛ سهم مالی قبلی محفوظ است.</p>
+  <div v-if="Object.keys(c.public_support).length===0&&['final_vote','final_due','runoff','runoff_due'].includes(phase)" class="hint"><LockKeyhole :size="17"/> نتیجه عمومی در رأی نهایی محرمانه است.</div>
+  <p v-if="canVote" class="hp-primary-action">{{phase==='final_vote'||phase==='runoff'?'رأی نهایی خود را ثبت کنید.':'گزینه‌ها را بررسی کنید و انتخاب خود را ثبت کنید.'}}</p>
+  <div v-if="canVote||admin" class="council-options"><article v-for="o in options" :key="o.id" class="council-option" :class="{chosen:choice===o.id}"><img v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy"><h3>{{o.title}}</h3><p class="justify">{{o.description}}</p><small>هزینه برآوردی: {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer" class="text-btn">ویدئوی گزینه</a><details v-if="c.public_support[o.id]!==undefined"><summary>حمایت تقریبی اعضا</summary><small>{{fa(c.public_support[o.id])}} امتیاز</small><div class="academy-progress"><i :style="{width:c.public_support[o.id]+'%'}"></i></div></details><label v-if="canVote||admin&&phase==='tie_break'" class="answer-row"><input type="radio" v-model="choice" :value="o.id" name="council-choice"> انتخاب این گزینه</label></article></div>
+  <button v-if="canVote" class="btn primary" :disabled="busy||!choice||remain===0" @click="action('vote',{option_id:choice})">{{c.own_vote?'به‌روزرسانی رأی':'ثبت رأی'}} <Vote :size="18"/></button>
+  <details v-if="canCapital" class="council-capital"><summary>افزایش اختیاری مشارکت (محرمانه)</summary><p>مشارکت فعلی شما: {{fa(c.own_stake)}} تومان؛ سقف این درخواست: {{fa(Math.floor(c.own_stake/2))}} تومان.</p><p class="justify muted">حداکثر ۵۰٪ مشارکت فعلی؛ مبلغ ابتدا رزرو می‌شود و پذیرش نهایی به ظرفیت و سقف تمرکز وابسته است. افزایش مشارکت تضمین‌کننده نتیجه رأی نیست.</p><form class="form-stack" @submit.prevent="capital"><label>مبلغ (تومان)<input type="number" min="1" :max="Math.floor(c.own_stake/2)" v-model.number="amount" @input="key=requestKey();ack=false" required></label><label class="toggle-row"><input type="checkbox" v-model="ack"> ثبت آزمایشی و رزرو اعتبار را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack||remain===0||amount<1||amount>Math.floor(c.own_stake/2)">ثبت درخواست محرمانه</button></form></details>
+  <div v-for="r in c.own_requests" :key="r.round" class="hint">پنجره {{fa(r.round)}} · درخواست {{fa(r.amount)}} تومان · {{r.accepted===null?'در انتظار پردازش':'پذیرفته شده '+fa(r.accepted)+' تومان'}}</div>
+  <div v-if="admin&&!c.paused" class="council-actions"><button v-if="['settle1','settle2'].includes(phase)" class="btn primary" :disabled="busy" @click="action('settle')">پردازش هم‌زمان درخواست‌ها</button><button v-if="['final_due','runoff_due'].includes(phase)" class="btn primary" :disabled="busy" @click="action('finalize')">محاسبه و تثبیت نتیجه</button><form v-if="phase==='tie_break'" class="form-stack" @submit.prevent="action('tie',{option_id:choice,reason})"><label>علت انتخاب در رفع تساوی<textarea v-model="reason" rows="3" required></textarea></label><button class="btn primary" :disabled="busy||!choice||!reason.trim()">ثبت رفع تساوی</button></form></div>
+  <div v-if="c.result?.winner" class="academy-success"><CheckCircle2 :size="23"/> گزینه برنده: {{stage.options.find(o=>o.id===c.result.winner)?.title}} · {{c.result.hivad_tie_break?'رفع تساوی هیواد':'نتیجه رأی اعضا'}}. تیم باید گزارش اجرای تصمیم را ثبت کند.</div>
+  <details v-if="c.result?.scores" class="council-result" :open="admin?true:undefined"><summary>جزئیات نتیجه ثبت‌شده</summary><div v-for="(r,oid) in c.result.scores" :key="oid" class="activity-row"><b>{{stage.options.find(o=>o.id===Number(oid))?.title}}</b><strong>{{fa(Math.round(r.score*100)/100)}} امتیاز از ۹۵</strong></div><p v-if="c.result.tie_reason" class="justify">دلیل رفع تساوی: {{c.result.tie_reason}}</p></details>
+  <div v-if="phase==='blocked'" class="hint">نتیجه قطعی صادر نشده است. مشارکت قبلی حذف نمی‌شود؛ رسیدگی به وضعیت متوقف در فاز بعدی.</div>
+ </template>
+</section>
+</template>

@@ -28,6 +28,6 @@ class MarketController {
     public function portfolio(Request $r,MarketService $s){
         $u=$r->user();abort_unless($u->role==='member',403);
         $rows=GameInvestment::where('user_id',$u->id)->with('project.season')->latest('id')->get();
-        return response()->json(['demo'=>$s->demo(),'total'=>(int)$rows->where('status','committed')->sum('amount'),'projects'=>$rows->map(fn($i)=>['investment'=>$i->makeHidden('project'),'project'=>$s->data($i->project,$u)])]);
+        return response()->json(['demo'=>$s->demo(),'total'=>(int)$rows->where('status','committed')->sum('amount'),'projects'=>$rows->groupBy('game_project_id')->map(function($items)use($s,$u){$first=$items->sortBy('id')->first();$data=$first->makeHidden('project')->toArray();$data['amount']=(int)$items->sum('amount');$data['gift_used']=(int)$items->sum('gift_used');$data['cash_used']=(int)$items->sum('cash_used');return ['investment'=>$data,'project'=>$s->data($first->project,$u)];})->values()]);
     }
 }

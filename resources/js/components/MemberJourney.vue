@@ -1,0 +1,39 @@
+<script setup>
+import {ref,computed,onMounted,onBeforeUnmount,watch} from 'vue';
+import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2} from 'lucide-vue-next';
+import {api,fa} from '../api';
+import {requestKey} from '../market';
+import {takeRequestedProject,stageAction} from '../memberJourney';
+import CouncilPanel from './CouncilPanel.vue';
+const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),clock=ref(Date.now());let key=requestKey(),timer,seq=0;
+const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const action=computed(()=>stageAction(stage.value));const done=computed(()=>project.value?.stages.filter(s=>s.status==='completed')||[]);const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&stage.value?.membership?.status!=='active'&&stage.value?.quote?.allowed);
+function pick(p){selected.value=p.id;ack.value=false;notice.value='';key=requestKey();}
+async function load(){const id=++seq;try{const r=await api('/stages');if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length)pick(projects.value.find(p=>p.id===selected.value)||projects.value[0]);loaded.value=true;error.value='';}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}}
+function remaining(v){if(!v||!Number.isFinite(Date.parse(v)))return 'در انتظار تعیین زمان';const n=Math.max(0,Math.floor((Date.parse(v)-clock.value)/60000));return fa(Math.floor(n/60))+' ساعت و '+fa(n%60)+' دقیقه';}
+async function join(){if(!canJoin.value||!ack.value||busy.value)return;busy.value=true;error.value='';try{await api('/stages/'+stage.value.id+'/join','POST',{amount:stage.value.quote.required,request_key:key,confirm:true});notice.value='ورود شما به این مرحله ثبت شد.';ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+watch(()=>stage.value?.id,()=>{ack.value=false;key=requestKey();});
+onMounted(()=>{selected.value=takeRequestedProject();load();timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&Math.floor(clock.value/1000)%30===0)load();},1000);});onBeforeUnmount(()=>{clearInterval(timer);seq++;});
+</script>
+<template>
+ <div class="member-experience">
+  <div class="hp-subnav"><a href="#/portfolio" class="text-btn"><ArrowRight :size="17"/> بازی‌های من</a><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="18"/></button></div>
+  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
+  <div v-if="!loaded&&!error" class="panel empty-state">در حال دریافت مسیر بازی…</div>
+  <section v-else-if="!project&&loaded" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
+  <template v-if="project">
+   <section class="hp-hero compact"><div class="hp-emblem"><Gamepad2 :size="42"/></div><div><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><p>{{stage?'مرحله '+fa(stage.position)+' · '+stage.title:done.length?'مسیر ثبت‌شده را ببینید.':'تیم پس از تحقق شرایط آغاز، مسیر بازی را فعال می‌کند.'}}</p></div><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></section>
+   <section class="panel hp-path"><div class="hp-subnav"><h3>پیشرفت مسیر</h3><small>{{fa(done.length)}} از {{fa(project.stages.length||project.roadmap.length)}} مرحله تکمیل</small></div><div class="hp-progress"><i :style="{width:100*done.length/Math.max(1,project.stages.length||project.roadmap.length)+'%'}"></i></div><details><summary>مشاهده نقشه راه و مراحل قبلی</summary><div class="hp-history"><div v-for="(s,i) in (project.stages.length?project.stages:project.roadmap)" :key="s.id||i"><span :class="{'is-done':s.status==='completed','is-current':s.id===stage?.id}"><CheckCircle2 v-if="s.status==='completed'" :size="16"/><template v-else>{{fa(i+3)}}</template></span><div><b>{{s.title}}</b><small>{{s.status==='completed'?'تکمیل شده':s.id===stage?.id?'مرحله فعلی':'در مسیر اعلام‌شده'}}</small><p v-if="s.result?.report">{{s.result.report}}</p><p v-if="s.result?.winner">نتیجه: {{s.options?.find(o=>o.id===s.result.winner)?.title||'نتیجه ثبت شده'}}</p></div></div></div></details></section>
+   <section v-if="!stage" class="panel hp-empty"><Flag :size="32"/><h3>{{done.length?'مراحل ثبت‌شده تکمیل شدند':'در انتظار آغاز مسیر'}}</h3><p>در صورت باز شدن مرحله جدید، اقدام لازم در خانه شما نمایش داده می‌شود.</p></section>
+   <template v-else>
+    <section class="panel hp-current"><span class="hp-kicker">مرحله فعلی · {{fa(stage.position)}}</span><h2>{{stage.title}}</h2><p>{{stage.description}}</p><div v-if="['preparation','admission'].includes(stage.status)" class="hp-time"><Clock3 :size="20"/><div><b>{{stage.status==='preparation'?'آماده‌سازی تیم':'مهلت ورود به مرحله'}}</b><small>{{remaining(stage.status==='preparation'?stage.rest_until:stage.gate_close_at)}}</small></div></div>
+    <div v-if="stage.status==='admission'&&stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> ورود شما ثبت شده است؛ در انتظار شروع شورا.</div>
+    <form v-else-if="canJoin" class="form-stack hp-entry" @submit.prevent="join"><h3>شرایط ورود</h3><strong class="hp-money">{{stage.quote.required?fa(stage.quote.required)+' تومان':'بدون مشارکت اضافه'}}</strong><details><summary>جزئیات محاسبه مبلغ</summary><p>اعتبار قبلی: {{fa(stage.quote.previous_credit)}} تومان · مراحل غیبت: {{fa(stage.quote.missed)}}</p></details><p class="hp-note">ورود اختیاری است؛ در صورت عدم ورود مشاهده‌گر می‌شوید و مشارکت قبلی محفوظ می‌ماند.</p><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و آزمایشی بودن مبلغ را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack">تأیید ورود <ArrowLeft :size="18"/></button></form>
+    <div v-else-if="stage.status==='admission'" class="hint"><Eye :size="18"/> {{gateOpen?'ورود در این مرحله برای شما مجاز نیست.':'مهلت ورود تمام شده است.'}} مشارکت قبلی محفوظ می‌ماند.</div>
+    <p v-else-if="stage.status!=='voting'" class="hint">{{action.title}}. در زمان مناسب، اقدام بعدی نمایش داده می‌شود.</p>
+    <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
+    <details><summary>قواعد مرحله و گزینه‌های منتشرشده</summary><p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p><div v-for="o in stage.options" :key="o.id" class="hp-option-brief"><b>{{o.title}}</b><p>{{o.description}}</p><small>هزینه برآوردی {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">ویدئو</a></div></details></section>
+    <CouncilPanel v-if="stage.rules.decision&&['awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status)" :key="stage.id" :stage="stage" @updated="load" @auth-error="e=>emit('auth-error',e)"/>
+   </template>
+  </template>
+ </div>
+</template>

@@ -5,7 +5,7 @@ import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
 const emit=defineEmits(['auth-error']);const data=ref(null),error=ref(''),notice=ref(''),busy=ref(false),page=ref(1),amount=ref(2000000),confirm=ref(false);
 let key=requestKey();const valid=computed(()=>Number.isSafeInteger(amount.value)&&amount.value>=100000&&amount.value<=100000000);
-const names={gift:'اعتبار هدیه عضویت',demo_topup:'شارژ آزمایشی',investment_gift:'مشارکت از هدیه',investment_cash:'مشارکت از شارژ صوری'};
+const names={gift:'اعتبار هدیه عضویت',demo_topup:'شارژ آزمایشی',investment_gift:'مشارکت از هدیه',investment_cash:'مشارکت از شارژ صوری',council_hold_gift:'رزرو هدیه شورا',council_hold_cash:'رزرو شارژ شورا',council_release_gift:'آزادسازی رزرو هدیه',council_release_cash:'آزادسازی رزرو شارژ'};
 async function load(){try{data.value=await api('/wallet?page='+page.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
 async function topup(){if(busy.value||!valid.value||!confirm.value||!data.value?.demo||!data.value?.market_access)return;busy.value=true;error.value='';try{await api('/wallet/topup','POST',{amount:amount.value,request_key:key,confirm:true});confirm.value=false;key=requestKey();notice.value='شارژ صوری با موفقیت ثبت شد.';page.value=1;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 onMounted(load);

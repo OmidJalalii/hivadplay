@@ -12,13 +12,13 @@ final class MarketService {
     public function requireAccess(User $u):void {abort_unless($this->access($u),403,'ورود به بازار نیازمند پکیج دارای بازار و تأیید صلاحیت است.');}
     public function balances(User $u,bool $current=false):array {
         if($current){
-            $entries=WalletEntry::where('user_id',$u->id)->whereIn('kind',['gift','investment_gift','demo_topup','investment_cash'])->lockForUpdate()->get(['kind','amount']);
-            $gift=(int)$entries->whereIn('kind',['gift','investment_gift'])->sum('amount');
-            $cash=(int)$entries->whereIn('kind',['demo_topup','investment_cash'])->sum('amount');
+            $entries=WalletEntry::where('user_id',$u->id)->whereIn('kind',['gift','investment_gift','demo_topup','investment_cash','council_hold_gift','council_release_gift','council_hold_cash','council_release_cash'])->lockForUpdate()->get(['kind','amount']);
+            $gift=(int)$entries->whereIn('kind',['gift','investment_gift','council_hold_gift','council_release_gift'])->sum('amount');
+            $cash=(int)$entries->whereIn('kind',['demo_topup','investment_cash','council_hold_cash','council_release_cash'])->sum('amount');
             return ['gift_balance'=>$gift,'cash_balance'=>$cash,'available_balance'=>$gift+$cash];
         }
-        $gift=(int)WalletEntry::where('user_id',$u->id)->whereIn('kind',['gift','investment_gift'])->sum('amount');
-        $cash=(int)WalletEntry::where('user_id',$u->id)->whereIn('kind',['demo_topup','investment_cash'])->sum('amount');
+        $gift=(int)WalletEntry::where('user_id',$u->id)->whereIn('kind',['gift','investment_gift','council_hold_gift','council_release_gift'])->sum('amount');
+        $cash=(int)WalletEntry::where('user_id',$u->id)->whereIn('kind',['demo_topup','investment_cash','council_hold_cash','council_release_cash'])->sum('amount');
         return ['gift_balance'=>$gift,'cash_balance'=>$cash,'available_balance'=>$gift+$cash];
     }
     public function committed(GameProject $p):int{return (int)$p->investments()->where('status','committed')->sum('amount');}

@@ -1,0 +1,100 @@
+<?php
+namespace App\Services;
+use App\Models\{User,GameProject,GameInvestment,ProjectStage,StageMembership,StageOption,MarketSeason,WalletEntry,AuditLog};
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+final class StageService {
+ public function __construct(private MarketService $market){}
+ private function fail(string $message):never {throw ValidationException::withMessages(['stage'=>$message]);}
+ private function audit(User $actor,string $action,ProjectStage $s,array $meta=[]):void {AuditLog::create(['actor_id'=>$actor->id,'action'=>'stage.'.$action,'metadata'=>['stage_id'=>$s->id,'project_id'=>$s->game_project_id]+$meta]);}
+ public function rules(array $stage,int $index):array {
+  $r=$stage['rules']??[];
+  return ['rest_hours'=>(int)($r['rest_hours']??24),'gate_hours'=>(int)($r['gate_hours']??48),'council_hours'=>(int)($r['council_hours']??96),'entry_min'=>$index===0?0:(int)($r['entry_min']??0),'credit_previous'=>$index>0&&(bool)($r['credit_previous']??true),'late_return'=>$index>0&&(bool)($r['late_return']??false),'late_fee_per_stage'=>(int)($r['late_fee_per_stage']??0),'option_budget'=>(int)($r['option_budget']??0),'decision'=>(bool)($r['decision']??true)];
+ }
+ private function positions(GameProject $p){return $p->investments()->where('status','committed')->lockForUpdate()->get();}
+ private function owners($positions){return $positions->groupBy('user_id')->map(fn($rows)=>(int)$rows->sum('amount'))->filter(fn($n)=>$n>0);}
+ private function activeOwners($owners){return User::whereIn('id',$owners->keys())->where('active',true)->where('role','member')->get()->filter(fn($u)=>$this->market->access($u))->pluck('id');}
+ public function initialize(User $admin,int $projectId):ProjectStage {
+  abort_unless($admin->isAdmin()&&$this->market->demo(),403);
+  return DB::transaction(function()use($admin,$projectId){
+   $initial=GameProject::findOrFail($projectId);$season=MarketSeason::whereKey($initial->season_id)->lockForUpdate()->firstOrFail();$p=GameProject::whereKey($projectId)->lockForUpdate()->firstOrFail();
+   if($p->season_id!==$season->id)$this->fail('فصل تغییر کرده است.');
+   $existing=ProjectStage::where('game_project_id',$p->id)->orderBy('position')->first();if($existing)return $existing;
+   $owners=$this->owners($this->positions($p));$funded=(int)$owners->sum();$eligible=$this->activeOwners($owners);
+   if(!$p->published||!$season->published||$p->paused||!in_array($this->market->status($p,$funded,$season),['closed','full'],true))$this->fail('ابتدا فرصت باید پایان یابد یا ظرفیت تکمیل شود.');
+   if($funded<$p->funding_floor||$eligible->count()<7)$this->fail('کف تأمین مالی و حداقل ۷ حساب تأییدشده لازم است.');
+   if($owners->max()*100>$funded*$p->max_percent)$this->fail('تمرکز واقعی سرمایه از سقف پروژه بیشتر است.');
+   if(!$p->roadmap)$this->fail('نقشه راه مشخص نشده است.');
+   $first=null;
+   foreach($p->roadmap as $i=>$plan){$rules=$this->rules($plan,$i);$s=ProjectStage::create(['game_project_id'=>$p->id,'position'=>$i+3,'title'=>$plan['title'],'description'=>$plan['description'],'rules'=>$rules,'status'=>$i===0?'preparation':'scheduled','rest_until'=>$i===0?now()->addHours($rules['rest_hours']):null]);$first??=$s;}
+   $this->audit($admin,'initialized',$first,['funded'=>$funded,'eligible_accounts'=>$eligible->count()]);return $first;
+  },3);
+ }
+ private function withStage(int $id,callable $fn){return DB::transaction(function()use($id,$fn){$initial=ProjectStage::findOrFail($id);$project=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();$stage=ProjectStage::whereKey($id)->lockForUpdate()->firstOrFail();return $fn($project,$stage);},3);}
+ public function saveOption(User $admin,int $id,?int $option,array $data):StageOption {
+  abort_unless($admin->isAdmin(),403);return $this->withStage($id,function($p,$s)use($admin,$option,$data){
+   if($s->status!=='preparation')$this->fail('گزینه‌ها فقط در زمان آماده‌سازی قابل ویرایش‌اند.');
+   if($data['approved']&&(int)$data['cost']>$s->rules['option_budget'])$this->fail('هزینه گزینه از سقف مصوب مرحله بیشتر است.');
+   $o=$option?$s->options()->whereKey($option)->firstOrFail():new StageOption(['project_stage_id'=>$s->id]);
+   $o->fill($data)->save();$this->audit($admin,'option_saved',$s,['option_id'=>$o->id,'approved'=>$o->approved]);return $o;
+  });
+ }
+ public function open(User $admin,int $id):ProjectStage {
+  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){
+   if($p->paused||$s->status!=='preparation'||$s->rest_until?->isFuture())$this->fail('مرحله هنوز آماده انتشار نیست.');
+   if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2)$this->fail('حداقل دو گزینه تأییدشده لازم است.');
+   $owners=$this->owners($this->positions($p));foreach($owners as $uid=>$amount)StageMembership::firstOrCreate(['project_stage_id'=>$s->id,'user_id'=>$uid],['status'=>'observer']);
+   $s->update(['status'=>'admission','gate_open_at'=>now(),'gate_close_at'=>now()->addHours($s->rules['gate_hours'])]);$this->audit($admin,'gate_opened',$s);return $s;
+  });
+ }
+ public function entryQuote(ProjectStage $s,User $u):array {
+  $rules=$s->rules;$previous=ProjectStage::where('game_project_id',$s->game_project_id)->where('position','<',$s->position)->orderByDesc('position')->get();
+  $missed=0;foreach($previous as $past){if($past->memberships()->where('user_id',$u->id)->where('status','active')->exists())break;$missed++;}
+  $credit=0;if($rules['credit_previous']&&$previous->first())$credit=(int)GameInvestment::where('user_id',$u->id)->where('project_stage_id',$previous->first()->id)->where('purpose','stage_increase')->where('status','committed')->sum('amount');
+  return ['allowed'=>$missed===0||$rules['late_return'],'missed'=>$missed,'previous_credit'=>$credit,'required'=>max(0,$rules['entry_min']-$credit)+$missed*$rules['late_fee_per_stage']];
+ }
+ public function join(User $user,int $id,int $expected,string $key):StageMembership {
+  abort_unless($this->market->demo(),403);
+  return DB::transaction(function()use($user,$id,$expected,$key){
+   $u=User::whereKey($user->id)->lockForUpdate()->firstOrFail();$this->market->requireAccess($u);
+   return $this->withStage($id,function($p,$s)use($u,$expected,$key){
+    $m=$s->memberships()->where('user_id',$u->id)->lockForUpdate()->firstOrFail();if($m->status==='active')return $m;
+    if($p->paused||$s->status!=='admission'||!$s->gate_close_at?->isFuture())$this->fail('دروازه ورود بسته است.');
+    $owners=$this->owners($this->positions($p));$own=(int)$owners->get($u->id,0);if(!$own)$this->fail('فقط مشارکت‌کنندگان همین بازی مجازند.');
+    $quote=$this->entryQuote($s,$u);if(!$quote['allowed'])$this->fail('ورود دیرهنگام طبق شرایط این مرحله مجاز نیست.');
+    $amount=$quote['required'];if($expected!==$amount)$this->fail('مبلغ ورود تغییر کرده است.');
+    if($amount>0){
+     if($amount>$p->capacity-$owners->sum()||$own+$amount>intdiv($p->capacity*$p->max_percent,100))$this->fail('ظرفیت یا سقف فردی کافی نیست.');
+     $b=$this->market->balances($u,true);if($b['gift_balance']<0||$b['cash_balance']<0||$amount>$b['available_balance'])$this->fail('اعتبار کافی نیست.');
+     if(GameInvestment::where('user_id',$u->id)->where('request_key',$key)->exists())$this->fail('شناسه درخواست تکراری است.');
+     $gift=min($amount,$b['gift_balance']);$cash=$amount-$gift;
+     $i=GameInvestment::create(['user_id'=>$u->id,'game_project_id'=>$p->id,'project_stage_id'=>$s->id,'purpose'=>'stage_entry','request_key'=>$key,'amount'=>$amount,'gift_used'=>$gift,'cash_used'=>$cash,'status'=>'committed','terms_snapshot'=>$this->market->terms($p)+['stage_rules'=>$s->rules,'stage_id'=>$s->id,'demo'=>true,'risk_acknowledged_at'=>now()->toIso8601String()]]);
+     foreach(['investment_gift'=>$gift,'investment_cash'=>$cash]as $kind=>$n)if($n)WalletEntry::create(['user_id'=>$u->id,'investment_id'=>$i->id,'kind'=>$kind,'amount'=>-$n,'reference'=>$kind.':'.$i->id,'metadata'=>['demo'=>true,'game_project_id'=>$p->id,'title'=>$p->title,'stage_id'=>$s->id]]);
+    }
+    $m->update(['status'=>'active','entry_amount'=>$amount,'joined_at'=>now()]);$this->audit($u,'joined',$s,['amount'=>$amount]);return $m;
+   });
+  },3);
+ }
+ public function close(User $admin,int $id):ProjectStage {
+  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){
+   if($s->status!=='admission'||$s->gate_close_at?->isFuture()||$p->paused)$this->fail('مهلت ورود هنوز پایان نیافته یا پروژه متوقف است.');
+   $owners=$this->owners($this->positions($p));$active=$s->memberships()->where('status','active')->pluck('user_id');$qualified=$this->activeOwners($owners)->intersect($active);$amounts=$owners->only($qualified->all());
+   if($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent){$s->update(['status'=>'blocked']);$this->audit($admin,'gate_blocked',$s,['active'=>$qualified->count()]);return $s;}
+   $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']);$this->audit($admin,'gate_closed',$s,['active'=>$qualified->count()]);return $s;
+  });
+ }
+ // Only a later verified voting service may complete a decision stage; no admin override.
+ public function deliver(User $admin,int $id,string $report):ProjectStage {
+  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$report){
+   if($s->status!=='awaiting_delivery'||$s->rules['decision']||$p->paused)$this->fail('مرحله تصمیم‌گیری با گزارش دستی تکمیل نمی‌شود.');
+   $s->update(['status'=>'completed','result'=>['report'=>$report,'completed_at'=>now()->toIso8601String()]]);$this->audit($admin,'delivered',$s);$next=ProjectStage::where('game_project_id',$p->id)->where('position',$s->position+1)->lockForUpdate()->first();if($next&&$next->status==='scheduled')$next->update(['status'=>'preparation','rest_until'=>now()->addHours($next->rules['rest_hours'])]);return $s;
+  });
+ }
+ public function stageData(ProjectStage $s,?User $u=null):array {
+  $admin=$u===null;$m=$u?$s->memberships()->where('user_id',$u->id)->first():null;$out=$s->toArray();$out['options']=$admin?$s->options()->get():(in_array($s->status,['admission','awaiting_vote','awaiting_delivery','blocked','completed','voting'],true)?$s->options()->where('approved',true)->get():[]);
+  if($admin){$out['active_count']=$s->memberships()->where('status','active')->count();$out['observer_count']=$s->memberships()->where('status','observer')->count();}
+  else{$out['membership']=$m;$out['quote']=$m&&$s->status==='admission'?$this->entryQuote($s,$u):null;}
+  return $out;
+ }
+}

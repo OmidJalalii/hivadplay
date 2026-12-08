@@ -7,6 +7,9 @@ import '@fontsource/vazirmatn/800.css';
 import '../css/app.css';
 import '../css/academy.css';
 import '../css/market.css';
+import '../css/stages.css';
+import '../css/council.css';
+import '../css/member-experience.css';
 import App from './App.vue';
 createApp(App).mount('#app');
 
