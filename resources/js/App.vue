@@ -1,22 +1,22 @@
 <script setup>
-import {ref,computed,onMounted,onBeforeUnmount} from 'vue';
+import {ref,computed,onMounted,onBeforeUnmount,defineAsyncComponent} from 'vue';
 import {ArrowLeft,ShieldCheck,Smartphone,KeyRound,LayoutDashboard,Users,GraduationCap,Store,Gamepad2,Vote,MessagesSquare,Wallet,ChartPie,Trophy,FileText,Rocket,LogOut,Menu,X,LockKeyhole,ChevronLeft,Search,Plus,Pencil,CheckCircle2,CircleAlert,Activity,UserRound,Sparkles,Target,BookOpen,Clock3,Layers3,RefreshCw,Shield,Info} from 'lucide-vue-next';
 import Brand from './components/Brand.vue';
-import RoleChart from './components/RoleChart.vue';
-import Academy from './components/Academy.vue';
-import AdminAcademy from './components/AdminAcademy.vue';
-import WalletPage from './components/Wallet.vue';
-import Market from './components/Market.vue';
-import AdminMarket from './components/AdminMarket.vue';
-import Portfolio from './components/Portfolio.vue';
-import StageWorkspace from './components/StageWorkspace.vue';
-import AdminChat from './components/AdminChat.vue';
-import AdminFinance from './components/AdminFinance.vue';
-import AdminProduction from './components/AdminProduction.vue';
-import MemberClub from './components/MemberClub.vue';
-import AdminClub from './components/AdminClub.vue';
-import MemberHome from './components/MemberHome.vue';
-import MemberJourney from './components/MemberJourney.vue';
+const RoleChart=defineAsyncComponent(()=>import('./components/RoleChart.vue'));
+const Academy=defineAsyncComponent(()=>import('./components/Academy.vue'));
+const AdminAcademy=defineAsyncComponent(()=>import('./components/AdminAcademy.vue'));
+const WalletPage=defineAsyncComponent(()=>import('./components/Wallet.vue'));
+const Market=defineAsyncComponent(()=>import('./components/Market.vue'));
+const AdminMarket=defineAsyncComponent(()=>import('./components/AdminMarket.vue'));
+const Portfolio=defineAsyncComponent(()=>import('./components/Portfolio.vue'));
+const StageWorkspace=defineAsyncComponent(()=>import('./components/StageWorkspace.vue'));
+const AdminChat=defineAsyncComponent(()=>import('./components/AdminChat.vue'));
+const AdminFinance=defineAsyncComponent(()=>import('./components/AdminFinance.vue'));
+const AdminProduction=defineAsyncComponent(()=>import('./components/AdminProduction.vue'));
+const MemberClub=defineAsyncComponent(()=>import('./components/MemberClub.vue'));
+const AdminClub=defineAsyncComponent(()=>import('./components/AdminClub.vue'));
+const MemberHome=defineAsyncComponent(()=>import('./components/MemberHome.vue'));
+const MemberJourney=defineAsyncComponent(()=>import('./components/MemberJourney.vue'));
 import {api,fa,dateFa,roleNames} from './api';
 
 const user=ref(null),booting=ref(true),demo=ref(false),page=ref('dashboard'),mobileMenu=ref(false);
@@ -39,7 +39,7 @@ const modules=[
  {label:'مرکز شفافیت',icon:FileText,phase:8,desc:'پیشرفت و مستندات'},
  {label:'باشگاه صاحبان بازی',icon:Trophy,phase:9,desc:'سبد بازی‌ها و افتخارات'}
 ];
-const adminModules=[{label:'بازبینی امنیت و انتشار',icon:ShieldCheck,phase:10}];
+const adminModules=[];
 const demoAccounts=[{mobile:'09120000001',label:'مدیر کل'},{mobile:'09120000002',label:'مدیر تولید'},{mobile:'09120000003',label:'مدیر مالی'},{mobile:'09120000004',label:'فراگیر'},{mobile:'09120000005',label:'عضو تأییدشده'},{mobile:'09120000006',label:'حساب غیرفعال'}];
 const journey=[{n:1,title:'آغاز مسیر',desc:'آموزش و شناخت صنعت',icon:BookOpen},{n:2,title:'ورود به بازار',desc:'تأیید صلاحیت',icon:ShieldCheck},{n:3,title:'خلق یک بازی',desc:'انتخاب و تصمیم‌گیری',icon:Gamepad2},{n:4,title:'صاحب مشارکت',desc:'انتشار و درآمد',icon:Trophy}];
 const title=computed(()=>page.value==='club'?'تالار دستاوردهای من':page.value==='admin-club'?'باشگاه سازندگان':page.value==='production'?'تولید و گزارش‌ها':page.value==='finance'?'امور مالی بازی‌ها':page.value==='admin-chat'?'مدیریت گفتگوها':page.value==='stages'?'مسیر خلق بازی':page.value==='admin-stages'?'مدیریت سطح‌ساز':page.value==='market'?'بازار فصلی بازی‌ها':page.value==='portfolio'?'بازی‌های من':page.value==='admin-market'?'مدیریت فصل‌ها و بازی‌ها':page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
@@ -126,7 +126,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    </form>
    <div class="secure-note"><LockKeyhole :size="14"/> ورود فقط برای شماره‌های تعریف‌شده توسط مدیریت</div>
    <details v-if="demo" class="demo-accounts" open><summary>حساب‌های تست <ChevronLeft :size="15"/></summary><div v-for="a in demoAccounts" :key="a.mobile" class="account-row"><span>{{a.label}}</span><button class="text-btn" type="button" dir="ltr" @click="chooseDemo(a)">{{a.mobile}}</button></div></details>
-   <footer class="login-footer">آینده پردازان هیواد <span>نسخه آزمایشی · فاز ۹</span></footer>
+   <footer class="login-footer">آینده پردازان هیواد <span>نسخه آزمایشی · فاز ۱۰</span></footer>
   </div></section>
  </main>
  <div v-else class="app-shell" :class="{'play-shell':isMember}">
@@ -135,8 +135,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    <div class="sidebar-brand"><Brand/><button class="icon-btn mobile-close" aria-label="بستن منو" @click="mobileMenu=false"><X :size="21"/></button></div>
    <div class="workspace-label"><div class="workspace-icon"><component :is="isAdmin?Shield:Gamepad2" :size="18"/></div><div><b>{{isAdmin?'فضای مدیریت':'فضای اعضا'}}</b><small>{{roleLabel}}</small></div></div>
    <p class="nav-caption">فضای کاری</p><nav aria-label="منوی اصلی"><a v-for="m in (isAdmin?adminNav:memberNav)" :key="m.id" :href="'#/'+m.id" class="nav-item" :class="{selected:page===m.id}" :aria-current="page===m.id?'page':undefined"><component :is="m.icon" :size="19"/><span>{{m.label}}</span><ChevronLeft v-if="page===m.id" :size="14"/></a></nav>
-   <p v-if="isAdmin" class="nav-caption">نقشه توسعه <span>فازهای آینده</span></p><div v-if="isAdmin" class="locked-nav"><div v-for="m in adminModules" :key="m.label" class="nav-item locked" :title="'در فاز '+m.phase+' فعال می‌شود'"><component :is="m.icon" :size="17"/><span>{{m.label}}</span><LockKeyhole :size="13"/></div></div>
-   <div class="sidebar-bottom"><div v-if="isAdmin" class="version-card"><div class="version-top"><span class="live-dot"></span> فاز ۹ · محیط {{demo?'آزمایشی':'سامانه'}}</div><div class="version-track"><i></i></div><small>شورا و تصمیم‌گیری بازی‌ها</small></div><button class="nav-item logout" @click="logout"><LogOut :size="19"/><span>خروج از حساب</span></button></div>
+   <div class="sidebar-bottom"><div v-if="isAdmin" class="version-card"><div class="version-top"><span class="live-dot"></span> فاز ۱۰ · محیط {{demo?'آزمایشی':'سامانه'}}</div><div class="version-track"><i></i></div><small>نسخه بازبینی پیش از انتشار</small></div><button class="nav-item logout" @click="logout"><LogOut :size="19"/><span>خروج از حساب</span></button></div>
   </aside>
   <section class="main-shell">
    <header v-if="isMember" class="play-header"><a href="#/dashboard" class="play-brand" aria-label="خانه هیواد پلی"><Brand/></a><nav class="play-desktop-nav" aria-label="مسیرهای من"><a v-for="m in memberNav" :key="m.id" :href="'#/'+m.id" :class="{active:page===m.id||(page==='stages'&&m.id==='portfolio')}" :aria-current="page===m.id?'page':undefined"><component :is="m.icon" :size="19"/><span>{{m.id==='academy'?'مسیر ورود':m.id==='market'?'کشف بازی‌ها':m.label}}</span></a></nav><div class="play-header-end"><span v-if="demo" class="play-demo">نسخه آزمایشی</span><a href="#/profile" class="play-account" aria-label="حساب من"><div class="avatar">{{initials}}</div></a></div></header>
@@ -155,7 +154,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
       <section class="panel"><div class="panel-head"><div><h3>ترکیب نقش‌ها</h3><p>توزیع واقعی کاربران سامانه</p></div><ChartPie :size="21" class="muted"/></div><RoleChart v-if="dash" :roles="dash.roles"/><div v-else class="empty-state">در انتظار داده‌ها</div><div v-if="dash" class="chart-legend"><span>غیرفعال: <b>{{fa(dash.counts.inactive)}}</b></span><span>کل: <b>{{fa(dash.counts.total)}}</b></span></div></section>
       <section class="panel"><div class="panel-head"><div><h3>آخرین رویدادها</h3><p>سوابق ثبت‌شده سامانه</p></div><Activity :size="21" class="muted"/></div><div v-if="!dash?.activities?.length" class="empty-state">هنوز رویدادی ثبت نشده است.</div><div v-for="a in dash?.activities||[]" :key="a.id" class="activity-row"><div class="activity-icon"><component :is="a.action==='auth.login'?ShieldCheck:Users" :size="17"/></div><div><b>{{activityName(a.action)}}</b><small>{{a.actor_name||'سامانه'}} · {{a.subject_name||'—'}}</small></div><time>{{dateFa(a.created_at)}}</time></div></section>
      </div>
-     <section class="panel"><div class="panel-head"><div><h3>مسیر ساخت سامانه</h3><p>امکانات هر فاز بعد از پیاده‌سازی فعال خواهند شد.</p></div><span class="status-tag success">فاز ۹ · فعال</span></div><div class="module-grid"><div v-for="m in adminModules" :key="m.label" class="module-card"><div class="module-top"><component :is="m.icon" :size="22"/><LockKeyhole :size="14"/></div><b>{{m.label}}</b><small>فاز {{fa(m.phase)}} · برنامه توسعه</small></div></div></section>
+     <section class="panel"><div class="panel-head"><div><h3>نسخه قابل بازبینی</h3><p>پرداخت و انتشار واقعی هنوز فعال نشده‌اند.</p></div><span class="status-tag">فاز ۱۰ · آزمایشی</span></div></section>
     </template>
     <MemberHome v-else-if="page==='dashboard'&&isMember" :name="user.name" @auth-error="handleAuthError"/>
     <template v-else-if="page==='dashboard'">
