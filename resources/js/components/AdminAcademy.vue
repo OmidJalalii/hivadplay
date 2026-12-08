@@ -3,7 +3,7 @@ import {ref,computed,onMounted} from 'vue';
 import {GraduationCap,Package,BookOpen,ClipboardCheck,ShieldCheck,Plus,Pencil,CheckCircle2,X,RefreshCw} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 const emit=defineEmits(['auth-error','updated']);
-const data=ref(null),tab=ref('packages'),reviewPage=ref(1),orderPage=ref(1),busy=ref(false),error=ref(''),notice=ref(''),editor=ref(null),form=ref({}),review=ref(null);
+const data=ref(null),tab=ref(new URLSearchParams(location.hash.split('?')[1]||'').get('tab')==='reviews'?'reviews':'packages'),reviewPage=ref(1),orderPage=ref(1),busy=ref(false),error=ref(''),notice=ref(''),editor=ref(null),form=ref({}),review=ref(null);
 const tabs=[{key:'packages',label:'پکیج‌ها',icon:Package},{key:'lessons',label:'درس‌ها',icon:BookOpen},{key:'questions',label:'بانک سؤال',icon:ClipboardCheck},{key:'reviews',label:'ارزیابی اعضا',icon:ShieldCheck},{key:'orders',label:'سفارش‌های آزمایشی',icon:Package}];
 const labels={pending:'در انتظار بررسی',approved:'تأیید شده',failed:'مردود آزمون',rejected:'رد شده'};
 const rows=computed(()=>data.value?.[tab.value]||[]);
