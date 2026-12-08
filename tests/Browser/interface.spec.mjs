@@ -19,7 +19,7 @@ async function mock(page,{verified=false,exam=false}={}){
  const user={id:700,name:'عضو نمونه',role:'member',active:true,membership_level:verified?2:1,created_at:'2026-01-01T00:00:00Z'};
  const order=verified||exam?{id:700,paid_at:'2026-01-01T00:00:00Z',snapshot:packages[1]}:null;
  const academy={packages,order,lessons:[],completed_ids:[],progress:{total:exam?2:0,completed:exam?2:0,percent:exam?100:0},attempt:exam?{id:70,status:'in_progress',score:null,expires_at:'2099-01-01T00:00:00Z',questions:[{id:1,prompt:'سؤال نمونه اول',options:['الف','ب','ج','د']},{id:2,prompt:'سؤال نمونه دوم',options:['یک','دو','سه','چهار']}]}:null,approved:verified,market_access:verified,gift_balance:5000000,demo:true};
- const projects=sampleGames.map(g=>({id:g.id,title:g.title,roadmap:g.roadmap,stages:[]}));
+ const projects=sampleGames.map(g=>({id:g.id,title:g.title,roadmap:g.roadmap,stages:[],journey:{paused:false,member_access:verified,demo:true,own_amount:1000000,launch:{market_status:'open',ready:false,checks:{published:true,market_finished:false,funding:false,members:false,distribution:true,roadmap:true},closes_at:'2099-01-01T00:00:00Z'},council:null}}));
  const portfolio={projects:sampleGames.map(g=>({project:g,investment:{amount:1000000,created_at:'2026-01-01T00:00:00Z'}})),total:2000000};
  const fixtures={'/config':{demo:true},'/me':{user},'/academy':academy,'/portfolio':portfolio,'/stages':{projects},'/market':{market_access:true,demo:true,server_time:new Date().toISOString(),balances:{available_balance:5000000,gift_balance:5000000,cash_balance:0},seasons:[],projects:paginate(sampleGames)},'/club':{eligible:true,profile:{alias:null,visible:false},rank_enabled:verified,badges:[{code:'qualified',title:'نشان شایستگی',description:'ارزیابی',earned:verified}],stats:{completed_stages:0,completed_councils:0,distinct_helpful_peers:0}}};
  await page.route('**/api/v1/**',async route=>{
@@ -65,6 +65,13 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await page.locator('.hp-game-tile').filter({hasText:'بازی نمونه دوم'}).getByRole('button',{name:'ورود به مسیر بازی'}).click();
  await expect(page).toHaveURL(/#\/stages\?project=102/);await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ const mission=page.getByRole('region',{name:'مأموریت فعلی بازی'});
+ await expect(mission).toContainText('در انتظار تکمیل شرایط آغاز');
+ await expect(mission).toContainText('منتظر چه هستیم؟');
+ await expect(mission).toContainText('من چه کار کنم؟');
+ await expect(mission).toContainText('مشارکت ثبت‌شده شما');
+ await expect(mission.locator('.gm-check')).toHaveCount(6);
+ await expect(mission.locator('.gm-cta')).toHaveCount(0);
  await expect(page.locator('.hp-membership-step')).toHaveCount(2);
  await expect(page.locator('.hp-membership-step').nth(0)).toContainText('شروع مسیر عضویت');
  await expect(page.locator('.hp-membership-step').nth(1)).toContainText('احراز صلاحیت و ورود به بازار');
@@ -111,4 +118,27 @@ test('roadmap labels use actual positions and never invent a current stage',asyn
  const steps=roadmapSteps({roadmap,stages},stages[1]);
  expect(steps.map(s=>[s.position,s.done,s.current])).toEqual([[3,true,false],[4,false,true],[5,false,false]]);
  expect(roadmapSteps({roadmap,stages},null).some(s=>s.current)).toBe(false);
+});
+
+test('mission follows readiness, access and current council phase',async()=>{
+ const {gameMission}=await import('../../resources/js/memberJourney.js');
+ const now=Date.parse('2026-01-01T00:00:00Z'),deadline='2026-01-02T00:00:00Z';
+ const p={roadmap:[{title:'ایده'}],stages:[],journey:{paused:false,demo:true,member_access:true,launch:{ready:false,market_status:'open',checks:{funding:false},closes_at:deadline}}};
+ expect(gameMission(p,null,now).title).toBe('در انتظار تکمیل شرایط آغاز');
+ expect(gameMission(p,null,now).cta).toBeUndefined();
+ p.journey.launch.ready=true;expect(gameMission(p,null,now).title).toBe('آماده شروع ساخت');
+ const s={id:3,position:3,title:'ایده',status:'preparation',rest_until:deadline};
+ expect(gameMission(p,s,now).deadline).toBe(deadline);
+ s.status='admission';s.gate_close_at=deadline;s.quote={allowed:true};s.membership={status:'observer'};
+ expect(gameMission(p,s,now).target).toBe('entry');
+ p.journey.paused=true;expect(gameMission(p,s,now).cta).toBeUndefined();
+ p.journey.paused=false;p.journey.member_access=false;expect(gameMission(p,s,now).cta).toBeUndefined();
+ p.journey.member_access=true;s.membership.status='active';expect(gameMission(p,s,now).title).toBe('ورود شما تأیید شد');
+ expect(gameMission(p,s,Date.parse(deadline)).title).toBe('مهلت ورود پایان یافته');
+ s.status='voting';p.journey.council={phase:'final_vote',deadline,has_seat:true,voted:false};
+ expect(gameMission(p,s,now).target).toBe('council');
+ p.journey.council.voted=true;expect(gameMission(p,s,now).cta).toBe('مشاهده رأی من');
+ p.journey.council.phase='final_due';expect(gameMission(p,s,now).cta).toBeUndefined();
+ s.status='awaiting_delivery';expect(gameMission(p,s,now).title).toBe('تیم در حال اجرای مرحله است');
+ s.status='blocked';expect(gameMission(p,s,now).tone).toBe('blocked');
 });
