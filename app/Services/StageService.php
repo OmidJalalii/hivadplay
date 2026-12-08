@@ -87,8 +87,8 @@ final class StageService {
  // Only a later verified voting service may complete a decision stage; no admin override.
  public function deliver(User $admin,int $id,string $report):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$report){
-   if($s->status!=='awaiting_delivery'||$s->rules['decision']||$p->paused)$this->fail('مرحله تصمیم‌گیری با گزارش دستی تکمیل نمی‌شود.');
-   $s->update(['status'=>'completed','result'=>['report'=>$report,'completed_at'=>now()->toIso8601String()]]);$this->audit($admin,'delivered',$s);$next=ProjectStage::where('game_project_id',$p->id)->where('position',$s->position+1)->lockForUpdate()->first();if($next&&$next->status==='scheduled')$next->update(['status'=>'preparation','rest_until'=>now()->addHours($next->rules['rest_hours'])]);return $s;
+   if($s->status!=='awaiting_delivery'||($s->rules['decision']&&empty($s->result['winner']))||$p->paused)$this->fail('مرحله تصمیم‌گیری با گزارش دستی تکمیل نمی‌شود.');
+   $s->update(['status'=>'completed','result'=>array_merge($s->result??[],['report'=>$report,'completed_at'=>now()->toIso8601String()])]);$this->audit($admin,'delivered',$s);$next=ProjectStage::where('game_project_id',$p->id)->where('position',$s->position+1)->lockForUpdate()->first();if($next&&$next->status==='scheduled')$next->update(['status'=>'preparation','rest_until'=>now()->addHours($next->rules['rest_hours'])]);return $s;
   });
  }
  public function stageData(ProjectStage $s,?User $u=null):array {
