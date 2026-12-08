@@ -6,14 +6,14 @@ import {requestKey} from '../market';
 import CouncilPanel from './CouncilPanel.vue';
 const props=defineProps({admin:{type:Boolean,default:false}}),emit=defineEmits(['auth-error']);
 const projects=ref([]),projectId=ref(null),stageId=ref(null),busy=ref(false),error=ref(''),notice=ref(''),editing=ref(false),form=ref({}),ack=ref(false),report=ref(''),clock=ref(Date.now()),loaded=ref(false);
-let timer,key=requestKey();
+let timer,key=requestKey();let initialSelection=true;
 const project=computed(()=>projects.value.find(p=>p.id===projectId.value));
 const stage=computed(()=>project.value?.stages.find(s=>s.id===stageId.value));
 const labels={scheduled:'در آینده',preparation:'استراحت و تدوین گزینه‌ها',admission:'دروازه ورود',awaiting_vote:'آماده موتور رأی‌گیری',awaiting_delivery:'در انتظار گزارش تولید',blocked:'متوقف؛ حد نصاب یا تمرکز نامعتبر',completed:'نتیجه تثبیت‌شده',voting:'شورای تصمیم‌گیری'};
 const defaults=()=>({title:'',description:'',image_url:'',video_url:'',cost:0,approved:false});
 function pick(p){projectId.value=p.id;stageId.value=p.stages.find(s=>!['scheduled','completed'].includes(s.status))?.id||p.stages[0]?.id||null;editing.value=false;ack.value=false;report.value='';key=requestKey();}
 function select(s){stageId.value=s.id;editing.value=false;ack.value=false;report.value='';key=requestKey();}
-async function load(){try{const r=await api(props.admin?'/admin/stages':'/stages');projects.value=r.projects;loaded.value=true;if(!project.value&&projects.value.length)pick(projects.value[0]);else if(project.value&&!stage.value)pick(project.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
+async function load(){try{const r=await api(props.admin?'/admin/stages':'/stages');projects.value=r.projects;loaded.value=true;if(initialSelection&&props.admin){initialSelection=false;const q=new URLSearchParams(location.hash.split('?')[1]||'');const pid=q.get('project'),sid=q.get('stage');if(pid){const p=projects.value.find(x=>String(x.id)===pid);if(!p){error.value='پروژه در دسترس نیست.';return;}pick(p);if(sid){const s=p.stages.find(x=>String(x.id)===sid);if(!s){stageId.value=null;error.value='مرحله در این پروژه یافت نشد.';return;}select(s);}return;}}if(!project.value&&projects.value.length)pick(projects.value[0]);else if(project.value&&!stage.value)pick(project.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
 async function perform(fn,msg){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn();notice.value=msg;editing.value=false;ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 function action(name){const s=stage.value;const path='/admin/stages/'+s.id+'/'+name;return perform(()=>api(path,'POST',name==='deliver'?{report:report.value}:{}),'وضعیت مرحله ذخیره شد.');}
 function init(){return perform(()=>api('/admin/stages/projects/'+projectId.value+'/initialize','POST',{}),'مراحل مطابق نقشه راه ایجاد شدند.');}
