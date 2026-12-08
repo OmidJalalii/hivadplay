@@ -19,10 +19,14 @@ function Port-Open([int]$Port) {
   try {$task=$client.ConnectAsync('127.0.0.1',$Port);return ($task.Wait(800) -and $client.Connected)} catch {return $false} finally {$client.Dispose()}
 }
 $started=@()
+$lock=$null
+. (Join-Path $PSScriptRoot 'service-control.ps1')
 try {
-  Write-Host 'HIVAD PLAY V2 / Phase 01' -ForegroundColor Yellow
+  $lock=Enter-HivadLock $root
+  Stop-HivadOwned $root
+  Assert-HivadPortsFree
+  Write-Host 'HIVAD PLAY V2 / Review candidate' -ForegroundColor Yellow
   $pidFile=Join-Path $runtime 'services.json'
-  if (Test-Path $pidFile) {throw 'Existing service state found. Run stop.bat first.'}
   $xampp=@($env:XAMPP_HOME,'F:\xampp','C:\xampp','D:\xampp','E:\xampp','G:\xampp') | Where-Object { $_ -and [System.IO.Directory]::Exists($_) } | Select-Object -Unique
   $php=$xampp | ForEach-Object {[System.IO.Path]::Combine($_,'php\php.exe')} | Where-Object {[System.IO.File]::Exists($_)} | Select-Object -First 1
   if (-not $php) {$php=Find-Executable 'php.exe' @()}
@@ -57,19 +61,21 @@ try {
   Invoke-Checked $php @('artisan','db:seed','--class=Database\Seeders\DemoSeeder','--force')
   Invoke-Checked $npm @('run','build')
   if (Test-Path 'public/hot') {Remove-Item 'public/hot' -Force}
-  foreach ($port in @(8010,8081)) {if (Port-Open $port) {throw "Port $port is already occupied. Stop the conflicting service."}}
+  Assert-HivadPortsFree
+  $artisan='"'+(Join-Path $root 'artisan')+'"'
   $services=@(
-    @{Name='web';Args=@('artisan','serve','--host=127.0.0.1','--port=8010')},
-    @{Name='reverb';Args=@('artisan','reverb:start','--host=127.0.0.1','--port=8081')},
-    @{Name='queue';Args=@('artisan','queue:work','--sleep=2','--tries=1','--timeout=90')},
-    @{Name='scheduler';Args=@('artisan','schedule:work')}
+    @{Name='web';Args=@($artisan,'serve','--host=127.0.0.1','--port=8010')},
+    @{Name='reverb';Args=@($artisan,'reverb:start','--host=127.0.0.1','--port=8081')},
+    @{Name='queue';Args=@($artisan,'queue:work','--sleep=2','--tries=1','--timeout=90')},
+    @{Name='scheduler';Args=@($artisan,'schedule:work')}
   )
   foreach ($s in $services) {
     $proc=Start-Process -FilePath $php -ArgumentList $s.Args -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtime ($s.Name+'.out.log')) -RedirectStandardError (Join-Path $runtime ($s.Name+'.err.log')) -PassThru
     $started += [PSCustomObject]@{name=$s.Name;pid=$proc.Id;start=$proc.StartTime.ToUniversalTime().Ticks.ToString()}
     @($started) | ConvertTo-Json -Depth 3 | Set-Content $pidFile -Encoding UTF8
   }
-  Start-Sleep -Seconds 3
+  $deadline=(Get-Date).AddSeconds(20)
+  while ((Get-Date) -lt $deadline -and (-not (Port-Open 8010) -or -not (Port-Open 8081))) {Start-Sleep -Milliseconds 500}
   foreach ($s in $started) {if (-not (Get-Process -Id $s.pid -ErrorAction SilentlyContinue)) {throw "Service $($s.name) exited. See .runtime logs."}}
   if (-not (Port-Open 8010) -or -not (Port-Open 8081)) {throw 'Web or Reverb port is not listening. See .runtime logs.'}
   $health=Invoke-WebRequest -Uri 'http://127.0.0.1:8010/up' -UseBasicParsing -TimeoutSec 10
@@ -79,6 +85,6 @@ try {
   Start-Process 'http://127.0.0.1:8010'
 } catch {
   Write-Host $_.Exception.Message -ForegroundColor Red
-  if ($started.Count -gt 0 -and (Test-Path (Join-Path $runtime 'services.json'))) {& (Join-Path $PSScriptRoot 'stop.ps1')}
+  if ($started.Count -gt 0) {try {Stop-HivadOwned $root} catch {Write-Warning $_.Exception.Message}}
   exit 1
-}
+} finally {if ($lock) {$lock.Dispose()}}
