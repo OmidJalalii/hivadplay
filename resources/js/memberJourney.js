@@ -1,7 +1,6 @@
-// Navigation context is in-memory only; all permissions are enforced by the API.
-let requestedProject=null;
-export function goToGame(id){requestedProject=Number(id);window.location.hash='#/stages';}
-export function takeRequestedProject(){const id=requestedProject;requestedProject=null;return id;}
+// Keep selection in the hash so refresh, links and Back preserve the game.
+export function goToGame(id){const n=Number(id);if(Number.isSafeInteger(n)&&n>0)window.location.hash='#/stages?project='+n;}
+export function takeRequestedProject(){const raw=new URLSearchParams(window.location.hash.split('?')[1]||'').get('project');const id=Number(raw);return Number.isSafeInteger(id)&&id>0?id:null;}
 export function stageAction(s){
  if(!s)return {title:'در انتظار شروع مسیر',cta:'مشاهده بازی',actionable:false};
  if(s.status==='admission'&&s.membership?.status!=='active'&&s.quote?.allowed&&Date.parse(s.gate_close_at)>Date.now())return {title:'ورود به مرحله جدید',cta:'بررسی شرایط ورود',actionable:true,deadline:s.gate_close_at};
