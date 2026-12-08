@@ -29,11 +29,13 @@ class PhaseEightTest extends TestCase {
   [$a,$prod,$u,$out,$p,$other]=$this->fixture();$id=$this->draftReport($prod,$p);
   $this->postJson($this->staffUrl($p).'/'.$id.'/publish')->assertForbidden();
   $this->actingAs($u)->getJson($this->memberUrl($p))->assertOk()->assertJsonCount(0,'reports.data');
+  $this->getJson('/api/v1/stages')->assertOk()->assertJsonPath('projects.0.journey.sections.latest_report_id',null)->assertJsonPath('projects.0.journey.sections.completed_stages',0);
   $this->getJson($this->staffUrl($p))->assertForbidden();
   $this->postJson($this->staffUrl($p),$this->fields())->assertForbidden();
   $this->actingAs($out)->getJson($this->memberUrl($p))->assertForbidden();
   $this->publishReport($a,$p,$id);
-  $this->postJson($this->staffUrl($other).'/'.$id.'/publish')->assertNotFound();
+  $this->actingAs($u)->getJson('/api/v1/stages')->assertOk()->assertJsonPath('projects.0.journey.sections.latest_report_id',$id);
+  $this->actingAs($a)->postJson($this->staffUrl($other).'/'.$id.'/publish')->assertNotFound();
   $this->actingAs($u)->getJson($this->memberUrl($p))->assertJsonCount(1,'reports.data')->assertJsonPath('reports.data.0.snapshot.revenue',0)->assertJsonPath('reports.data.0.snapshot.expense',0)->assertJsonPath('reports.data.0.downloads',0)->assertJsonMissingPath('reports.data.0.created_by');
  }
  public function test_week_validation_and_immutable_report_revision():void{

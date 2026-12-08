@@ -158,3 +158,21 @@ test('unlocks depend on actual reports and completed stages, not page visits',as
  expect(journeyLevels(p,p.stages[1]).map(s=>s.state)).toEqual(['completed','completed','completed','current']);
  expect(journeySections(p,p.stages[1],{})).toMatchObject({club:true,auto:'club:1',stageDetails:true});
 });
+
+test('published report opens at the right time and stays closed after manual dismissal',async({page})=>{
+ const err=errors(page);await mock(page,{verified:true});
+ let latest=null;
+ const project={id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب ایده',description:'مرحله نمونه'},{title:'طراحی ظاهر'}],stages:[],journey:{paused:false,member_access:true,demo:true,own_amount:1000000,launch:{ready:false,market_status:'open',checks:{funding:false}},sections:{latest_report_id:null,missing_reports:0,completed_stages:0}}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[{...project,journey:{...project.journey,sections:{...project.journey.sections,latest_report_id:latest}}}]}}));
+ await page.route('**/api/v1/projects/102/reports?*',route=>route.fulfill({json:{coverage:{missing_count:0},reports:paginate([{id:latest,week_start:'2026-01-03',week_end:'2026-01-09',revision:1,progress:20,completed_work:'نمونه گزارش',media:[],blockers:'ندارد',next_plan:'آزمون',snapshot:null,published_at:'2026-01-10T00:00:00Z'}])}}));
+ await page.goto('/login#/stages?project=102');
+ await expect(page.locator('.jr-levels li')).toHaveCount(4);await expect(page.locator('.production-reports')).toHaveCount(0);
+ const refresh=page.locator('.member-experience > .hp-subnav button');
+ latest=10;await refresh.click();
+ const reports=page.locator('.production-reports');await expect(reports.locator('.weekly-report')).toBeVisible();
+ await reports.locator('.stage-chat-toggle').click();await expect(reports.locator('.stage-chat-body')).toHaveCount(0);
+ const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/stages'));await refresh.click();await response;
+ await expect(reports.locator('.stage-chat-toggle')).toHaveAttribute('aria-expanded','false');
+ latest=11;await refresh.click();await expect(reports.locator('.weekly-report')).toBeVisible();
+ expect(err).toEqual([]);
+});
