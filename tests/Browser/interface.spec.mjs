@@ -65,6 +65,14 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await page.locator('.hp-game-tile').filter({hasText:'بازی نمونه دوم'}).getByRole('button',{name:'ورود به مسیر بازی'}).click();
  await expect(page).toHaveURL(/#\/stages\?project=102/);await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ await expect(page.locator('.hp-membership-step')).toHaveCount(2);
+ await expect(page.locator('.hp-membership-step').nth(0)).toContainText('شروع مسیر عضویت');
+ await expect(page.locator('.hp-membership-step').nth(1)).toContainText('احراز صلاحیت و ورود به بازار');
+ await expect(page.locator('.hp-path [role=progressbar]')).toHaveAttribute('aria-valuenow','0');
+ await page.getByText('مشاهده نقشه راه ساخت بازی',{exact:true}).click();
+ await expect(page.locator('.hp-history [data-position="3"]')).toHaveAttribute('data-state','future');
+ await expect(page.locator('.hp-history [data-state="current"]')).toHaveCount(0);
+ await expect(page.locator('.hp-history [data-position="3"]')).toContainText('در انتظار آغاز');
  await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);
  await shot(page,info,'game-journey-mobile');
  await page.goto('/login#/stages?project=999');await expect(page.getByText('این بازی در مسیر شما نیست.',{exact:true})).toBeVisible();
@@ -91,4 +99,16 @@ test('demo concept artwork is served locally and labeled; welcome is dismissible
  await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
  await expect(page.locator('.cover-concept').first()).toHaveText('تصویر مفهومی');
  await shot(page,info,'demo-market-art');expect(err).toEqual([]);
+});
+
+test('roadmap labels use actual positions and never invent a current stage',async()=>{
+ const {roadmapSteps}=await import('../../resources/js/memberJourney.js');
+ const roadmap=[{title:'ایده'},{title:'هنر'},{title:'تولید'}];
+ const planned=roadmapSteps({roadmap,stages:[]},null);
+ expect(planned.map(s=>s.position)).toEqual([3,4,5]);
+ expect(planned.every(s=>!s.current&&!s.done)).toBe(true);
+ const stages=[{id:31,position:3,status:'completed'},{id:32,position:4,status:'preparation'},{id:33,position:5,status:'scheduled'}];
+ const steps=roadmapSteps({roadmap,stages},stages[1]);
+ expect(steps.map(s=>[s.position,s.done,s.current])).toEqual([[3,true,false],[4,false,true],[5,false,false]]);
+ expect(roadmapSteps({roadmap,stages},null).some(s=>s.current)).toBe(false);
 });

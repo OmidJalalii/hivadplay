@@ -35,3 +35,13 @@
 .play-shell .member-market .game-card .game-timer{background:transparent;border:0;padding:3px 0;color:#bdbbc7}
 .play-shell .member-market .game-card .game-desc{line-height:1.8}.play-shell .member-market .game-card .btn{margin-top:auto}
 @media(max-width:580px){.play-shell .market-discovery{padding:21px 17px}.play-shell .market-wallet-strip{padding:13px 15px}.play-shell .member-market .market-detail>.game-cover{height:185px}}
+
+/* Membership milestones are distinct from production progress. */
+.hp-membership-path{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.hp-membership-step{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #ffffff14;border-radius:12px;background:#ffffff04;min-width:0}
+.hp-level-number{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:11px;border:1px solid #977b38;background:#3e3520;color:var(--hp-gold);font-size:13px}
+.hp-membership-step b,.hp-membership-step small{display:block;line-height:1.8}
+.hp-membership-step b{font-size:13px}.hp-membership-step small{font-size:11px;color:#b5b8c2}
+.hp-level-passed{display:flex;align-items:center;gap:4px;color:#a6cba9;font-size:11px;margin-top:6px}
+.hp-build-heading{border-top:1px solid #ffffff14;padding-top:15px}.hp-path .hp-note{font-size:11px;margin:7px 0 14px}
+@media(max-width:600px){.hp-membership-path{grid-template-columns:1fr;gap:7px}.hp-membership-step{padding:10px}}
