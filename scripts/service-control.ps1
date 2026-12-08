@@ -10,11 +10,12 @@ function Get-HivadOwned([string]$Root) {
   $state=Join-Path $Root '.runtime\services.json'
   if (Test-Path $state) {
     try {
-      foreach ($s in @(Get-Content $state -Raw | ConvertFrom-Json)) {
-        $p=Get-Process -Id $s.pid -ErrorAction SilentlyContinue
+      $records=ConvertFrom-Json -InputObject (Get-Content $state -Raw)
+      foreach ($s in $records) {
+        $p=Get-Process -Id ([int]$s.pid) -ErrorAction SilentlyContinue
         if ($p -and $p.ProcessName -eq 'php' -and $p.StartTime.ToUniversalTime().Ticks.ToString() -eq [string]$s.start) {$owned[[int]$p.Id]=$p.StartTime.ToUniversalTime().Ticks.ToString()}
       }
-    } catch {Write-Warning 'Invalid or inaccessible service state; using verified command lines only.'}
+    } catch {Write-Warning ('Invalid or inaccessible service state; using verified command lines only. '+$_.Exception.Message)}
   }
   # Absolute artisan path identifies new workers; the exact server.php path identifies orphaned Laravel web children.
   $artisan=[regex]::Escape((Join-Path $Root 'artisan'))
