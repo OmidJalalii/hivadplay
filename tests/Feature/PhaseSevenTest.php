@@ -15,7 +15,7 @@ class PhaseSevenTest extends TestCase {
  private function staff(GameProject $p):string{return '/api/v1/finance/projects/'.$p->id;}
  private function member(GameProject $p):string{return '/api/v1/projects/'.$p->id.'/finance';}
  private function doc(array $over=[]):array{return $over+['kind'=>'revenue','category'=>'game_sales','amount'=>3000000,'occurred_on'=>now()->toDateString(),'reference'=>'DEMO-INV-1','description'=>'فروش آزمایشی','request_key'=>(string)Str::uuid()];}
- private function post(User $admin,GameProject $p,int $id):void{$this->actingAs($admin)->postJson($this->staff($p).'/entries/'.$id.'/review',['action'=>'post','reason'=>'مدرک بررسی شد'])->assertOk();}
+ private function postEntry(User $admin,GameProject $p,int $id):void{$this->actingAs($admin)->postJson($this->staff($p).'/entries/'.$id.'/review',['action'=>'post','reason'=>'مدرک بررسی شد'])->assertOk();}
  public function test_draft_post_and_project_isolation():void{
   [$a,$f,$u,$outsider,$p,$other]=$this->fixture();$url=$this->staff($p);$doc=$this->doc();
   $id=$this->actingAs($f)->postJson($url.'/entries',$doc)->assertCreated()->json('id');
@@ -23,7 +23,7 @@ class PhaseSevenTest extends TestCase {
   $this->postJson($url.'/entries',array_replace($doc,['amount'=>1]))->assertUnprocessable();
   $this->postJson($url.'/entries/'.$id.'/review',['action'=>'post','reason'=>'بررسی'])->assertForbidden();
   $this->actingAs($u)->getJson($this->member($p))->assertOk()->assertJsonPath('totals.revenue',0)->assertJsonPath('totals.committed',16000000)->assertJsonPath('personal.amount',2000000)->assertJsonCount(0,'entries.data');
-  $this->post($a,$p,$id);
+  $this->postEntry($a,$p,$id);
   $this->getJson($this->staff($other))->assertJsonPath('totals.revenue',0);
   $this->postJson($this->staff($other).'/entries/'.$id.'/review',['action'=>'post','reason'=>'بررسی'])->assertNotFound();
   $this->actingAs($u)->getJson($this->member($p))->assertJsonPath('totals.revenue',3000000)->assertJsonCount(1,'entries.data')->assertJsonMissingPath('entries.data.0.reference')->assertJsonMissingPath('totals.draft_count');
@@ -32,7 +32,7 @@ class PhaseSevenTest extends TestCase {
  }
  public function test_posted_document_reversal_preserves_history_and_is_idempotent():void{
   [$a,$f,$u,$outsider,$p]=$this->fixture();$url=$this->staff($p);
-  $id=$this->actingAs($f)->postJson($url.'/entries',$this->doc(['kind'=>'expense','category'=>'production','amount'=>500000]))->assertCreated()->json('id');$this->post($a,$p,$id);
+  $id=$this->actingAs($f)->postJson($url.'/entries',$this->doc(['kind'=>'expense','category'=>'production','amount'=>500000]))->assertCreated()->json('id');$this->postEntry($a,$p,$id);
   $this->getJson($url)->assertJsonPath('totals.expense',500000)->assertJsonPath('totals.operating_result',-500000);
   $d=['request_key'=>(string)Str::uuid(),'reason'=>'اصلاح سند'];
   $rev=$this->postJson($url.'/entries/'.$id.'/reverse',$d)->assertCreated()->json('id');
@@ -67,7 +67,7 @@ class PhaseSevenTest extends TestCase {
  }
  public function test_scenario_is_private_and_does_not_create_payments():void{
   [$a,$f,$u,$outsider,$p]=$this->fixture();$url=$this->staff($p);$before=WalletEntry::count();
-  $id=$this->actingAs($a)->postJson($url.'/entries',$this->doc(['amount'=>1000000]))->assertCreated()->json('id');$this->post($a,$p,$id);
+  $id=$this->actingAs($a)->postJson($url.'/entries',$this->doc(['amount'=>1000000]))->assertCreated()->json('id');$this->postEntry($a,$p,$id);
   $this->actingAs($f)->postJson($url.'/scenario',['reserve_bps'=>2000,'hivad_bps'=>200])->assertOk()->assertJsonPath('reserve',200000)->assertJsonPath('hivad',16000)->assertJsonPath('member_pool',784000)->assertJsonPath('allocated',784000)->assertJsonPath('illustrative_only',true)->assertJsonCount(8,'allocations');
   $this->actingAs($u)->postJson($url.'/scenario',['reserve_bps'=>2000,'hivad_bps'=>200])->assertForbidden();
   $this->assertSame($before,WalletEntry::count());$this->assertDatabaseCount('project_finance_entries',1);
