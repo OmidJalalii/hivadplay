@@ -1,0 +1,89 @@
+<?php
+namespace Tests\Feature;
+use App\Models\{User,GameProject,ProjectStage};
+use App\Services\StageService;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PhaseSixTest extends TestCase {
+ use RefreshDatabase;
+ private function room(int $active=8):array {
+  $this->seed(DemoSeeder::class);
+  $admin=User::where('mobile','09120000001')->firstOrFail();
+  $project=GameProject::where('code','demo-stage-lab')->firstOrFail();
+  $stage=ProjectStage::where('game_project_id',$project->id)->orderBy('position')->firstOrFail();
+  $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();
+  $svc=app(StageService::class);$svc->open($admin,$stage->id);
+  foreach($users->take($active) as $u)$svc->join($u,$stage->id,0,(string)Str::uuid());
+  $this->travel(49)->hours();$svc->close($admin,$stage->id);
+  $this->actingAs($admin)->postJson('/api/v1/admin/stages/'.$stage->id.'/council/start')->assertOk();
+  return [$admin,$project,$stage,$users];
+ }
+ private function url(ProjectStage $s):string{return '/api/v1/stages/'.$s->id.'/chat';}
+ private function send(User $u,ProjectStage $s,array $d=[]){return $this->actingAs($u)->postJson($this->url($s),$d+['body'=>'پیشنهاد برای طراحی','request_key'=>(string)Str::uuid()]);}
+ public function test_room_is_private_and_observers_can_only_read():void{
+  [$a,$p,$s,$users]=$this->room(7);$url=$this->url($s);
+  $id=$this->send($users[0],$s)->assertCreated()->json('id');
+  $this->actingAs($users[7])->getJson($url)->assertOk()->assertJsonPath('can_write',false)->assertJsonPath('messages.0.id',$id);
+  $this->send($users[7],$s)->assertForbidden();
+  $this->actingAs($users[7])->postJson($url.'/'.$id.'/reaction',['reaction'=>'helpful'])->assertForbidden();
+  $outsider=User::where('mobile','09120000005')->firstOrFail();
+  $this->actingAs($outsider)->getJson($url)->assertForbidden();
+  $this->send($outsider,$s)->assertForbidden();
+ }
+ public function test_idempotent_messages_replies_and_reaction_replacement():void{
+  [$a,$p,$s,$users]=$this->room();$url=$this->url($s);$key=(string)Str::uuid();
+  $id=$this->send($users[0],$s,['request_key'=>$key])->assertCreated()->json('id');
+  $this->send($users[0],$s,['request_key'=>$key])->assertCreated()->assertJsonPath('id',$id);
+  $this->send($users[0],$s,['request_key'=>$key,'body'=>'متن متفاوت'])->assertUnprocessable();
+  $this->send($users[1],$s,['reply_to_id'=>$id,'body'=>'پاسخ'])->assertCreated();
+  $this->actingAs($users[0])->postJson($url.'/'.$id.'/reaction',['reaction'=>'helpful'])->assertUnprocessable();
+  $this->actingAs($users[1])->postJson($url.'/'.$id.'/reaction',['reaction'=>'helpful'])->assertOk();
+  $this->postJson($url.'/'.$id.'/reaction',['reaction'=>'disagree'])->assertOk();
+  $this->getJson($url)->assertJsonCount(2,'messages')->assertJsonPath('messages.0.helpful',0)->assertJsonPath('messages.0.disagree',1)->assertJsonPath('messages.1.reply.id',$id);
+  $this->postJson($url.'/'.$id.'/reaction',['reaction'=>'none'])->assertOk();
+  $this->assertDatabaseCount('stage_message_reactions',0);
+ }
+ public function test_cross_stage_reply_and_reaction_are_rejected():void{
+  [$a,$p,$s,$users]=$this->room();$other=ProjectStage::where('game_project_id',$p->id)->where('id','!=',$s->id)->firstOrFail();
+  $id=DB::table('stage_messages')->insertGetId(['project_stage_id'=>$other->id,'user_id'=>$users[0]->id,'body'=>'اتاق دیگر','request_key'=>(string)Str::uuid(),'created_at'=>now(),'updated_at'=>now()]);
+  $this->send($users[1],$s,['reply_to_id'=>$id])->assertNotFound();
+  $this->actingAs($users[1])->postJson($this->url($s).'/'.$id.'/reaction',['reaction'=>'helpful'])->assertNotFound();
+ }
+ public function test_reports_and_moderation_hide_content_and_replies():void{
+  [$a,$p,$s,$users]=$this->room();$url=$this->url($s);
+  $id=$this->send($users[0],$s)->assertCreated()->json('id');
+  $this->send($users[1],$s,['reply_to_id'=>$id])->assertCreated();
+  $this->actingAs($users[1])->postJson($url.'/'.$id.'/report',['reason'=>'گزارش آزمایشی'])->assertOk();
+  $this->postJson('/api/v1/admin/chat/'.$s->id.'/'.$id,['action'=>'hide','reason'=>'بررسی'])->assertForbidden();
+  $this->actingAs($a)->getJson('/api/v1/admin/chat?reported=1')->assertJsonPath('pending_reports',1);
+  $this->postJson('/api/v1/admin/chat/'.$s->id.'/'.$id,['action'=>'hide','reason'=>'بررسی'])->assertOk();
+  $this->actingAs($users[1])->getJson($url)->assertJsonPath('messages.0.hidden',true)->assertJsonPath('messages.0.body',null)->assertJsonPath('messages.1.reply.excerpt','پیام در دسترس نیست');
+  $this->actingAs($a)->postJson('/api/v1/admin/chat/'.$s->id.'/'.$id,['action'=>'restore','reason'=>'رفع مشکل'])->assertOk();
+  $this->actingAs($users[1])->getJson($url)->assertJsonPath('messages.0.hidden',false);
+  $this->assertDatabaseHas('audit_logs',['action'=>'chat.moderated']);
+ }
+ public function test_circles_are_opt_in_and_hidden_during_sealed_period():void{
+  [$a,$p,$s,$users]=$this->room();$url=$this->url($s);$option=$s->options()->firstOrFail()->id;
+  $this->actingAs($users[0])->postJson($url.'/circle',['option_id'=>$option])->assertOk();
+  $this->getJson($url)->assertJsonPath('my_circle',$option);
+  $this->postJson($url.'/circle',['option_id'=>null])->assertOk();
+  $this->assertDatabaseCount('stage_circles',0);
+  $this->postJson($url.'/circle',['option_id'=>$option])->assertOk();
+  $this->travel(25)->hours();
+  $this->getJson($url)->assertJsonPath('can_write',false)->assertJsonCount(0,'circles')->assertJsonPath('my_circle',null);
+  $this->send($users[0],$s)->assertForbidden();
+  $this->assertDatabaseCount('council_ballots',0);
+ }
+ public function test_pause_and_final_vote_disable_discussion():void{
+  [$a,$p,$s,$users]=$this->room();$url=$this->url($s);
+  $p->update(['paused'=>true]);$this->send($users[0],$s)->assertForbidden();$p->update(['paused'=>false]);
+  $this->travel(61)->hours();$this->actingAs($a)->postJson('/api/v1/admin/stages/'.$s->id.'/council/settle')->assertOk();
+  $this->postJson('/api/v1/admin/stages/'.$s->id.'/council/settle')->assertOk();$this->travel(24)->hours();
+  $this->actingAs($users[0])->getJson($url)->assertJsonPath('phase','final_vote')->assertJsonPath('can_write',false);
+  $this->send($users[0],$s)->assertForbidden();
+ }
+}
