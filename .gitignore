@@ -12,3 +12,10 @@
 /.runtime/
 /.phpunit.cache/
 *.log
+
+/storage/app/private/*
+!/storage/app/private/.gitignore
+/storage/app/public/*
+!/storage/app/public/.gitignore
+/.env.*
+!/.env.example
