@@ -1,12 +1,12 @@
 <script setup>
-import {ref,computed,onMounted,onBeforeUnmount} from 'vue';
+import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue';
 import {Store,Wallet,Clock3,ArrowLeft,ShieldCheck,LockKeyhole,Gamepad2,Info,CheckCircle2,RefreshCw,Target,Users,Layers3} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey,riskLabels,marketStatuses} from '../market';
 import GameCover from './GameCover.vue';
 const emit=defineEmits(['auth-error']);
 const data=ref(null),error=ref(''),notice=ref(''),busy=ref(false),season=ref(''),page=ref(1),selected=ref(null),amount=ref(0),confirm=ref(false),clock=ref(Date.now()),offset=ref(0);
-let timer,attemptKey=null,loadId=0;
+let timer,attemptKey=null,loadId=0;const detailEl=ref(null);
 const projects=computed(()=>data.value?.projects?.data||[]);
 const game=computed(()=>projects.value.find(g=>g.id===selected.value));
 const maxAmount=computed(()=>game.value?Math.max(0,Math.min(game.value.remaining,game.value.personal_limit_remaining,data.value.balances?.available_balance||0)):0);
@@ -14,7 +14,7 @@ const eligible=computed(()=>data.value?.demo&&game.value?.status==='open'&&!game
 const validAmount=computed(()=>eligible.value&&Number.isSafeInteger(amount.value)&&amount.value>=game.value.minimum&&amount.value<=maxAmount.value);
 const giftPart=computed(()=>Math.min(Math.max(0,Number(amount.value)||0),data.value?.balances?.gift_balance||0));
 async function load(){const id=++loadId;try{const q=new URLSearchParams({page:String(page.value)});if(season.value)q.set('season_id',season.value);const r=await api('/market?'+q);if(id!==loadId)return;data.value=r;if(r.server_time)offset.value=new Date(r.server_time).getTime()-Date.now();if(selected.value&&!projects.value.some(x=>x.id===selected.value))selected.value=null;}catch(e){if(id===loadId){error.value=e.message;emit('auth-error',e);}}}
-function choose(p){selected.value=p.id;amount.value=p.minimum;confirm.value=false;attemptKey=requestKey();error.value='';notice.value='';}
+async function choose(p){selected.value=p.id;amount.value=p.minimum;confirm.value=false;attemptKey=requestKey();error.value='';notice.value='';await nextTick();detailEl.value?.scrollIntoView({behavior:'smooth',block:'start'});}
 function changeSeason(){page.value=1;selected.value=null;load();}
 function countdown(p){if(!['open','upcoming'].includes(p.status))return marketStatuses[p.status];const end=p.status==='upcoming'?Math.max(new Date(p.opens_at).getTime(),new Date(p.season.opens_at).getTime()):Math.min(new Date(p.closes_at).getTime(),new Date(p.season.closes_at).getTime());let secs=Math.max(0,Math.floor((end-clock.value-offset.value)/1000));if(secs===0)return 'بازه پایان یافت؛ به‌روزرسانی کنید';const d=Math.floor(secs/86400),h=Math.floor(secs%86400/3600),m=Math.floor(secs%3600/60);return fa(d)+' روز · '+fa(h)+' ساعت · '+fa(m)+' دقیقه · '+fa(secs%60)+' ثانیه';}
 async function invest(){if(busy.value||!validAmount.value||!confirm.value)return;busy.value=true;error.value='';const p=game.value;try{await api('/market/projects/'+p.id+'/invest','POST',{amount:amount.value,request_key:attemptKey,terms_version:p.terms_version,confirm:true});notice.value='مشارکت آزمایشی شما ثبت شد؛ از بازی‌های من مسیر پروژه را دنبال کنید.';confirm.value=false;await load();}catch(e){error.value=e.message;await load();emit('auth-error',e);}finally{busy.value=false;}}
@@ -36,7 +36,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
   </div></article></div>
   <div v-if="!projects.length" class="panel empty-state">فرصتی در این فصل ثبت نشده است.</div>
   <div v-if="data.projects?.last_page>1" class="pagination"><span>صفحه {{fa(page)}}</span><div><button class="btn subtle" :disabled="page<=1" @click="page--;load()">قبلی</button><button class="btn subtle" :disabled="page>=data.projects.last_page" @click="page++;load()">بعدی</button></div></div>
-  <section v-if="game" class="panel market-detail"><div class="panel-head"><div><h3>{{game.title}} · شناسنامه فرصت</h3><p>{{game.season?.title}} · {{marketStatuses[game.status]}}</p></div><button class="text-btn" @click="selected=null">بستن جزئیات</button></div>
+  <section v-if="game" ref="detailEl" class="panel market-detail" style="scroll-margin-top:90px"><div class="panel-head"><div><h3>{{game.title}} · شناسنامه فرصت</h3><p>{{game.season?.title}} · {{marketStatuses[game.status]}}</p></div><button class="text-btn" @click="selected=null">بستن جزئیات</button></div>
    <p class="justify">{{game.description}}</p><p v-if="game.reference_game" class="muted justify">نمونه مرجع: {{game.reference_game}} (صرفاً برای شناخت سبک، نه تضمین موفقیت)</p><a v-if="game.video_url" :href="game.video_url" target="_blank" rel="noopener noreferrer" class="btn subtle">مشاهده ویدئو معرفی</a>
    <div class="academy-metrics"><div><small>ظرفیت هدف</small><strong>{{fa(game.capacity)}} تومان</strong></div><div><small>حداقل تأمین مالی</small><strong>{{fa(game.funding_floor)}} تومان</strong></div><div><small>سقف هر عضو از ظرفیت</small><strong>{{fa(game.max_percent)}}٪</strong></div><div><small>ریسک نسبی (برآورد نمونه)</small><strong>{{riskLabels[game.risk]}}</strong></div></div>
    <div class="hint justify"><ShieldCheck :size="18"/> {{game.risk_notes}}</div>

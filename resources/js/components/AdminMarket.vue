@@ -4,7 +4,6 @@ import {Store,Gamepad2,CalendarDays,Users,Wallet,Plus,Pencil,RefreshCw,X,Layers3
 import {api,fa,dateFa} from '../api';
 import {artLabels,riskLabels,marketStatuses} from '../market';
 import GameCover from './GameCover.vue';
-import RoleChart from './RoleChart.vue';
 const emit=defineEmits(['auth-error']);
 const data=ref(null),tab=ref('projects'),error=ref(''),notice=ref(''),busy=ref(false),editor=ref(null),form=ref({}),editEl=ref(null),page=ref(1);
 const tabs=[{id:'projects',label:'بازی‌ها و فرصت‌ها',icon:Gamepad2},{id:'seasons',label:'فصل‌ها',icon:CalendarDays},{id:'investments',label:'مشارکت‌ها',icon:Users}];

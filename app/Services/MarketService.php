@@ -10,7 +10,13 @@ final class MarketService {
     public function demo():bool{return $this->academy->demo();}
     public function access(User $u):bool{return $this->academy->marketAccess($u);}
     public function requireAccess(User $u):void {abort_unless($this->access($u),403,'ورود به بازار نیازمند پکیج دارای بازار و تأیید صلاحیت است.');}
-    public function balances(User $u):array {
+    public function balances(User $u,bool $current=false):array {
+        if($current){
+            $entries=WalletEntry::where('user_id',$u->id)->whereIn('kind',['gift','investment_gift','demo_topup','investment_cash'])->lockForUpdate()->get(['kind','amount']);
+            $gift=(int)$entries->whereIn('kind',['gift','investment_gift'])->sum('amount');
+            $cash=(int)$entries->whereIn('kind',['demo_topup','investment_cash'])->sum('amount');
+            return ['gift_balance'=>$gift,'cash_balance'=>$cash,'available_balance'=>$gift+$cash];
+        }
         $gift=(int)WalletEntry::where('user_id',$u->id)->whereIn('kind',['gift','investment_gift'])->sum('amount');
         $cash=(int)WalletEntry::where('user_id',$u->id)->whereIn('kind',['demo_topup','investment_cash'])->sum('amount');
         return ['gift_balance'=>$gift,'cash_balance'=>$cash,'available_balance'=>$gift+$cash];
@@ -64,15 +70,16 @@ final class MarketService {
             $season=MarketSeason::whereKey($initial->season_id)->lockForUpdate()->firstOrFail();
             $p=GameProject::whereKey($projectId)->lockForUpdate()->firstOrFail();
             if($p->season_id!==$season->id)$this->fail('فصل پروژه تغییر کرده است؛ دوباره بررسی کنید.');
-            $funded=$this->committed($p);
+            $positions=$p->investments()->where('status','committed')->lockForUpdate()->get(['user_id','amount']);
+            $funded=(int)$positions->sum('amount');
             if($this->status($p,$funded,$season)!=='open')$this->fail('فرصت سرمایه‌گذاری در این پروژه باز نیست.');
             if(!hash_equals(hash('sha256',json_encode($this->terms($p),JSON_THROW_ON_ERROR)),$version))$this->fail('شرایط پروژه تغییر کرده است؛ صفحه را تازه کنید.');
             // Initial participation once per game. Stage increases are Phase 05.
-            if($this->personal($p,$u)>0)$this->fail('شما قبلاً در این بازی مشارکت کرده‌اید؛ افزایش سرمایه در مراحل بعدی فعال می‌شود.');
+            if($positions->where('user_id',$u->id)->sum('amount')>0)$this->fail('شما قبلاً در این بازی مشارکت کرده‌اید؛ افزایش سرمایه در مراحل بعدی فعال می‌شود.');
             if($amount<$p->minimum)$this->fail('مبلغ از حداقل مشارکت کمتر است.');
             if($amount>$p->capacity-$funded)$this->fail('ظرفیت باقی‌مانده کافی نیست.');
             if($amount>intdiv($p->capacity*$p->max_percent,100))$this->fail('مبلغ از سقف مشارکت هر عضو بیشتر است.');
-            $balance=$this->balances($u);
+            $balance=$this->balances($u,true);
             if($balance['gift_balance']<0||$balance['cash_balance']<0||$amount>$balance['available_balance'])$this->fail('موجودی کیف پول کافی نیست.');
             $gift=min($amount,$balance['gift_balance']);$cash=$amount-$gift;
             $investment=GameInvestment::create(['user_id'=>$u->id,'game_project_id'=>$p->id,'request_key'=>$key,'amount'=>$amount,'gift_used'=>$gift,'cash_used'=>$cash,'status'=>'committed','terms_snapshot'=>$this->terms($p)+['demo'=>true,'rules_version'=>'phase-03-v1','gift_first'=>true,'terms_version'=>$version,'risk_acknowledged_at'=>now()->toIso8601String()]]);

@@ -21,12 +21,13 @@ class AdminMarketController {
     private function fail(string $message):never {throw ValidationException::withMessages(['market'=>$message]);}
     public function season(Request $r,?int $id=null){
         $d=$r->validate(['title'=>'required|string|max:120','description'=>'required|string|max:5000','opens_at'=>'required|date','closes_at'=>'required|date|after:opens_at','published'=>'required|boolean']);
+        foreach(['opens_at','closes_at'] as $k)$d[$k]=Carbon::parse($d[$k])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
         return DB::transaction(function()use($r,$id,$d){
             $s=$id?MarketSeason::whereKey($id)->lockForUpdate()->firstOrFail():new MarketSeason(['code'=>'season-'.Str::random(12)]);
             if($id){
-                $games=GameProject::where('season_id',$id)->get();
+                $games=GameProject::where('season_id',$id)->orderBy('id')->lockForUpdate()->get();
                 if($games->contains(fn($p)=>$p->opens_at->lt(Carbon::parse($d['opens_at']))||$p->closes_at->gt(Carbon::parse($d['closes_at']))))$this->fail('بازه فصل باید تمام فرصت‌های آن را پوشش دهد.');
-                if(GameInvestment::whereIn('game_project_id',$games->pluck('id'))->exists()&&($s->opens_at->ne(Carbon::parse($d['opens_at']))||$s->closes_at->ne(Carbon::parse($d['closes_at']))||($s->published&&!$d['published'])))$this->fail('زمان‌بندی و انتشار فصل دارای مشارکت قابل تغییر نیست.');
+                if(GameInvestment::whereIn('game_project_id',$games->pluck('id'))->lockForUpdate()->first(['id'])&&($s->opens_at->ne(Carbon::parse($d['opens_at']))||$s->closes_at->ne(Carbon::parse($d['closes_at']))||($s->published&&!$d['published'])))$this->fail('زمان‌بندی و انتشار فصل دارای مشارکت قابل تغییر نیست.');
             }
             $s->fill($d)->save();
             AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'market.admin_season','metadata'=>['season_id'=>$s->id]]);
@@ -43,6 +44,7 @@ class AdminMarketController {
         if((int)$d['minimum']>intdiv((int)$d['capacity']*(int)$d['max_percent'],100))$this->fail('حداقل مشارکت از سقف مجاز هر عضو بیشتر است.');
         $d['roadmap']=array_values(array_map(fn($x)=>['title'=>$x['title'],'days'=>(int)$x['days'],'description'=>$x['description']],$d['roadmap']));
         foreach(['season_id','minimum','capacity','funding_floor','max_percent','duration_days'] as $k)$d[$k]=(int)$d[$k];
+        foreach(['opens_at','closes_at'] as $k)$d[$k]=Carbon::parse($d[$k])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
         return DB::transaction(function()use($r,$d,$id){
             $initial=$id?GameProject::findOrFail($id):null;
             $seasonIds=array_values(array_unique(array_filter([$initial?->season_id,$d['season_id']])));
@@ -52,7 +54,7 @@ class AdminMarketController {
             if($d['published']&&!$season->published)$this->fail('ابتدا فصل را منتشر کنید.');
             $p=$id?GameProject::whereKey($id)->lockForUpdate()->firstOrFail():new GameProject(['code'=>'game-'.Str::random(12)]);
             if($initial&&$p->season_id!==$initial->season_id)$this->fail('فصل پروژه هم‌زمان تغییر کرده است؛ دوباره تلاش کنید.');
-            if($id&&$p->investments()->exists()){
+            if($id&&$p->investments()->lockForUpdate()->first(['id'])){
                 foreach(['season_id','title','genre','description','reference_game','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','published'] as $k)
                     if($p->$k!=$d[$k])$this->fail('شرایط پروژه پس از اولین مشارکت قفل است؛ تنها رسانه و توقف موقت قابل ویرایش‌اند.');
                 if($p->opens_at->ne(Carbon::parse($d['opens_at']))||$p->closes_at->ne(Carbon::parse($d['closes_at'])))$this->fail('زمان پروژه دارای مشارکت قفل است.');
