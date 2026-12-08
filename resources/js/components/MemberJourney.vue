@@ -5,6 +5,7 @@ import {api,fa} from '../api';
 import {requestKey} from '../market';
 import {takeRequestedProject,stageAction} from '../memberJourney';
 import CouncilPanel from './CouncilPanel.vue';
+import StageChat from './StageChat.vue';
 const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),clock=ref(Date.now());let key=requestKey(),timer,seq=0;
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const action=computed(()=>stageAction(stage.value));const done=computed(()=>project.value?.stages.filter(s=>s.status==='completed')||[]);const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&stage.value?.membership?.status!=='active'&&stage.value?.quote?.allowed);
 function pick(p){selected.value=p.id;ack.value=false;notice.value='';key=requestKey();}
@@ -33,6 +34,7 @@ onMounted(()=>{selected.value=takeRequestedProject();load();timer=setInterval(()
     <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
     <details><summary>قواعد مرحله و گزینه‌های منتشرشده</summary><p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p><div v-for="o in stage.options" :key="o.id" class="hp-option-brief"><b>{{o.title}}</b><p>{{o.description}}</p><small>هزینه برآوردی {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">ویدئو</a></div></details></section>
     <CouncilPanel v-if="stage.rules.decision&&['awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status)" :key="stage.id" :stage="stage" @updated="load" @auth-error="e=>emit('auth-error',e)"/>
+    <StageChat v-if="['voting','awaiting_delivery','blocked'].includes(stage.status)" :key="'chat-'+stage.id" :stage="stage" @auth-error="e=>emit('auth-error',e)"/>
    </template>
   </template>
  </div>
