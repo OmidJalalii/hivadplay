@@ -10,7 +10,7 @@ class AdminOperationsController {
  private function task(string $key,string $title,int $count,string $route,string $note,array $items=[]):array{
   return compact('key','title','count','route','note','items');
  }
- public function index(MarketService $market,CouncilService $council,ProductionReportService $production){
+ public function index(Request $r,MarketService $market,CouncilService $council,ProductionReportService $production){
   $projects=GameProject::with('season')->withSum(['investments as funded_total'=>fn($q)=>$q->where('status','committed')],'amount')->orderBy('id')->get();
   $status=[];foreach($projects as $p){$k=$market->status($p,(int)$p->funded_total);$status[$k]=($status[$k]??0)+1;}
   $pending=DB::table('academy_attempts as a')->join('users as u','u.id','=','a.user_id')->where('a.status','pending')->where('u.active',true)->where('u.role','member');

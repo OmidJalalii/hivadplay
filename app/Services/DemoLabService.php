@@ -17,6 +17,11 @@ final class DemoLabService {
  public static function assertDatabase(bool $test=false):void{
   abort_unless(self::enabled($test)&&DB::connection()->getDriverName()==='mysql'&&DB::selectOne('SELECT DATABASE() AS db')->db===config('database.connections.mysql.database'),403,'این ابزار فقط در پایگاه محلی آزمایشی مجاز است.');
  }
+ public static function exclusive(callable $fn):mixed{
+  $lock=DB::selectOne("SELECT GET_LOCK('hivadplay_v2_demo_reset', 2) AS acquired");
+  abort_unless((int)$lock->acquired===1,409,'عملیات آزمایشگاه دیگری در حال اجراست.');
+  try{return $fn();}finally{DB::selectOne("SELECT RELEASE_LOCK('hivadplay_v2_demo_reset')");}
+ }
  private function fail(string $m):never{throw ValidationException::withMessages(['demo'=>$m]);}
  private function check(User $u):void{self::assertDatabase(true);abort_unless($u->active&&$u->role==='member'&&$u->mobile===self::MEMBER,403);}
  private function admin():User{return User::where('mobile','09120000001')->where('role','admin')->where('active',true)->firstOrFail();}
@@ -29,10 +34,12 @@ final class DemoLabService {
  }
  public function approve(User $u):void{
   $this->check($u);
-  $a=AcademyAttempt::where('user_id',$u->id)->where('status','pending')->latest('id')->first();
-  if(!$a)$this->fail('ابتدا آزمون را با نمره قبولی تمام کنید.');
-  app(AcademyService::class)->review($this->admin(),$a->id,'approve','تأیید شبیه‌سازی‌شده در آزمایشگاه');
-  $this->audit($u,'approved');
+  self::exclusive(function()use($u){
+   $a=AcademyAttempt::where('user_id',$u->id)->where('status','pending')->latest('id')->first();
+   if(!$a)$this->fail('ابتدا آزمون را با نمره قبولی تمام کنید.');
+   app(AcademyService::class)->review($this->admin(),$a->id,'approve','تأیید شبیه‌سازی‌شده در آزمایشگاه');
+   $this->audit($u,'approved');
+  });
  }
  private function credit(User $u,int $needed,MarketService $market):void{
   $balance=$market->balances($u)['available_balance'];if($balance<$needed)$market->topup($u,max(100000,$needed-$balance),(string)Str::uuid());
@@ -51,7 +58,7 @@ final class DemoLabService {
  }
  public function advance(User $u):string{
   $this->check($u);
-  return DB::transaction(function()use($u){
+  return self::exclusive(fn()=>DB::transaction(function()use($u){
    $admin=$this->admin();$bots=$this->bots();$market=app(MarketService::class);$market->requireAccess($u);
    $p=GameProject::where('code',self::GAME)->lockForUpdate()->firstOrFail();
    $own=$market->personal($p,$u);if($own<=0)$this->fail('ابتدا خودتان در بازی تست تک‌نفره مشارکت کنید.');
@@ -98,6 +105,6 @@ final class DemoLabService {
     default:$this->fail('این مرحله متوقف شده است؛ برای شروع مجدد از بازنشانی استفاده کنید.');
    }
    $this->audit($u,$event,$p->id);return $message;
-  },3);
+  },3));
  }
 }
