@@ -86,4 +86,24 @@ class PhaseSixTest extends TestCase {
   $this->actingAs($users[0])->getJson($url)->assertJsonPath('phase','final_vote')->assertJsonPath('can_write',false);
   $this->send($users[0],$s)->assertForbidden();
  }
+ public function test_chat_profiles_show_current_public_choice_and_weight_but_never_sealed_ballots():void{
+  [$a,$p,$s,$users]=$this->room();$url=$this->url($s);
+  $options=$s->options()->where('approved',true)->orderBy('id')->get();
+  $this->send($users[0],$s)->assertCreated();$this->send($users[1],$s)->assertCreated();
+  $this->actingAs($users[0])->postJson('/api/v1/stages/'.$s->id.'/council/vote',['option_id'=>$options[0]->id])->assertOk();
+  $this->actingAs($users[1])->getJson($url)->assertOk()
+   ->assertJsonPath('messages.0.vote_profile.status','selected')
+   ->assertJsonPath('messages.0.vote_profile.option',$options[0]->title)
+   ->assertJsonPath('messages.0.vote_profile.influence',11.88)
+   ->assertJsonPath('messages.1.vote_profile.status','unselected');
+  $this->actingAs($users[0])->postJson('/api/v1/stages/'.$s->id.'/council/vote',['option_id'=>$options[1]->id])->assertOk();
+  $this->actingAs($users[1])->getJson($url)->assertJsonPath('messages.0.vote_profile.option',$options[1]->title);
+  $this->travel(61)->hours();$this->actingAs($a)->postJson('/api/v1/admin/stages/'.$s->id.'/council/settle')->assertOk();
+  $this->postJson('/api/v1/admin/stages/'.$s->id.'/council/settle')->assertOk();$this->travel(24)->hours();
+  $this->actingAs($users[0])->postJson('/api/v1/stages/'.$s->id.'/council/vote',['option_id'=>$options[0]->id])->assertOk();
+  foreach([$users[1],$a] as $viewer)$this->actingAs($viewer)->getJson($url)->assertOk()
+   ->assertJsonPath('messages.0.vote_profile.status','private')->assertJsonPath('messages.0.vote_profile.option',null)
+   ->assertJsonPath('messages.1.vote_profile.status','private')->assertJsonPath('messages.1.vote_profile.option',null);
+ }
+
 }

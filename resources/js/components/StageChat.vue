@@ -10,6 +10,9 @@ let stopSocket=null,poller=null,refreshTimer=null,disposed=false,sequence=0,key=
 const base=computed(()=>'/stages/'+props.stage.id+'/chat');
 const phaseLabel=computed(()=>data.value?.can_write?'گفت‌وگو باز است':'فقط خواندنی');
 const visible=computed(()=>messages.value.length>0);
+const voteLabels={waiting:'هنوز شروع نشده',unselected:'انتخاب نکرده',private:'رأی محرمانه',not_eligible:'بدون حق رأی'};
+function voteLabel(m){const p=m.vote_profile;return p?.status==='selected'?p.option:voteLabels[p?.status]||'';}
+function timeLabel(value){try{return new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tehran'}).format(new Date(value));}catch{return '—';}}
 function scheduleRefresh(){if(disposed||!opened.value)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>load(historyBefore.value),180);}
 function scrollDown(){nextTick(()=>{if(list.value)list.value.scrollTop=list.value.scrollHeight;});}
 function attach(config){
@@ -30,7 +33,7 @@ async function load(before=historyBefore.value){
 }
 function toggle(){
  opened.value=!opened.value;
- if(opened.value){load();poller=setInterval(()=>{if(!busy.value)load();},15000);}
+ if(opened.value){load();poller=setInterval(()=>{if(!busy.value)load();},live.value?15000:5000);}
  else{clearInterval(poller);clearTimeout(refreshTimer);stopSocket?.();stopSocket=null;socketKey='';sequence++;messages.value=[];data.value=null;historyBefore.value=null;}
 }
 function onDraft(){key=requestKey();}
@@ -65,17 +68,21 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
     <article v-for="m in messages" :key="m.id" class="chat-message" :class="{mine:m.mine,hidden:m.hidden}">
      <div v-if="m.hidden" class="hp-note">پیام توسط مدیریت پنهان شده است.</div>
      <template v-else>
-      <div class="chat-author"><span class="social-avatar" aria-hidden="true">{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</span><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><time>{{dateFa(m.created_at)}}</time></div>
+      <span class="social-avatar" aria-hidden="true">{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</span>
+      <div class="chat-bubble">
+      <div class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span></div>
+      <div v-if="m.vote_profile&&!m.staff" class="chat-vote-meta"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status" :title="m.vote_profile.status==='selected'?'انتخاب فعلی در نوبت عمومی':'وضعیت رأی'"><i></i>{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight" title="وزن رأی از ۱۰۰ امتیاز کل تصمیم‌گیری">تأثیر {{fa(m.vote_profile.influence)}}٪</span></div>
       <div v-if="m.reply" class="chat-reply"><b>{{m.reply.author}}</b><small>{{m.reply.excerpt}}</small></div>
       <p class="chat-text">{{m.body}}</p>
-      <div class="chat-actions"><button type="button" :disabled="!data?.can_write||m.mine||busy" :class="{active:m.my_reaction==='helpful'}" :aria-pressed="m.my_reaction==='helpful'" @click="react(m,'helpful')"><ThumbsUp :size="15"/> {{fa(m.helpful)}} <span>مفید</span></button><button type="button" :disabled="!data?.can_write||m.mine||busy" :class="{active:m.my_reaction==='disagree'}" :aria-pressed="m.my_reaction==='disagree'" @click="react(m,'disagree')"><ThumbsDown :size="15"/> {{fa(m.disagree)}}</button><button v-if="data?.can_write" type="button" @click="beginReply(m)" aria-label="پاسخ"><Reply :size="16"/></button><button v-if="!m.mine" type="button" @click="reporting=m.id;reason=''" aria-label="گزارش پیام"><Flag :size="14"/></button></div>
+      <div class="chat-message-foot"><div class="chat-actions"><button type="button" :disabled="!data?.can_write||m.mine||busy" :class="{active:m.my_reaction==='helpful'}" :aria-pressed="m.my_reaction==='helpful'" aria-label="پسندیدن پیام" title="پسندیدن" @click="react(m,'helpful')"><ThumbsUp :size="13"/> <span v-if="m.helpful">{{fa(m.helpful)}}</span></button><button type="button" :disabled="!data?.can_write||m.mine||busy" :class="{active:m.my_reaction==='disagree'}" :aria-pressed="m.my_reaction==='disagree'" aria-label="مخالفت با پیام" title="مخالفت" @click="react(m,'disagree')"><ThumbsDown :size="13"/> <span v-if="m.disagree">{{fa(m.disagree)}}</span></button><button v-if="data?.can_write" type="button" @click="beginReply(m)" aria-label="پاسخ" title="پاسخ"><Reply :size="14"/></button><button v-if="!m.mine" type="button" @click="reporting=m.id;reason=''" aria-label="گزارش پیام" title="گزارش پیام"><Flag :size="12"/></button></div><time :title="dateFa(m.created_at)">{{timeLabel(m.created_at)}}</time></div>
+      </div>
      </template>
     </article>
    </div>
    <form v-if="reporting" class="chat-report" @submit.prevent="submitReport"><label>دلیل گزارش<textarea v-model="reason" maxlength="500" required rows="2"/></label><div class="chat-form-actions"><button type="button" class="btn subtle" @click="reporting=null">انصراف</button><button class="btn primary" :disabled="busy||!reason.trim()">ارسال گزارش</button></div></form>
    <form v-if="data?.can_write" class="chat-compose" @submit.prevent="send"><div v-if="reply" class="chat-reply chat-reply-select"><span>پاسخ به {{reply.author||'پیام'}}: {{reply.body?.slice(0,70)}}</span><button type="button" class="icon-btn" aria-label="لغو پاسخ" @click="reply=null;key=requestKey()"><X :size="17"/></button></div><div class="chat-compose-row"><textarea v-model="draft" @input="onDraft" rows="2" maxlength="2000" placeholder="نظرت را درباره این مرحله بنویس..." aria-label="متن پیام"/><button class="btn primary" :disabled="busy||!draft.trim()" aria-label="ارسال پیام"><Send :size="20"/></button></div></form>
    <details v-if="data?.circles?.length" class="chat-circles"><summary><Users :size="17"/> گروه‌های هم‌فکری اختیاری</summary><p class="hp-note">این گروه‌ها فقط برای گفت‌وگو درباره گزینه‌ها هستند. عضویت در گروه شما را مجبور به رأی دادن یا پرداخت پول نمی‌کند و قدرت رأی را تغییر نمی‌دهد.</p><div v-for="c in data.circles" :key="c.id" class="chat-circle-row"><div><b>{{c.title}}</b><small>{{fa(c.members)}} عضو</small></div><button v-if="data.can_circle" type="button" class="btn subtle" :disabled="busy" @click="circle(c.id)">{{data.my_circle===c.id?'خروج از گروه':'هم‌فکری'}}</button></div></details>
-   <p v-if="data" class="hp-note chat-credit">بازخورد مفید دریافت‌شده در این مرحله: {{fa(data.helpful_received)}} · بدون اثر مالی یا رأی</p>
+   <p v-if="data?.helpful_received" class="hp-note chat-credit"><ThumbsUp :size="12"/> {{fa(data.helpful_received)}} پسند دریافت‌شده · بدون اثر مالی یا رأی</p>
   </div>
  </section>
 </template>

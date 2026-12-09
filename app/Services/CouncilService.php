@@ -80,6 +80,22 @@ final class CouncilService {
   $deadline=$phase==='runoff'?Carbon::parse($c->runoff_ends_at):($i!==null?$this->dates($c)[$i]:null);
   return ['phase'=>$phase,'deadline'=>$deadline?->toIso8601String(),'has_seat'=>$this->t('council_seats')->where('council_id',$c->id)->where('user_id',$u->id)->where('stake','>',0)->exists(),'voted'=>$this->t('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists()];
  }
+ // Only public discussion phases expose named current selections in the private game room.
+ public function chatProfiles(ProjectStage $s,array $authors):array{
+  $c=$this->council($s->id);$out=[];if(!$c){foreach($authors as $uid)$out[$uid]=['status'=>'waiting','option'=>null,'influence'=>null];return $out;}
+  $stakes=$this->seats($c);$total=array_sum($stakes);$count=count($stakes);
+  $public=in_array($this->phase($c),['discussion1','capital1','discussion2','capital2','locked_discussion'],true);
+  $choices=$public?$this->t('council_ballots')->where('council_id',$c->id)->where('round',1)->whereIn('user_id',$authors)->pluck('stage_option_id','user_id'):collect();
+  $titles=$public?$s->options()->where('approved',true)->pluck('title','id'):collect();
+  // Recheck the deadline before exposing selections if a window ended during the reads.
+  $public=$public&&in_array($this->phase($c),['discussion1','capital1','discussion2','capital2','locked_discussion'],true);
+  foreach($authors as $uid){
+   $stake=$stakes[$uid]??0;$weight=$stake>0&&$total>0&&$count>0?round(65*$stake/$total+30/$count,2):0;
+   $title=$public?$titles->get($choices->get($uid)):null;
+   $out[$uid]=['status'=>!$stake?'not_eligible':(!$public?'private':($title!==null?'selected':'unselected')),'option'=>$title,'influence'=>$weight];
+  }
+  return $out;
+ }
  public function view(User $u,int $id):array{
   $s=ProjectStage::findOrFail($id);$c=$this->council($id);$admin=$u->isAdmin();if(!$admin){$this->market->requireAccess($u);abort_unless(GameInvestment::where('game_project_id',$s->game_project_id)->where('user_id',$u->id)->where('status','committed')->exists(),403);}
   if(!$c)return ['council'=>null,'stage_status'=>$s->status];$stakes=$this->seats($c);$phase=$this->phase($c);$round=in_array($phase,['runoff','runoff_due','tie_break'],true)?2:1;$own=$stakes[$u->id]??0;$ballot=$this->t('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->value('stage_option_id');

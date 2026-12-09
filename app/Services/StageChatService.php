@@ -39,9 +39,10 @@ class StageChatService {
   $rows=$q->orderByDesc('m.id')->limit(41)->get();$more=$rows->count()>40;$rows=$rows->take(40)->reverse()->values();
   $ids=$rows->pluck('id');$reactions=DB::table('stage_message_reactions')->whereIn('stage_message_id',$ids)->selectRaw('stage_message_id,reaction,count(*) as total')->groupBy('stage_message_id','reaction')->get()->groupBy('stage_message_id');
   $own=DB::table('stage_message_reactions')->whereIn('stage_message_id',$ids)->where('user_id',$u->id)->pluck('reaction','stage_message_id');
-  $messages=$rows->map(function($m)use($u,$reactions,$own){
+  $profiles=$this->council->chatProfiles($s,$rows->whereNull('hidden_at')->pluck('user_id')->unique()->values()->all());
+  $messages=$rows->map(function($m)use($u,$reactions,$own,$profiles){
    $hidden=(bool)$m->hidden_at;$r=$reactions->get($m->id,collect())->pluck('total','reaction');
-   return ['id'=>(int)$m->id,'author'=>$hidden?'':$m->name,'staff'=>!$hidden&&$m->role==='admin','mine'=>(int)$m->user_id===$u->id,'body'=>$hidden?null:$m->body,'hidden'=>$hidden,'created_at'=>\Illuminate\Support\Carbon::parse($m->created_at)->toIso8601String(),'reply'=>$m->reply_to_id&&!$hidden?['id'=>(int)$m->reply_to_id,'author'=>$m->reply_hidden?'':$m->reply_name,'excerpt'=>$m->reply_hidden?'پیام در دسترس نیست':mb_substr((string)$m->reply_body,0,100)]:null,'helpful'=>$hidden?0:(int)($r['helpful']??0),'disagree'=>$hidden?0:(int)($r['disagree']??0),'my_reaction'=>$hidden?null:($own[$m->id]??null)];
+   return ['id'=>(int)$m->id,'author'=>$hidden?'':$m->name,'staff'=>!$hidden&&$m->role==='admin','mine'=>(int)$m->user_id===$u->id,'body'=>$hidden?null:$m->body,'hidden'=>$hidden,'created_at'=>\Illuminate\Support\Carbon::parse($m->created_at)->toIso8601String(),'reply'=>$m->reply_to_id&&!$hidden?['id'=>(int)$m->reply_to_id,'author'=>$m->reply_hidden?'':$m->reply_name,'excerpt'=>$m->reply_hidden?'پیام در دسترس نیست':mb_substr((string)$m->reply_body,0,100)]:null,'helpful'=>$hidden?0:(int)($r['helpful']??0),'disagree'=>$hidden?0:(int)($r['disagree']??0),'my_reaction'=>$hidden?null:($own[$m->id]??null),'vote_profile'=>$hidden?null:($profiles[$m->user_id]??null)];
   });
   $phase=$this->phase($s);$write=$this->canWrite($u,$s);$circles=[];
   // Interest groups are public, opt-in and nonbinding. Hide group counts during sealed phases.
