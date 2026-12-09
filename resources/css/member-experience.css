@@ -67,3 +67,14 @@
 .jr-unlocks{display:flex;flex-wrap:wrap;gap:12px 22px;padding:6px 4px;color:#a8aab5;font-size:11px;line-height:1.8}.jr-unlocks>span{display:flex;align-items:flex-start;gap:7px}.jr-unlocks svg{flex-shrink:0;margin-top:3px}
 .jr-levels.jr-long{display:flex;flex-direction:column;gap:0}.jr-levels.jr-long li{flex-direction:row;text-align:start;padding:0 0 20px;gap:14px}.jr-levels.jr-long li:not(:last-child):after{top:44px;inset-inline-start:21px;width:2px;height:20px}
 @media(max-width:760px){.journey-roadmap{padding:15px}.jr-levels{display:flex;flex-direction:column;gap:0;margin:17px 0}.jr-levels li{flex-direction:row;text-align:start;padding:0 0 16px;gap:14px}.jr-levels li:last-child{padding-bottom:0}.jr-levels li:not(:last-child):after{top:44px;inset-inline-start:21px;width:2px;height:16px}.jr-label{gap:2px}.jr-label b{font-size:13px}.jr-unlocks{flex-direction:column}}
+
+/* Compact project identity and personal participation, above the level map. */
+.hp-hero.game-summary{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,2.4fr);gap:12px 18px;align-items:center;padding:18px 22px}
+.game-summary .hp-emblem{width:58px;height:58px;min-width:0}.game-summary h1{font-size:clamp(20px,2.4vw,27px);margin:3px 0;overflow-wrap:anywhere}
+.game-summary-title select{max-width:100%;margin-top:5px;font-size:12px}
+.game-summary-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0;min-width:0}
+.game-summary-stats>div{background:#ffffff05;border:1px solid #ffffff12;border-radius:10px;padding:9px;min-width:0}
+.game-summary-stats dt{color:#bdbfc8;font-size:10px;line-height:1.75}.game-summary-stats dd{margin:4px 0 0;color:#f1d48b;font-weight:700;font-size:12px;line-height:1.75;overflow-wrap:anywhere}
+.game-summary-stats>small{grid-column:1/-1;color:#b9bbc4;font-size:10px;line-height:1.8}
+@media(max-width:1050px){.hp-hero.game-summary{grid-template-columns:auto minmax(0,1fr)}.game-summary-stats{grid-column:1/-1}}
+@media(max-width:600px){.hp-hero.game-summary{padding:14px;gap:10px}.game-summary-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.game-summary .hp-emblem{width:46px;height:46px}}

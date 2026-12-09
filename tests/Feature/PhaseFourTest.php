@@ -18,7 +18,7 @@ class PhaseFourTest extends TestCase {
 
  public function test_owner_mission_readiness_uses_real_conditions_and_is_private():void {
   [$a,$p,$s,$u]=$this->fixture();
-  $this->actingAs($u)->getJson('/api/v1/stages')->assertOk()->assertJsonPath('projects.0.journey.own_amount',2000000)->assertJsonPath('projects.0.journey.member_access',true)->assertJsonPath('projects.0.journey.launch',null);
+  $this->actingAs($u)->getJson('/api/v1/stages')->assertOk()->assertJsonPath('projects.0.journey.own_amount',2000000)->assertJsonPath('projects.0.journey.own_ratio',12.5)->assertJsonPath('projects.0.journey.member_access',true)->assertJsonPath('projects.0.journey.launch',null);
   StageOption::whereIn('project_stage_id',ProjectStage::where('game_project_id',$p->id)->select('id'))->delete();
   ProjectStage::where('game_project_id',$p->id)->delete();
   $r=$this->getJson('/api/v1/stages')->assertOk()->assertJsonPath('projects.0.journey.launch.checks.members',true)->assertJsonPath('projects.0.journey.launch.checks.funding',true)->assertJsonPath('projects.0.journey.launch.ready',true);

@@ -14,9 +14,10 @@ class StageController {
    $current=$stages->first(fn($x)=>!in_array($x->status,['scheduled','completed'],true));
    $latestReport=DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('state','published')->orderByDesc('published_at')->orderByDesc('id')->value('id');
    $coverage=$reports->coverage($p);
+   $amount=$market->personal($p,$u);$total=$market->committed($p);
    return ['id'=>$p->id,'title'=>$p->title,'roadmap'=>$p->roadmap,
     'stages'=>$stages->map(fn($stage)=>$s->stageData($stage,$u)),
-    'journey'=>['paused'=>$p->paused,'member_access'=>$access,'demo'=>$market->demo(),'own_amount'=>$market->personal($p,$u),
+    'journey'=>['paused'=>$p->paused,'member_access'=>$access,'demo'=>$market->demo(),'own_amount'=>$amount,'own_ratio'=>$total>0?round(100*$amount/$total,4):0,
      'launch'=>$stages->isEmpty()?$s->launchReadiness($p):null,
      'council'=>$current&&in_array($current->status,['voting','awaiting_delivery','blocked'],true)&&$access?$council->memberMission($u,$current):null,
      'sections'=>['latest_report_id'=>$latestReport?(int)$latestReport:null,'missing_reports'=>$coverage['missing_count'],'completed_stages'=>$stages->where('status','completed')->count()]]];

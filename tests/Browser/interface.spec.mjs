@@ -19,7 +19,7 @@ async function mock(page,{verified=false,exam=false}={}){
  const user={id:700,name:'عضو نمونه',role:'member',active:true,membership_level:verified?2:1,created_at:'2026-01-01T00:00:00Z'};
  const order=verified||exam?{id:700,paid_at:'2026-01-01T00:00:00Z',snapshot:packages[1]}:null;
  const academy={packages,order,lessons:[],completed_ids:[],progress:{total:exam?2:0,completed:exam?2:0,percent:exam?100:0},attempt:exam?{id:70,status:'in_progress',score:null,expires_at:'2099-01-01T00:00:00Z',questions:[{id:1,prompt:'سؤال نمونه اول',options:['الف','ب','ج','د']},{id:2,prompt:'سؤال نمونه دوم',options:['یک','دو','سه','چهار']}]}:null,approved:verified,market_access:verified,gift_balance:5000000,demo:true};
- const projects=sampleGames.map(g=>({id:g.id,title:g.title,roadmap:g.roadmap,stages:[],journey:{paused:false,member_access:verified,demo:true,own_amount:1000000,launch:{market_status:'open',ready:false,checks:{published:true,market_finished:false,funding:false,members:false,distribution:true,roadmap:true},closes_at:'2099-01-01T00:00:00Z'},council:null}}));
+ const projects=sampleGames.map(g=>({id:g.id,title:g.title,roadmap:g.roadmap,stages:[],journey:{paused:false,member_access:verified,demo:true,own_amount:1000000,own_ratio:8.3333,launch:{market_status:'open',ready:false,checks:{published:true,market_finished:false,funding:false,members:false,distribution:true,roadmap:true},closes_at:'2099-01-01T00:00:00Z'},council:null}}));
  const portfolio={projects:sampleGames.map(g=>({project:g,investment:{amount:1000000,created_at:'2026-01-01T00:00:00Z'}})),total:2000000};
  const fixtures={'/config':{demo:true},'/me':{user},'/academy':academy,'/portfolio':portfolio,'/stages':{projects},'/market':{market_access:true,demo:true,server_time:new Date().toISOString(),balances:{available_balance:5000000,gift_balance:5000000,cash_balance:0},seasons:[],projects:paginate(sampleGames)},'/club':{eligible:true,profile:{alias:null,visible:false},rank_enabled:verified,badges:[{code:'qualified',title:'نشان شایستگی',description:'ارزیابی',earned:verified}],stats:{completed_stages:0,completed_councils:0,distinct_helpful_peers:0}}};
  await page.route('**/api/v1/**',async route=>{
@@ -69,7 +69,14 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await expect(mission).toContainText('ثبت مشارکت اعضا هنوز تمام نشده است');
  await expect(mission).toContainText('منتظر چه هستیم؟');
  await expect(mission).toContainText('من چه کار کنم؟');
- await expect(mission).toContainText('مشارکت ثبت‌شده شما');
+ const header=page.getByRole('region',{name:'خلاصه بازی'});
+ await expect(header).toContainText('مشارکت شما');
+ await expect(header).toContainText('درصد از کل مشارکت بازی');
+ await expect(header).toContainText('نه درصد مالکیت یا سود قطعی');
+ await expect(header).toContainText('مشارکت ثبت شده');
+ await expect(header).toContainText('هنوز باز نشده');
+ expect(await page.locator('.journey-roadmap').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('.game-mission'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+ await expect(mission.locator('.gm-registered')).toHaveCount(0);
  await expect(mission.locator('.gm-check')).toHaveCount(6);
  await expect(mission.locator('.gm-cta')).toHaveCount(0);
  await expect(page.locator('.jr-levels [data-position="1"]')).toHaveAttribute('data-state','completed');

@@ -3,7 +3,7 @@ import {ref,computed,onMounted,onBeforeUnmount,watch} from 'vue';
 import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole} from 'lucide-vue-next';
 import {api,fa} from '../api';
 import {requestKey} from '../market';
-import {takeRequestedProject,gameMission,journeySections} from '../memberJourney';
+import {takeRequestedProject,gameMission,journeySections,journeyLevels} from '../memberJourney';
 import CouncilPanel from './CouncilPanel.vue';
 import GameMission from './GameMission.vue';
 import JourneyRoadmap from './JourneyRoadmap.vue';
@@ -12,7 +12,7 @@ import ProjectFinance from './ProjectFinance.vue';
 import ProductionReports from './ProductionReports.vue';
 import ProjectClub from './ProjectClub.vue';
 const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),clock=ref(Date.now());let key=requestKey(),timer,seq=0;
-const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry');
+const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry');
 function proceed(target){const node=document.getElementById(target==='entry'?'game-entry':'game-council');if(node){node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});node.focus({preventScroll:true});}}
 function pick(p){if(!p)return;selected.value=p.id;ack.value=false;notice.value='';key=requestKey();const hash='#/stages?project='+p.id;if(window.location.hash!==hash)window.history.replaceState(null,'',hash);}
 function syncSelection(){const id=takeRequestedProject();if(id!==selected.value){selected.value=id;load();}}
@@ -28,9 +28,19 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
   <div v-if="!loaded&&!error" class="panel empty-state">در حال دریافت مسیر بازی…</div>
   <section v-else-if="!project&&loaded" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
   <template v-if="project">
-   <section class="hp-hero compact"><div class="hp-emblem"><Gamepad2 :size="42"/></div><div><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><p>{{stage?'مرحله '+fa(stage.position)+' · '+stage.title:'شناسنامه و مسیر ساخت بازی'}}</p></div><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></section>
-   <GameMission :mission="mission" :journey="project.journey" :clock="clock" @proceed="proceed"/>
+   <section class="hp-hero compact game-summary" aria-label="خلاصه بازی">
+    <div class="hp-emblem"><Gamepad2 :size="32"/></div>
+    <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
+    <dl class="game-summary-stats">
+      <div><dt>مشارکت شما</dt><dd>{{project.journey?.own_amount!=null?fa(project.journey.own_amount)+' تومان':'—'}}</dd></div>
+      <div><dt>درصد از کل مشارکت بازی</dt><dd>{{project.journey?.own_ratio!=null?fa(project.journey.own_ratio)+'٪':'—'}}</dd></div>
+      <div><dt>وضعیت شما</dt><dd>{{memberState}}</dd></div>
+      <div><dt>{{stage?'مرحله فعلی':nextLevel?'مرحله بعدی':'مسیر ساخت'}}</dt><dd>{{stage?'سطح '+fa(stage.position):nextLevel?'سطح '+fa(nextLevel.position)+' · هنوز باز نشده':'همه مراحل انجام شده'}}</dd></div>
+      <small>درصد مشارکت، نسبت مبلغ شما به کل مبالغ ثبت‌شده است؛ نه درصد مالکیت یا سود قطعی.</small>
+    </dl>
+   </section>
    <JourneyRoadmap :project="project" :stage="stage"/>
+   <GameMission :mission="mission" :journey="project.journey" :clock="clock" @proceed="proceed"/>
    <template v-if="stage">
     <section v-if="sections.stageDetails" id="game-entry" tabindex="-1" class="panel hp-current"><span class="hp-kicker">جزئیات مرحله · {{fa(stage.position)}}</span><h2>{{stage.title}}</h2><p>{{stage.description}}</p>
     <div v-if="stage.status==='admission'&&stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> ورود شما ثبت شده است؛ در انتظار شروع شورا.</div>
