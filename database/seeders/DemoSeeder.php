@@ -19,6 +19,7 @@ class DemoSeeder extends Seeder {
         $this->call(AcademyDemoSeeder::class);
         $this->call(MarketDemoSeeder::class);
         $this->call(StageDemoSeeder::class);
+        if(app()->environment('local'))$this->call(SoloDemoSeeder::class);
     }
 }
 

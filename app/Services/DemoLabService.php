@@ -1,0 +1,103 @@
+<?php
+namespace App\Services;
+use App\Models\{User,AcademyAttempt,MembershipOrder,GameProject,ProjectStage,AuditLog};
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
+final class DemoLabService {
+ public const MEMBER='09120000004';
+ public const GAME='demo-solo-lab';
+ public static function enabled(bool $test=false):bool{
+  $d=config('database.connections.mysql');$local=app()->environment('local')&&($d['database']??null)==='hivadplay_v2_demo';
+  $ci=$test&&app()->environment('testing')&&($d['database']??null)==='hivadplay_v2_test';
+  return ($local||$ci)&&config('hivad.demo_mode')&&!config('hivad.release_enabled')&&config('database.default')==='mysql'&&in_array($d['host']??null,['127.0.0.1','localhost'],true)&&empty($d['url'])&&empty($d['unix_socket'])&&empty($d['prefix']);
+ }
+ public static function visible(User $u):bool{return self::enabled()&&$u->active&&$u->role==='member'&&$u->mobile===self::MEMBER;}
+ public static function assertDatabase(bool $test=false):void{
+  abort_unless(self::enabled($test)&&DB::connection()->getDriverName()==='mysql'&&DB::selectOne('SELECT DATABASE() AS db')->db===config('database.connections.mysql.database'),403,'این ابزار فقط در پایگاه محلی آزمایشی مجاز است.');
+ }
+ private function fail(string $m):never{throw ValidationException::withMessages(['demo'=>$m]);}
+ private function check(User $u):void{self::assertDatabase(true);abort_unless($u->active&&$u->role==='member'&&$u->mobile===self::MEMBER,403);}
+ private function admin():User{return User::where('mobile','09120000001')->where('role','admin')->where('active',true)->firstOrFail();}
+ private function audit(User $u,string $event,?int $project=null):void{AuditLog::create(['actor_id'=>$u->id,'action'=>'demo_lab.'.$event,'metadata'=>['project_id'=>$project,'simulation'=>true]]);}
+ private function bots(){
+  $mobiles=array_map(fn($i)=>'091200000'.$i,range(31,37));
+  $bots=User::whereIn('mobile',$mobiles)->where('role','member')->where('active',true)->orderBy('mobile')->get();
+  if($bots->count()!==7||$bots->contains(fn($b)=>!(MembershipOrder::where('user_id',$b->id)->first()?->snapshot['solo_fixture']??false)))$this->fail('هفت ربات مخصوص این آزمایشگاه آماده نیستند.');
+  return $bots;
+ }
+ public function approve(User $u):void{
+  $this->check($u);
+  $a=AcademyAttempt::where('user_id',$u->id)->where('status','pending')->latest('id')->first();
+  if(!$a)$this->fail('ابتدا آزمون را با نمره قبولی تمام کنید.');
+  app(AcademyService::class)->review($this->admin(),$a->id,'approve','تأیید شبیه‌سازی‌شده در آزمایشگاه');
+  $this->audit($u,'approved');
+ }
+ private function credit(User $u,int $needed,MarketService $market):void{
+  $balance=$market->balances($u)['available_balance'];if($balance<$needed)$market->topup($u,max(100000,$needed-$balance),(string)Str::uuid());
+ }
+ private function report(User $admin,GameProject $p,ProjectStage $s):void{
+  $reports=app(ProductionReportService::class);$week=$reports->lastCompleteWeek()->toDateString();
+  $finance=app(ProjectFinanceService::class);
+  if(!DB::table('project_finance_entries')->where('game_project_id',$p->id)->where('reference','solo-stage-'.$s->position)->exists()){
+   $id=$finance->draft($admin,$p->id,['kind'=>'expense','category'=>'production','amount'=>250000,'occurred_on'=>$week,'reference'=>'solo-stage-'.$s->position,'description'=>'هزینه ساخت فرضی برای تست سطح '.$s->position,'request_key'=>(string)Str::uuid()]);
+   $finance->review($admin,$p->id,$id,'post','ثبت آزمایشی');
+  }
+  $latest=DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('week_start',$week)->orderByDesc('revision')->first();
+  if($latest&&$latest->state==='draft')return;
+  $id=$reports->save($admin,$p->id,null,['week_start'=>$week,'progress'=>(int)min(100,20*($s->position-2)),'completed_work'=>'گزارش فرضی: مرحله '.$s->title.' تکمیل شد.','blockers'=>'این گزارش فقط برای آزمایش است.','next_plan'=>'پیگیری مرحله بعد در نقشه راه.','downloads'=>0,'sales_units'=>0,'metrics_source'=>'داده شبیه‌سازی‌شده','revision_reason'=>$latest?'نمایش نتیجه مرحله جدید':null]);
+  $reports->publish($admin,$p->id,$id);
+ }
+ public function advance(User $u):string{
+  $this->check($u);
+  return DB::transaction(function()use($u){
+   $admin=$this->admin();$bots=$this->bots();$market=app(MarketService::class);$market->requireAccess($u);
+   $p=GameProject::where('code',self::GAME)->lockForUpdate()->firstOrFail();
+   $own=$market->personal($p,$u);if($own<=0)$this->fail('ابتدا خودتان در بازی تست تک‌نفره مشارکت کنید.');
+   if($p->paused)$this->fail('بازی آزمایشی متوقف است.');
+   $allowed=$bots->pluck('id')->push($u->id)->all();
+   if($p->investments()->where('status','committed')->whereNotIn('user_id',$allowed)->exists())$this->fail('عضو دیگری در این بازی وجود دارد؛ شبیه‌سازی انجام نشد.');
+   $stages=app(StageService::class);$council=app(CouncilService::class);
+   $s=ProjectStage::where('game_project_id',$p->id)->whereNotIn('status',['scheduled','completed'])->orderBy('position')->lockForUpdate()->first();
+   if(!$s){
+    if(ProjectStage::where('game_project_id',$p->id)->exists())$this->fail('تمام مراحل تمام شده‌اند. برای شروع دوباره از بازنشانی استفاده کنید.');
+    if($own>6000000)$this->fail('برای آزمایش کامل، مبلغ مشارکت اولیه بین ۲ تا ۶ میلیون تومان باشد. با بازنشانی می‌توانید دوباره شروع کنید.');
+    if($market->status($p,$market->committed($p))!=='open')$this->fail('مهلت بازی تست بسته است؛ برای شروع از بازنشانی استفاده کنید.');
+    foreach($bots as $b){if($market->personal($p,$b)>0)continue;$this->credit($b,$own,$market);$market->invest($b,$p->id,$own,(string)Str::uuid(),$market->data($p)['terms_version']);}
+    $p->update(['closes_at'=>now()->subSecond()]);$stages->initialize($admin,$p->id);$event='initial_ready';$message='هفت ربات مشارکت کردند؛ مهلت ثبت مشارکت پایان یافت و اولین مرحله آماده شد.';
+   }else switch($s->status){
+    case 'preparation':
+     if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2){
+      foreach([['گزینه اول','مسیر ساده و کلاسیک'],['گزینه دوم','مسیر تازه و خلاقانه'],['گزینه سوم','ترکیبی از دو مسیر']] as [$title,$desc])$stages->saveOption($admin,$s->id,null,['title'=>$title,'description'=>$desc,'cost'=>min(1000000,$s->rules['option_budget']),'approved'=>true]);
+     }
+     $s->update(['rest_until'=>now()->subSecond()]);$stages->open($admin,$s->id);$event='opened';$message='ورود به مرحله باز شد؛ حالا خودتان شرایط را ببینید و وارد شوید.';break;
+    case 'admission':
+     if(!$s->memberships()->where('user_id',$u->id)->where('status','active')->exists())$this->fail('اول خودتان با دکمه ورود به مرحله، شرکت در مرحله را ثبت کنید.');
+     if(!$s->gate_close_at?->isFuture())$this->fail('مهلت ورود قبلاً تمام شده است؛ برای آزمایش دوباره بازنشانی کنید.');
+     foreach($bots as $b){if($s->memberships()->where('user_id',$b->id)->where('status','active')->exists())continue;$q=$stages->entryQuote($s,$b);$this->credit($b,$q['required'],$market);$stages->join($b,$s->id,$q['required'],(string)Str::uuid());}
+     $s->update(['gate_close_at'=>now()->subSecond()]);$closed=$stages->close($admin,$s->id);$event='gate_closed';$message=$closed->status==='blocked'?'شرایط واقعی مرحله برقرار نیست؛ مرحله متوقف شد.':'ربات‌ها وارد شدند و مهلت ورود پایان یافت.';break;
+    case 'awaiting_vote':$council->start($admin,$s->id);$event='council_started';$message='رأی‌گیری باز شد؛ گزینه‌ها، چت و رأی خودتان را امتحان کنید.';break;
+    case 'voting':
+     $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->lockForUpdate()->first();$phase=$council->phase($c);
+     if(in_array($phase,['settle1','settle2'],true)){$council->settle($admin,$s->id);$message='درخواست‌های افزایش مشارکت بررسی شدند.';}
+     elseif(in_array($phase,['final_due','runoff_due'],true)){$council->finalize($admin,$s->id);$message='نتیجه طبق قواعد واقعی شورا محاسبه شد.';}
+     elseif($phase==='tie_break'){$result=json_decode($c->result,true);$council->tie($admin,$s->id,(int)$result['tie_options'][0],'رفع تساوی فرضی برای تست');$message='تساوی به صورت آزمایشی تعیین تکلیف شد.';}
+     else{
+      $round=$phase==='runoff'?2:1;$limits=['discussion1'=>24,'capital1'=>36,'discussion2'=>48,'capital2'=>60,'locked_discussion'=>84,'final_vote'=>96];
+      if(!isset($limits[$phase])&&$phase!=='runoff')$this->fail('این وضعیت شورا قابل جلو بردن نیست.');
+      if(in_array($phase,['final_vote','runoff'],true)&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists())$this->fail('قبل از پایان مهلت، خودتان یک رأی ثبت کنید.');
+      $options=$round===2?json_decode($c->runoff_options,true):$s->options()->where('approved',true)->orderBy('id')->pluck('id')->all();
+      foreach($bots as $i=>$b){if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$b->id)->exists())$council->vote($b,$s->id,(int)$options[$i<5?0:1]);}
+      if($phase==='runoff'){$end=now()->subSecond();DB::table('stage_councils')->where('id',$c->id)->update(['runoff_ends_at'=>$end,'updated_at'=>now()]);}
+      else{$start=Carbon::parse($c->starts_at);$end=Carbon::parse($c->ends_at);$duration=(int)$start->diffInSeconds($end);$offset=max(1,(int)now()->diffInSeconds($start->copy()->addSeconds((int)floor($duration*$limits[$phase]/96)),false)+2);$start->subSeconds($offset);$end->subSeconds($offset);DB::table('stage_councils')->where('id',$c->id)->update(['starts_at'=>$start,'ends_at'=>$end,'updated_at'=>now()]);}
+      $s->update(['council_close_at'=>$end]);$message='ربات‌ها رأی دادند و زمان نوبت فعلی جلو رفت. وضعیت جدید را بررسی کنید.';
+     }
+     $event='council_'.$phase;break;
+    case 'awaiting_delivery':$stages->deliver($admin,$s->id,'گزارش فرضی پایان مرحله برای آزمایش تک‌نفره.');$this->report($admin,$p,$s);$event='delivered';$message='مرحله تکمیل شد؛ گزارش ساخت و هزینه آزمایشی ثبت شدند.';break;
+    default:$this->fail('این مرحله متوقف شده است؛ برای شروع مجدد از بازنشانی استفاده کنید.');
+   }
+   $this->audit($u,$event,$p->id);return $message;
+  },3);
+ }
+}
