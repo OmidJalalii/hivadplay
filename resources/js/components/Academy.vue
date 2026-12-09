@@ -91,7 +91,7 @@ onMounted(()=>{load().then(()=>{if(data.value)emit('updated');});timer=setInterv
      <label class="toggle-row"><input type="checkbox" v-model="ack"><span>ساختار هیواد پلی، محدودیت بودجه، حق رأی، ریسک و شرایط مشارکت را مطالعه کرده‌ام.</span></label>
      <button class="btn primary" :disabled="!ack||busy" @click="start">آغاز آزمون صلاحیت</button>
     </div>
-    <div v-else-if="attempt?.status==='pending'" class="hint"><Clock3 :size="17"/> آزمون شما ثبت شده است. منتظر بررسی مدیر باشید. برای دیدن نتیجه، این صفحه را تازه‌سازی کنید. <button class="text-btn" @click="load().then(()=>emit('updated'))">به‌روزرسانی</button></div>
+    <div v-else-if="attempt?.status==='pending'" class="hint"><Clock3 :size="17"/> آزمون شما ثبت شده است. منتظر بررسی مدیر باشید. برای دیدن نتیجه، این صفحه را تازه‌سازی کنید. <button class="text-btn" @click="load().then(()=>emit('updated'))">به‌روزرسانی</button><button v-if="data.solo_demo" class="btn subtle" :disabled="busy" @click="perform(()=>api('/demo-lab/approve','POST',{}),'مدیر آزمایشی نتیجه را تأیید کرد.')">شبیه‌سازی تأیید مدیر</button></div>
     <div v-else-if="!data.approved&&pack.training" class="hint"><LockKeyhole :size="17"/> برای شروع آزمون، تمام درس‌های منتشرشده را تکمیل کنید.</div>
    </section>
   </template>

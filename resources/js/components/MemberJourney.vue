@@ -18,6 +18,7 @@ function pick(p){if(!p)return;selected.value=p.id;ack.value=false;notice.value='
 function syncSelection(){const id=takeRequestedProject();if(id!==selected.value){selected.value=id;load();}}
 async function load(){const id=++seq;try{const r=await api('/stages');if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length){if(selected.value!==null){error.value='این بازی در مسیر شما نیست.';loaded.value=true;return;}pick(projects.value[0]);}loaded.value=true;error.value='';}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}}
 async function join(){if(!canJoin.value||!ack.value||busy.value)return;busy.value=true;error.value='';try{await api('/stages/'+stage.value.id+'/join','POST',{amount:stage.value.quote.required,request_key:key,confirm:true});notice.value='ورود شما به این مرحله ثبت شد.';ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+async function advanceDemo(){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{const r=await api('/demo-lab/advance','POST',{});notice.value=r.message;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 watch(()=>stage.value?.id,()=>{ack.value=false;key=requestKey();});
 onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);load();timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&Math.floor(clock.value/1000)%30===0)load();},1000);});onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('hashchange',syncSelection);seq++;});
 </script>
@@ -39,6 +40,7 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
       <small>درصد مشارکت، نسبت مبلغ شما به کل مبالغ ثبت‌شده است؛ نه درصد مالکیت یا سود قطعی.</small>
     </dl>
    </section>
+   <section v-if="project.journey?.solo_demo" class="panel solo-demo-controls"><div><b>آزمایشگاه تک‌نفره</b><small>شما ورود و رأی خودتان را انجام دهید. این دکمه کار ربات‌ها و مدیر آزمایشی را جلو می‌برد.</small></div><button class="btn subtle" :disabled="busy||project.stages?.length>0&&project.stages.every(s=>s.status==='completed')" @click="advanceDemo"><Flag :size="17"/> شبیه‌سازی اتفاق بعدی</button></section>
    <JourneyRoadmap :project="project" :stage="stage"/>
    <GameMission :mission="mission" :journey="project.journey" :clock="clock" @proceed="proceed"/>
    <template v-if="stage">

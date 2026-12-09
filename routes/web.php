@@ -17,6 +17,7 @@ use App\Http\Controllers\ClubController;
 use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\MemberNoticeController;
 use App\Http\Controllers\InterestLeadController;
+use App\Http\Controllers\DemoLabController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','landing');Route::view('/login','app');
 Route::prefix('api/v1')->group(function(){
@@ -29,6 +30,8 @@ Route::prefix('api/v1')->group(function(){
         Route::post('/auth/logout',[AuthController::class,'logout']);
         Route::get('/dashboard',[DashboardController::class,'member']);
         Route::get('/academy',[AcademyController::class,'show']);
+        Route::post('/demo-lab/approve',[DemoLabController::class,'approve'])->middleware('throttle:10,1');
+        Route::post('/demo-lab/advance',[DemoLabController::class,'advance'])->middleware('throttle:30,1');
         Route::post('/academy/purchase',[AcademyController::class,'purchase']);
         Route::post('/academy/lessons/{lesson}/complete',[AcademyController::class,'complete']);
         Route::post('/academy/exam/start',[AcademyController::class,'start']);
@@ -89,6 +92,7 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
             Route::get('/dashboard',[DashboardController::class,'admin']);
             Route::get('/operations',[AdminOperationsController::class,'index'])->middleware('throttle:30,1');
+            Route::post('/demo-lab/reset',[DemoLabController::class,'reset'])->middleware('throttle:2,1');
             Route::get('/leads',[InterestLeadController::class,'index'])->middleware('throttle:30,1');
             Route::put('/leads/{lead}',[InterestLeadController::class,'update'])->whereNumber('lead')->middleware('throttle:20,1');
             Route::delete('/leads/{lead}',[InterestLeadController::class,'destroy'])->whereNumber('lead')->middleware('throttle:10,1');

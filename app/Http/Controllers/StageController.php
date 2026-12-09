@@ -17,7 +17,7 @@ class StageController {
    $amount=$market->personal($p,$u);$total=$market->committed($p);
    return ['id'=>$p->id,'title'=>$p->title,'roadmap'=>$p->roadmap,
     'stages'=>$stages->map(fn($stage)=>$s->stageData($stage,$u)),
-    'journey'=>['paused'=>$p->paused,'member_access'=>$access,'demo'=>$market->demo(),'own_amount'=>$amount,'own_ratio'=>$total>0?round(100*$amount/$total,4):0,
+    'journey'=>['paused'=>$p->paused,'member_access'=>$access,'demo'=>$market->demo(),'solo_demo'=>\App\Services\DemoLabService::visible($u)&&$p->code===\App\Services\DemoLabService::GAME,'own_amount'=>$amount,'own_ratio'=>$total>0?round(100*$amount/$total,4):0,
      'launch'=>$stages->isEmpty()?$s->launchReadiness($p):null,
      'council'=>$current&&in_array($current->status,['voting','awaiting_delivery','blocked'],true)&&$access?$council->memberMission($u,$current):null,
      'sections'=>['latest_report_id'=>$latestReport?(int)$latestReport:null,'missing_reports'=>$coverage['missing_count'],'completed_stages'=>$stages->where('status','completed')->count()]]];

@@ -13,7 +13,7 @@ class AcademyController {
         return response()->json(['packages'=>MembershipPackage::where('active',true)->orderBy('price')->get(),
             'order'=>$order,'lessons'=>$lessons,'completed_ids'=>$done,'progress'=>$s->progress($u),
             'attempt'=>$attempt?$s->attemptData($attempt,true):null,'approved'=>$s->approved($u),
-            'market_access'=>$s->marketAccess($u),'gift_balance'=>$s->giftBalance($u),'demo'=>$s->demo()]);
+            'market_access'=>$s->marketAccess($u),'gift_balance'=>$s->giftBalance($u),'demo'=>$s->demo(),'solo_demo'=>\App\Services\DemoLabService::visible($u)]);
     }
     public function purchase(Request $r,AcademyService $s){
         $d=$r->validate(['package_id'=>'required|integer|min:1','expected_price'=>'required|integer|min:0','confirm'=>'accepted']);

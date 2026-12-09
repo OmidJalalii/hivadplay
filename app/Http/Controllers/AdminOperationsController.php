@@ -47,7 +47,7 @@ class AdminOperationsController {
   $members=User::where('role','member')->selectRaw('COUNT(*) as total, SUM(CASE WHEN active=1 THEN 1 ELSE 0 END) as active')->first();
   $orders=MembershipOrder::where('payment_mode','demo')->get(['snapshot']);
   $funded=GameInvestment::where('status','committed')->selectRaw('COALESCE(SUM(amount),0) as total,COALESCE(SUM(gift_used),0) as gift,COALESCE(SUM(cash_used),0) as cash')->first();
-  return response()->json(['as_of'=>now()->toIso8601String(),'demo'=>$market->demo(),'tasks'=>$tasks,'metrics'=>['members'=>(int)$members->total,'active_members'=>(int)$members->active,'demo_orders'=>$orders->count(),'demo_order_value'=>(int)$orders->sum(fn($o)=>(int)($o->snapshot['price']??0)),'participants'=>GameInvestment::where('status','committed')->distinct()->count('user_id'),'committed'=>(int)$funded->total,'gift'=>(int)$funded->gift,'cash'=>(int)$funded->cash,'projects'=>$projects->count(),'market_status'=>$status]]);
+  return response()->json(['as_of'=>now()->toIso8601String(),'demo'=>$market->demo(),'demo_reset'=>\App\Services\DemoLabService::enabled()&&$r->user()->mobile==='09120000001','tasks'=>$tasks,'metrics'=>['members'=>(int)$members->total,'active_members'=>(int)$members->active,'demo_orders'=>$orders->count(),'demo_order_value'=>(int)$orders->sum(fn($o)=>(int)($o->snapshot['price']??0)),'participants'=>GameInvestment::where('status','committed')->distinct()->count('user_id'),'committed'=>(int)$funded->total,'gift'=>(int)$funded->gift,'cash'=>(int)$funded->cash,'projects'=>$projects->count(),'market_status'=>$status]]);
  }
  public function member(Request $r,int $id,AcademyService $academy,MarketService $market){
   $u=User::where('role','member')->findOrFail($id);$o=$academy->order($u);
