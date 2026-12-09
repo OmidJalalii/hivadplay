@@ -1,10 +1,10 @@
 <script setup>
-import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue';
+import {ref,computed,onMounted,onBeforeUnmount,nextTick,watch} from 'vue';
 import {MessageCircle,Send,Reply,ThumbsUp,ThumbsDown,Flag,X,Users,ChevronDown,RefreshCw,Wifi,ShieldCheck} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
 import {openStageChatSocket} from '../stageChatSocket';
-const props=defineProps({stage:{type:Object,required:true}});const emit=defineEmits(['auth-error']);
+const props=defineProps({stage:{type:Object,required:true},embedded:Boolean,active:Boolean});const emit=defineEmits(['auth-error']);
 const opened=ref(false),data=ref(null),messages=ref([]),draft=ref(''),reply=ref(null),error=ref(''),busy=ref(false),live=ref(false),older=ref(false),reporting=ref(null),reason=ref(''),notice=ref(''),list=ref(null),historyBefore=ref(null);
 let stopSocket=null,poller=null,refreshTimer=null,disposed=false,sequence=0,key=requestKey(),socketKey='';
 const base=computed(()=>'/stages/'+props.stage.id+'/chat');
@@ -47,14 +47,16 @@ async function react(m,r){if(!data.value?.can_write||m.mine||m.hidden)return;awa
 function beginReply(m){if(!data.value?.can_write||m.hidden)return;reply.value=m;key=requestKey();}
 async function circle(id){if(!data.value?.can_circle)return;await perform(()=>api(base.value+'/circle','POST',{option_id:data.value.my_circle===id?null:id}),'گروه هم‌فکری به‌روز شد.');}
 async function submitReport(){if(!reporting.value||!reason.value.trim())return;const id=reporting.value;if(await perform(()=>api(base.value+'/'+id+'/report','POST',{reason:reason.value.trim()}),'گزارش برای بررسی ارسال شد.')){reporting.value=null;reason.value='';}}
+watch(()=>props.active,v=>{if(props.embedded&&v!==opened.value)toggle();},{immediate:true});
 onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout(refreshTimer);stopSocket?.();});
 </script>
 <template>
  <section class="stage-chat">
-  <button type="button" class="stage-chat-toggle" :aria-expanded="opened" @click="toggle"><span class="stage-chat-symbol"><MessageCircle :size="23"/></span><span><b>اتاق هم‌فکری</b><small>گفت‌وگو درباره همین مرحله</small></span><ChevronDown :size="20" :class="{rotated:opened}"/></button>
+  <button v-if="!embedded" type="button" class="stage-chat-toggle" :aria-expanded="opened" @click="toggle"><span class="stage-chat-symbol"><MessageCircle :size="23"/></span><span><b>اتاق هم‌فکری</b><small>گفت‌وگو درباره همین مرحله</small></span><ChevronDown :size="20" :class="{rotated:opened}"/></button>
+  <header v-else class="game-chat-header"><MessageCircle :size="25"/><div><h3>گفتگوی اعضا</h3><small>درباره {{stage.title}}</small></div></header>
   <div v-if="opened" class="stage-chat-body">
    <div class="stage-chat-status"><span>{{phaseLabel}}</span><small><Wifi :size="13"/> {{live?'اتصال زنده':'به‌روزرسانی خودکار'}}</small><button type="button" class="icon-btn" aria-label="به‌روزرسانی گفتگو" @click="load()"><RefreshCw :size="17"/></button></div>
-   <p v-if="data&&!data.can_write" class="hp-note">الان فقط می‌توانید پیام‌ها را بخوانید. وقتی زمان گفت‌وگو شروع شود، اعضای فعال می‌توانند پیام بفرستند.</p>
+   <p v-if="data&&!data.can_write" class="hp-note">در حال حاضر فقط خواندن پیام‌ها ممکن است. ارسال پیام در نوبت گفت‌وگو برای اعضای مجاز باز می‌شود.</p>
    <div v-if="error" class="error-box" role="alert">{{error}}</div><p v-if="notice" class="hp-note" role="status">{{notice}}</p>
    <div ref="list" class="chat-stream" aria-label="پیام‌های اتاق">
     <div class="chat-history-actions"><button v-if="historyBefore" class="text-btn chat-older" @click="load(null)">بازگشت به تازه‌ترین پیام‌ها</button><button v-if="older" class="text-btn chat-older" @click="load(messages[0]?.id)">پیام‌های قدیمی‌تر</button></div>

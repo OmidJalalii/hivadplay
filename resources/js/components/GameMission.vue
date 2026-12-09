@@ -3,7 +3,7 @@ import {computed} from 'vue';
 import {Flag,CheckCircle2,Clock3,LockKeyhole,ArrowLeft,Compass} from 'lucide-vue-next';
 import {fa,dateFa} from '../api';
 import {missionTimer} from '../memberJourney';
-const props=defineProps({mission:{type:Object,required:true},journey:Object,clock:Number});
+const props=defineProps({mission:{type:Object,required:true},journey:Object,clock:Number,compact:Boolean);
 const emit=defineEmits(['proceed']);
 const labels={published:'معرفی بازی',market_finished:'پایان ثبت مشارکت',funding:'بودجه لازم برای ساخت',members:'تعداد اعضای لازم',distribution:'رعایت سقف مشارکت هر عضو',roadmap:'برنامه ساخت بازی'};
 const hints={published:'بازی در فهرست بازی‌ها قرار گرفته است.',market_finished:'مهلت ثبت مشارکت تمام شود یا ظرفیت بازی پر شود.',funding:'حداقل بودجه تعیین‌شده برای شروع ساخت فراهم شود.',members:'تعداد اعضای تأییدشده به حداقل لازم برسد.',distribution:'مبلغ هیچ عضو از سقف مجاز مشارکت در بازی بیشتر نباشد.',roadmap:'مراحل ساخت بازی مشخص شده باشند.'};
@@ -29,7 +29,7 @@ const done=computed(()=>checks.value.filter(([,v])=>v).length);
   <div class="gm-count-grid" role="timer" aria-live="off"><div v-for="[label,value] in units" :key="label" class="gm-count-unit"><b>{{digits(value)}}</b><small>{{label}}</small></div></div>
   <div class="gm-count-end"><span>پایان مهلت: <b>{{dateFa(mission.deadline)}}</b> <small>(به وقت ایران)</small></span><p>{{timer.returnHint}}</p></div>
  </section>
- <div v-else class="gm-no-deadline"><Clock3 :size="19"/><div><b>زمان بعدی هنوز مشخص نشده است</b><small>به محض تعیین مهلت جدید، زمان آن در همین صفحه نمایش داده می‌شود. برای دیدن وضعیت جدید، بعداً به بازی سر بزنید.</small></div></div>
+ <div v-else-if="!compact" class="gm-no-deadline"><Clock3 :size="19"/><div><b>زمان بعدی هنوز مشخص نشده است</b><small>به محض تعیین مهلت جدید، زمان آن در همین صفحه نمایش داده می‌شود. برای دیدن وضعیت جدید، بعداً به بازی سر بزنید.</small></div></div>
  <section v-if="checks.length" class="gm-checks" aria-label="شرایط شروع ساخت">
   <div class="hp-subnav"><div><h3>برای شروع ساخت چه چیزهایی لازم است؟</h3><small>با آماده شدن هر مورد، علامت تیک آن روشن می‌شود.</small></div><b class="gm-check-score">{{fa(done)}} از {{fa(checks.length)}} آماده</b></div>
   <div class="gm-check-progress hp-progress" role="progressbar" aria-label="شرایط آماده شروع ساخت" :aria-valuemin="0" :aria-valuemax="checks.length" :aria-valuenow="done"><i :style="{width:100*done/checks.length+'%'}"></i></div>
@@ -37,8 +37,9 @@ const done=computed(()=>checks.value.filter(([,v])=>v).length);
    <template v-if="meter(k)"><div class="gm-check-values"><b>{{fa(meter(k).value)}}</b><small>از {{fa(meter(k).target)}} {{meter(k).unit}}</small></div><div class="gm-mini-progress" role="progressbar" :aria-label="labels[k]" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="Math.round(percent(meter(k)))"><i :style="{width:percent(meter(k))+'%'}"></i></div></template>
   </article></div>
  </section>
- <div class="gm-info"><div><small>منتظر چه هستیم؟</small><b>{{mission.waiting}}</b></div><div><small>من چه کار کنم؟</small><b>{{mission.you}}</b></div></div>
+ <div v-if="compact" class="gm-brief"><b>{{mission.you}}</b><small>{{mission.waiting}}</small></div>
+ <div v-else class="gm-info"><div><small>منتظر چه هستیم؟</small><b>{{mission.waiting}}</b></div><div><small>من چه کار کنم؟</small><b>{{mission.you}}</b></div></div>
  <button v-if="mission.cta" class="btn primary gm-cta" @click="emit('proceed',mission.target)">{{mission.cta}} <ArrowLeft :size="18"/></button>
- <div class="gm-next"><small>بعد از این چه اتفاقی می‌افتد؟</small><b>{{mission.next}}</b></div>
+ <div v-if="!compact" class="gm-next"><small>بعد از این چه اتفاقی می‌افتد؟</small><b>{{mission.next}}</b></div>
 </section>
 </template>
