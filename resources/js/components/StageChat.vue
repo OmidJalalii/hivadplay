@@ -4,7 +4,7 @@ import {MessageCircle,Send,Reply,ThumbsUp,ThumbsDown,Flag,X,Users,ChevronDown,Re
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
 import {openStageChatSocket} from '../stageChatSocket';
-const props=defineProps({stage:{type:Object,required:true},embedded:Boolean,active:Boolean});const emit=defineEmits(['auth-error']);
+const props=defineProps({stage:{type:Object,required:true},embedded:Boolean,active:Boolean,refreshToken:String});const emit=defineEmits(['auth-error']);
 const opened=ref(false),data=ref(null),messages=ref([]),draft=ref(''),reply=ref(null),error=ref(''),busy=ref(false),live=ref(false),older=ref(false),reporting=ref(null),reason=ref(''),notice=ref(''),list=ref(null),historyBefore=ref(null);
 let stopSocket=null,poller=null,refreshTimer=null,disposed=false,sequence=0,key=requestKey(),socketKey='';
 const base=computed(()=>'/stages/'+props.stage.id+'/chat');
@@ -48,23 +48,24 @@ function beginReply(m){if(!data.value?.can_write||m.hidden)return;reply.value=m;
 async function circle(id){if(!data.value?.can_circle)return;await perform(()=>api(base.value+'/circle','POST',{option_id:data.value.my_circle===id?null:id}),'گروه هم‌فکری به‌روز شد.');}
 async function submitReport(){if(!reporting.value||!reason.value.trim())return;const id=reporting.value;if(await perform(()=>api(base.value+'/'+id+'/report','POST',{reason:reason.value.trim()}),'گزارش برای بررسی ارسال شد.')){reporting.value=null;reason.value='';}}
 watch(()=>props.active,v=>{if(props.embedded&&v!==opened.value)toggle();},{immediate:true});
+watch(()=>props.refreshToken,()=>{if(opened.value&&!busy.value)load();});
 onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout(refreshTimer);stopSocket?.();});
 </script>
 <template>
- <section class="stage-chat">
+ <section class="stage-chat" :class="{'social-chat':embedded}">
   <button v-if="!embedded" type="button" class="stage-chat-toggle" :aria-expanded="opened" @click="toggle"><span class="stage-chat-symbol"><MessageCircle :size="23"/></span><span><b>اتاق هم‌فکری</b><small>گفت‌وگو درباره همین مرحله</small></span><ChevronDown :size="20" :class="{rotated:opened}"/></button>
-  <header v-else class="game-chat-header"><MessageCircle :size="25"/><div><h3>گفتگوی اعضا</h3><small>درباره {{stage.title}}</small></div></header>
+  <header v-else class="game-chat-header"><span class="social-chat-emblem"><MessageCircle :size="25"/></span><div><h3>گفتگوی اعضا</h3><small>درباره {{stage.title}}</small></div><span class="social-chat-live" :data-live="live"><i></i>{{live?'زنده':'فعال'}}</span></header>
   <div v-if="opened" class="stage-chat-body">
    <div class="stage-chat-status"><span>{{phaseLabel}}</span><small><Wifi :size="13"/> {{live?'اتصال زنده':'به‌روزرسانی خودکار'}}</small><button type="button" class="icon-btn" aria-label="به‌روزرسانی گفتگو" @click="load()"><RefreshCw :size="17"/></button></div>
    <p v-if="data&&!data.can_write" class="hp-note">در حال حاضر فقط خواندن پیام‌ها ممکن است. ارسال پیام در نوبت گفت‌وگو برای اعضای مجاز باز می‌شود.</p>
    <div v-if="error" class="error-box" role="alert">{{error}}</div><p v-if="notice" class="hp-note" role="status">{{notice}}</p>
    <div ref="list" class="chat-stream" aria-label="پیام‌های اتاق">
     <div class="chat-history-actions"><button v-if="historyBefore" class="text-btn chat-older" @click="load(null)">بازگشت به تازه‌ترین پیام‌ها</button><button v-if="older" class="text-btn chat-older" @click="load(messages[0]?.id)">پیام‌های قدیمی‌تر</button></div>
-    <p v-if="!data&&!error" class="hp-note">در حال دریافت پیام‌ها...</p><p v-else-if="data&&!visible" class="chat-empty">هنوز گفت‌وگویی ثبت نشده است.</p>
+    <p v-if="!data&&!error" class="hp-note">در حال دریافت پیام‌ها...</p><div v-else-if="data&&!visible" class="chat-empty"><MessageCircle :size="30"/><b>هنوز گفت‌وگویی ثبت نشده است.</b><small>{{data.can_write?'اولین نفر باشید که نظرش را می‌نویسد.':'پیام‌های اعضا در اینجا نمایش داده می‌شوند.'}}</small></div>
     <article v-for="m in messages" :key="m.id" class="chat-message" :class="{mine:m.mine,hidden:m.hidden}">
      <div v-if="m.hidden" class="hp-note">پیام توسط مدیریت پنهان شده است.</div>
      <template v-else>
-      <div class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><time>{{dateFa(m.created_at)}}</time></div>
+      <div class="chat-author"><span class="social-avatar" aria-hidden="true">{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</span><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><time>{{dateFa(m.created_at)}}</time></div>
       <div v-if="m.reply" class="chat-reply"><b>{{m.reply.author}}</b><small>{{m.reply.excerpt}}</small></div>
       <p class="chat-text">{{m.body}}</p>
       <div class="chat-actions"><button type="button" :disabled="!data?.can_write||m.mine||busy" :class="{active:m.my_reaction==='helpful'}" :aria-pressed="m.my_reaction==='helpful'" @click="react(m,'helpful')"><ThumbsUp :size="15"/> {{fa(m.helpful)}} <span>مفید</span></button><button type="button" :disabled="!data?.can_write||m.mine||busy" :class="{active:m.my_reaction==='disagree'}" :aria-pressed="m.my_reaction==='disagree'" @click="react(m,'disagree')"><ThumbsDown :size="15"/> {{fa(m.disagree)}}</button><button v-if="data?.can_write" type="button" @click="beginReply(m)" aria-label="پاسخ"><Reply :size="16"/></button><button v-if="!m.mine" type="button" @click="reporting=m.id;reason=''" aria-label="گزارش پیام"><Flag :size="14"/></button></div>

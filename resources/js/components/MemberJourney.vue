@@ -49,6 +49,7 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
     <button type="button" :class="{active:tab==='chat'}" :aria-pressed="tab==='chat'" :disabled="!chatStage" @click="tab='chat'"><MessagesSquare :size="20"/> گفتگوی اعضا</button>
     <button type="button" :class="{active:tab==='progress'}" :aria-pressed="tab==='progress'" @click="tab='progress'"><ChartNoAxesColumnIncreasing :size="20"/> پیشرفت و مالی</button>
    </nav>
+   <div v-show="!started||tab!=='progress'" class="game-social-layout" :class="{'with-chat':chatStage&&tab==='mission'}">
    <div v-show="!started||tab==='mission'" class="game-view-content">
    <GameMission :mission="mission" :journey="project.journey" :clock="clock" :compact="started" @proceed="proceed"/>
    <button v-if="chatStage&&stage?.rules?.decision" type="button" class="game-chat-link" @click="tab='chat'"><MessagesSquare :size="23"/><span><b>گفتگو با اعضای بازی</b><small>نظرها را بخوانید و در زمان مجاز گفتگو کنید.</small></span><ArrowLeft :size="18"/></button>
@@ -61,10 +62,11 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
     <p v-else-if="stage.status!=='voting'" class="hint">{{mission.you}}</p>
     <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
     <details><summary>شرایط ورود و گزینه‌های این مرحله</summary><p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p><div v-for="o in stage.options" :key="o.id" class="hp-option-brief"><b>{{o.title}}</b><p>{{o.description}}</p><small>هزینه برآوردی {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">ویدئو</a></div></details></section>
-    <div id="game-council" tabindex="-1" v-if="project.journey?.member_access&&stage.rules.decision&&['voting','awaiting_delivery','blocked'].includes(stage.status)"><CouncilPanel :key="stage.id" :stage="stage" compact @updated="load" @auth-error="e=>emit('auth-error',e)"/></div>
+    <div id="game-council" tabindex="-1" v-if="project.journey?.member_access&&stage.rules.decision&&['voting','awaiting_delivery','blocked'].includes(stage.status)"><CouncilPanel :key="stage.id" :stage="stage" :refresh-token="project.journey?.council?.phase||stage.status" compact @updated="load" @auth-error="e=>emit('auth-error',e)"/></div>
    </template>
    </div>
-   <div v-if="chatStage" v-show="tab==='chat'" class="game-view-content"><StageChat :key="'chat-'+chatStage.id" :stage="chatStage" embedded :active="tab==='chat'" @auth-error="e=>emit('auth-error',e)"/></div>
+   <div v-if="chatStage" class="game-view-content game-social-chat"><StageChat :key="'chat-'+chatStage.id" :stage="chatStage" embedded :active="tab!=='progress'" :refresh-token="project.journey?.council?.phase||chatStage.status" @auth-error="e=>emit('auth-error',e)"/></div>
+   </div>
    <div v-show="!started||tab==='progress'" class="game-view-content">
    <ProductionReports v-if="sections.reports" :key="'reports-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('reports:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectClub v-if="sections.club" :key="'club-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('club:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
