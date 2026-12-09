@@ -205,3 +205,21 @@ test('timer splits long deadlines into days and distinguishes the timed event fr
  stage.status='voting';p.journey.council={phase:'final_vote',deadline,has_seat:true,voted:false};
  expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان مهلت رأی‌گیری نهایی');
 });
+
+test('active game has a focused mission and opens chat directly without council summary',async({page})=>{
+ const err=errors(page);await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});
+ const stage={id:300,position:3,title:'انتخاب داستان',description:'داستان نمونه',status:'admission',rules:{decision:true,rest_hours:0,gate_hours:48,entry_min:0,option_budget:1000000},membership:{status:'active'},quote:{allowed:false},options:[],gate_close_at:'2099-01-01T00:00:00Z'};
+ const p={id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب داستان'}],stages:[stage],journey:{paused:false,member_access:true,demo:true,own_amount:1000000,own_ratio:12.5,council:null,sections:{latest_report_id:null,missing_reports:0,completed_stages:0}}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[p]}}));
+ await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[],has_more:false,can_write:false,can_circle:false,circles:[],helpful_received:0,socket:null}}));
+ await page.goto('/login#/stages?project=102');
+ await expect(page.locator('.game-view-tabs button')).toHaveCount(3);
+ await expect(page.locator('.game-mission')).toBeVisible();await expect(page.locator('.project-finance')).toBeHidden();
+ const chat=page.getByRole('button',{name:'گفتگوی اعضا',exact:true});await expect(chat).toBeEnabled();await chat.click();
+ await expect(page.locator('.stage-chat-body')).toBeVisible();await expect(page.locator('.chat-empty')).toBeVisible();
+ await expect(page.locator('.chat-compose')).toHaveCount(0);await expect(page.locator('.game-mission')).toBeHidden();
+ const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/stages'));await page.getByRole('button',{name:'به‌روزرسانی',exact:true}).first().click();await response;
+ await expect(chat).toHaveAttribute('aria-pressed','true');await expect(page.locator('.stage-chat-body')).toBeVisible();
+ await page.getByRole('button',{name:'پیشرفت و مالی',exact:true}).click();await expect(page.locator('.project-finance')).toBeVisible();
+ await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);expect(err).toEqual([]);
+});
