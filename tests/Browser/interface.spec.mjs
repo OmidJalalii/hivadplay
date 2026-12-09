@@ -219,7 +219,9 @@ test('active game has a focused mission and opens chat directly without council 
  const chat=page.getByRole('button',{name:'گفتگوی اعضا',exact:true});await expect(chat).toBeEnabled();await chat.click();
  await expect(page.locator('.stage-chat-body')).toBeVisible();await expect(page.locator('.chat-empty')).toBeVisible();
  await expect(page.locator('.chat-compose')).toHaveCount(0);await expect(page.locator('.game-mission')).toBeHidden();
- const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/stages'));await page.getByRole('button',{name:'به‌روزرسانی',exact:true}).first().click();await response;
+ await expect(page.locator('.game-chat-focus')).toBeVisible();
+ await expect(page.locator('.game-summary')).toBeHidden();await expect(page.locator('.journey-roadmap')).toBeHidden();
+ const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/stages'));await page.getByRole('button',{name:'به‌روزرسانی بازی',exact:true}).click();await response;
  await expect(chat).toHaveAttribute('aria-pressed','true');await expect(page.locator('.stage-chat-body')).toBeVisible();
  await page.getByRole('button',{name:'پیشرفت و مالی',exact:true}).click();await expect(page.locator('.project-finance')).toBeVisible();
  await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);expect(err).toEqual([]);
@@ -250,4 +252,19 @@ test('member vote is saved with one click and public support is not shown during
  await expect(page.locator('.chat-vote-choice').first()).toHaveText('رأی محرمانه');
  await expect(page.locator('.council-panel')).toContainText('تا پایان رأی‌گیری نهایی');
  await page.setViewportSize({width:390,height:844});await fit(page);expect(err).toEqual([]);
+});
+
+test('roadmap folds after five seconds, manual expansion stays and preparation stays open',async({page})=>{
+ await mock(page,{verified:true});
+ const stage={id:300,position:3,title:'انتخاب داستان',description:'نمونه',status:'admission',rules:{decision:true},membership:{status:'active'},options:[],gate_close_at:'2099-01-01T00:00:00Z'};
+ const project={id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب داستان'}],stages:[stage],journey:{member_access:true,demo:true,own_amount:2000000,council:null}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[project]}}));
+ await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[],has_more:false,can_write:false,can_circle:false,circles:[],helpful_received:0,socket:null}}));
+ await page.clock.install();await page.goto('/login#/stages?project=102');
+ const toggle=page.locator('.jr-toggle');
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await page.clock.runFor(5500);await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await toggle.click();await page.clock.runFor(6000);await expect(toggle).toHaveAttribute('aria-expanded','true');
+ stage.status='preparation';await page.reload();await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await page.clock.runFor(6000);await expect(toggle).toHaveAttribute('aria-expanded','true');
 });

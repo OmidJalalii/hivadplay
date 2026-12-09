@@ -130,3 +130,30 @@
 .social-chat .chat-compose-row{align-items:flex-end}
 .social-chat .chat-compose-row textarea{resize:vertical;min-height:44px;background:#23252d}
 .social-chat .chat-compose-row button{width:42px;height:42px;padding:0;flex-shrink:0;border-radius:50%;display:grid;place-items:center}
+
+/* Roadmap opens on entry and folds gently once a build stage is underway. */
+.jr-heading{align-items:center;gap:8px}.jr-heading h3{margin:0}.jr-heading small{display:block;margin-top:3px}
+.jr-toggle{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 10px;border:1px solid #d4b15b40;border-radius:9px;background:#d4b15b0d;color:#e9cd89;font:inherit;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.jr-toggle svg{transition:transform .3s ease}.jr-toggle .rotated{transform:rotate(180deg)}
+.jr-toggle:focus-visible{outline:2px solid #e9c65a;outline-offset:2px}
+.jr-expand{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .42s ease,opacity .3s ease}
+.jr-expand[data-expanded=false]{grid-template-rows:0fr;opacity:0}
+.jr-expand-inner{min-height:0;overflow:hidden}.jr-expand[data-expanded=false]+.jr-focus{margin-top:12px;padding:11px}
+@media(max-width:600px){.jr-toggle{font-size:10px;padding:7px 6px}.jr-heading h3{font-size:13px}.jr-heading small{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.jr-expand,.jr-toggle svg{transition:none}}
+/* Focused chat is a full-viewport workspace. Keep a way back and the same room instance. */
+body.game-focus-open{overflow:hidden}
+.member-experience.game-chat-focus{position:fixed;inset:0;z-index:10000;width:100%;max-width:none;height:100vh;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:8px!important;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#111216;overflow:hidden}
+.game-chat-focus .game-focus-title{display:flex;align-items:center;gap:12px;flex-shrink:0;padding:4px 8px;color:#f0d48b}.game-focus-title>div{flex:1;min-width:0}.game-focus-title b,.game-focus-title small{display:block;overflow-wrap:anywhere}.game-focus-title small{font-size:10px;color:#b6bac4}.game-focus-title b{font-size:16px}
+.game-chat-focus .game-view-tabs{flex-shrink:0;gap:4px;max-width:none}.game-chat-focus .game-view-tabs button{padding:8px 4px;flex-direction:row;font-size:12px}
+.game-chat-focus .game-social-layout{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:0;overflow:hidden}
+.game-chat-focus .game-social-chat{display:flex;flex:1;min-height:0;position:static;overflow:hidden}
+.game-chat-focus .chat-fullscreen{display:flex;flex:1;min-height:0;min-width:0;flex-direction:column;border-radius:14px;overflow:hidden}
+.chat-fullscreen .game-chat-header{flex-shrink:0;padding:10px 14px}
+.chat-fullscreen .stage-chat-body{display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden;gap:7px;padding:9px}
+.chat-fullscreen .stage-chat-status{flex-shrink:0}.chat-fullscreen .chat-stream{flex:1;min-height:0;max-height:none;height:auto;overflow-y:auto;overscroll-behavior:contain;padding:14px;scrollbar-width:thin}
+.chat-fullscreen .chat-compose{flex-shrink:0;order:10;margin-top:0;padding:7px 0 0;background:#1b1d24;border-top:1px solid #ffffff14}
+.chat-fullscreen .chat-report{flex-shrink:0;max-height:30%;overflow:auto}.chat-fullscreen .chat-circles{flex-shrink:0;max-height:20%;overflow:auto;margin:0}.chat-fullscreen .chat-credit{margin:0;font-size:10px}.chat-fullscreen .chat-empty{min-height:0;flex:1}
+.chat-fullscreen .chat-message:not(.hidden){max-width:min(88%,650px)}
+@media(min-width:900px){.member-experience.game-chat-focus{padding-inline:clamp(16px,4vw,70px)}.chat-fullscreen .chat-stream{padding-inline:clamp(16px,4vw,60px)}}
+@media(max-width:600px){.member-experience.game-chat-focus{padding-inline:6px}.game-chat-focus .game-view-tabs button{font-size:10px;gap:4px}.game-chat-focus .game-view-tabs button svg{width:17px}.chat-fullscreen .game-chat-header{padding:8px 10px}.chat-fullscreen .chat-stream{padding:8px}.chat-fullscreen .chat-message:not(.hidden){max-width:96%}}
