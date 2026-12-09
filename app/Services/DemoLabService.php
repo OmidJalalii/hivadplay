@@ -56,6 +56,20 @@ final class DemoLabService {
   $id=$reports->save($admin,$p->id,null,['week_start'=>$week,'progress'=>(int)min(100,20*($s->position-2)),'completed_work'=>'گزارش فرضی: مرحله '.$s->title.' تکمیل شد.','blockers'=>'این گزارش فقط برای آزمایش است.','next_plan'=>'پیگیری مرحله بعد در نقشه راه.','downloads'=>0,'sales_units'=>0,'metrics_source'=>'داده شبیه‌سازی‌شده','revision_reason'=>$latest?'نمایش نتیجه مرحله جدید':null]);
   $reports->publish($admin,$p->id,$id);
  }
+ // Clearly labeled synthetic conversation in the isolated solo game only.
+ private function sampleConversation(ProjectStage $stage,$bots):void{
+  $chat=app(StageChatService::class);$stage=$stage->fresh();
+  if(!$stage)return;
+  $texts=['[پیام آزمایشی ربات] به نظرم گزینه‌ها را از نظر جذابیت بازی مقایسه کنیم. شما چه نظری دارید؟','[پیام آزمایشی ربات] من دوست دارم انتخابی داشته باشیم که ساخت آن برای تیم امکان‌پذیر باشد.'];
+  $added=false;
+  foreach($bots->take(2)->values() as $i=>$bot){
+   if(!$chat->canWrite($bot,$stage))continue;
+   if(DB::table('stage_messages')->where('project_stage_id',$stage->id)->where('user_id',$bot->id)->where('body',$texts[$i])->exists())continue;
+   DB::table('stage_messages')->insert(['project_stage_id'=>$stage->id,'user_id'=>$bot->id,'request_key'=>(string)Str::uuid(),'body'=>$texts[$i],'created_at'=>now(),'updated_at'=>now()]);
+   $added=true;
+  }
+  if($added)DB::afterCommit(fn()=>$chat->notify($stage->id));
+ }
  public function advance(User $u):string{
   $this->check($u);
   return self::exclusive(fn()=>DB::transaction(function()use($u){
@@ -84,9 +98,10 @@ final class DemoLabService {
      if(!$s->gate_close_at?->isFuture())$this->fail('مهلت ورود قبلاً تمام شده است؛ برای آزمایش دوباره بازنشانی کنید.');
      foreach($bots as $b){if($s->memberships()->where('user_id',$b->id)->where('status','active')->exists())continue;$q=$stages->entryQuote($s,$b);$this->credit($b,$q['required'],$market);$stages->join($b,$s->id,$q['required'],(string)Str::uuid());}
      $s->update(['gate_close_at'=>now()->subSecond()]);$closed=$stages->close($admin,$s->id);$event='gate_closed';$message=$closed->status==='blocked'?'شرایط واقعی مرحله برقرار نیست؛ مرحله متوقف شد.':'ربات‌ها وارد شدند و مهلت ورود پایان یافت.';break;
-    case 'awaiting_vote':$council->start($admin,$s->id);$event='council_started';$message='رأی‌گیری باز شد؛ گزینه‌ها، چت و رأی خودتان را امتحان کنید.';break;
+    case 'awaiting_vote':$council->start($admin,$s->id);$this->sampleConversation($s,$bots);$event='council_started';$message='رأی‌گیری باز شد؛ گزینه‌ها، چت و رأی خودتان را امتحان کنید.';break;
     case 'voting':
      $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->lockForUpdate()->first();$phase=$council->phase($c);
+     $this->sampleConversation($s,$bots);
      if(in_array($phase,['settle1','settle2'],true)){$council->settle($admin,$s->id);$message='درخواست‌های افزایش مشارکت بررسی شدند.';}
      elseif(in_array($phase,['final_due','runoff_due'],true)){$council->finalize($admin,$s->id);$message='نتیجه طبق قواعد واقعی شورا محاسبه شد.';}
      elseif($phase==='tie_break'){$result=json_decode($c->result,true);$council->tie($admin,$s->id,(int)$result['tie_options'][0],'رفع تساوی فرضی برای تست');$message='تساوی به صورت آزمایشی تعیین تکلیف شد.';}

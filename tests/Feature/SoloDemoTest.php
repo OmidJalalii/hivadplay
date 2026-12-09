@@ -53,6 +53,8 @@ class SoloDemoTest extends TestCase {
    $lab->advance($u);
   }
   $this->assertTrue($capitalTested);
+  $this->assertSame(6,DB::table('stage_messages')->whereIn('project_stage_id',ProjectStage::where('game_project_id',$p->id)->select('id'))->where('body','like','[پیام آزمایشی ربات]%')->count());
+  $this->assertDatabaseMissing('stage_messages',['user_id'=>$u->id]);
   $this->assertSame(5,ProjectStage::where('game_project_id',$p->id)->where('status','completed')->count());
   $this->assertSame(5,DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('state','published')->count());
   $this->assertSame(5,DB::table('project_finance_entries')->where('game_project_id',$p->id)->where('state','posted')->count());
