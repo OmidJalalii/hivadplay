@@ -78,6 +78,11 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  expect(await page.locator('.journey-roadmap').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('.game-mission'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
  await expect(mission.locator('.gm-registered')).toHaveCount(0);
  await expect(mission.locator('.gm-check')).toHaveCount(6);
+ await expect(mission.getByRole('timer').locator('.gm-count-unit')).toHaveCount(4);
+ await expect(mission.locator('.gm-count-head')).toContainText('تا پایان مهلت ثبت مشارکت');
+ await expect(mission.locator('.gm-count-end')).toContainText('ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود');
+ await expect(mission.locator('.gm-count-end')).toContainText('به وقت ایران');
+ await expect(mission.locator('.gm-check[data-met="true"]')).toHaveCount(2);
  await expect(mission.locator('.gm-cta')).toHaveCount(0);
  await expect(page.locator('.jr-levels [data-position="1"]')).toHaveAttribute('data-state','completed');
  await expect(page.locator('.jr-levels [data-position="2"]')).toHaveAttribute('data-state','completed');
@@ -182,4 +187,21 @@ test('published report opens at the right time and stays closed after manual dis
  await expect(reports.locator('.stage-chat-toggle')).toHaveAttribute('aria-expanded','false');
  latest=11;await refresh.click();await expect(reports.locator('.weekly-report')).toBeVisible();
  expect(err).toEqual([]);
+});
+
+test('timer splits long deadlines into days and distinguishes the timed event from game launch',async()=>{
+ const {gameMission,missionTimer}=await import('../../resources/js/memberJourney.js');
+ const now=Date.parse('2026-01-01T00:00:00Z'),deadline='2026-01-09T01:02:03Z';
+ const p={roadmap:[{title:'ایده'}],stages:[],journey:{paused:false,demo:true,member_access:true,launch:{ready:false,market_status:'open',checks:{funding:false},closes_at:deadline}}};
+ let m=gameMission(p,null,now);
+ expect(missionTimer(m,now)).toMatchObject({days:8,hours:1,minutes:2,seconds:3,title:'تا پایان مهلت ثبت مشارکت'});
+ expect(missionTimer(m,Date.parse(deadline)).total).toBe(0);
+ expect(gameMission(p,null,Date.parse(deadline)).title).toBe('مهلت ثبت مشارکت تمام شده است');
+ expect(missionTimer(gameMission(p,null,Date.parse(deadline)),Date.parse(deadline))).toBeNull();
+ const stage={position:3,title:'ایده',status:'preparation',rest_until:deadline};
+ expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان زمان آماده‌سازی این مرحله');
+ stage.status='admission';stage.gate_close_at=deadline;
+ expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان مهلت ورود به این مرحله');
+ stage.status='voting';p.journey.council={phase:'final_vote',deadline,has_seat:true,voted:false};
+ expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان مهلت رأی‌گیری نهایی');
 });
