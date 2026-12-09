@@ -82,7 +82,7 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await expect(mission.locator('.gm-count-head')).toContainText('تا پایان مهلت ثبت مشارکت');
  await expect(mission.locator('.gm-count-end')).toContainText('ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود');
  await expect(mission.locator('.gm-count-end')).toContainText('به وقت ایران');
- await expect(mission.locator('.gm-check[data-met="true"]')).toHaveCount(2);
+ await expect(mission.locator('.gm-check[data-met="true"]')).toHaveCount(3);
  await expect(mission.locator('.gm-cta')).toHaveCount(0);
  await expect(page.locator('.jr-levels [data-position="1"]')).toHaveAttribute('data-state','completed');
  await expect(page.locator('.jr-levels [data-position="2"]')).toHaveAttribute('data-state','completed');
