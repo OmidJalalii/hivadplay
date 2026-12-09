@@ -3,7 +3,7 @@ import {ref,computed,watch,onBeforeUnmount} from 'vue';
 import {Vote,Clock3,LockKeyhole,ShieldCheck,Wallet,RefreshCw,CheckCircle2,Info} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
-const props=defineProps({stage:{type:Object,required:true},admin:Boolean,compact:Boolean);const emit=defineEmits(['updated','auth-error']);
+const props=defineProps({stage:{type:Object,required:true},admin:Boolean,compact:Boolean});const emit=defineEmits(['updated','auth-error']);
 const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(500000),ack=ref(false),reason=ref('');let key=requestKey(),serial=0,timer;
 const labels={discussion1:'گفت‌وگو و رأی اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'متوقف؛ تعداد یا شرایط اعضا کافی نیست'};
 const phase=computed(()=>c.value?.phase);const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);

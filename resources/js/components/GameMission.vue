@@ -3,7 +3,7 @@ import {computed} from 'vue';
 import {Flag,CheckCircle2,Clock3,LockKeyhole,ArrowLeft,Compass} from 'lucide-vue-next';
 import {fa,dateFa} from '../api';
 import {missionTimer} from '../memberJourney';
-const props=defineProps({mission:{type:Object,required:true},journey:Object,clock:Number,compact:Boolean);
+const props=defineProps({mission:{type:Object,required:true},journey:Object,clock:Number,compact:Boolean});
 const emit=defineEmits(['proceed']);
 const labels={published:'معرفی بازی',market_finished:'پایان ثبت مشارکت',funding:'بودجه لازم برای ساخت',members:'تعداد اعضای لازم',distribution:'رعایت سقف مشارکت هر عضو',roadmap:'برنامه ساخت بازی'};
 const hints={published:'بازی در فهرست بازی‌ها قرار گرفته است.',market_finished:'مهلت ثبت مشارکت تمام شود یا ظرفیت بازی پر شود.',funding:'حداقل بودجه تعیین‌شده برای شروع ساخت فراهم شود.',members:'تعداد اعضای تأییدشده به حداقل لازم برسد.',distribution:'مبلغ هیچ عضو از سقف مجاز مشارکت در بازی بیشتر نباشد.',roadmap:'مراحل ساخت بازی مشخص شده باشند.'};
