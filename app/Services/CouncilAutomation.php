@@ -1,0 +1,28 @@
+<?php
+namespace App\Services;
+use App\Models\{User,ProjectStage};
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+final class CouncilAutomation {
+ public function run():int{
+  if(!DemoLabService::enabled())return 0;
+  DemoLabService::assertDatabase();
+  $admin=User::where('mobile','09120000001')->where('role','admin')->where('active',true)->first();
+  if(!$admin)return 0;
+  return DemoLabService::exclusive(function()use($admin){
+   $count=0;$svc=app(CouncilService::class);
+   foreach(ProjectStage::where('status','voting')->whereHas('project',fn($q)=>$q->where('paused',false))->pluck('id') as $id){
+    try{
+     for($i=0;$i<3;$i++){
+      $c=DB::table('stage_councils')->where('project_stage_id',$id)->first();if(!$c)break;$phase=$svc->phase($c);
+      if(in_array($phase,['settle1','settle2'],true))$svc->settle($admin,$id,true);
+      elseif(in_array($phase,['final_due','runoff_due'],true))$svc->finalize($admin,$id,true);
+      else break;
+      $count++;
+     }
+    }catch(\Throwable $e){Log::warning('Automatic council transition deferred',['stage_id'=>$id,'error'=>$e->getMessage()]);}
+   }
+   return $count;
+  });
+ }
+}

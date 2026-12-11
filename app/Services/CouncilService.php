@@ -29,7 +29,7 @@ final class CouncilService {
   $ids=$s->memberships()->where('status','active')->lockForUpdate()->get(['user_id'])->pluck('user_id');$stakes=$p->investments()->where('status','committed')->lockForUpdate()->get()->groupBy('user_id')->map(fn($r)=>(int)$r->sum('amount'));
   $eligible=User::whereIn('id',$ids)->orderBy('id')->lockForUpdate()->get()->filter(fn($x)=>$this->market->access($x));$weights=$stakes->only($eligible->pluck('id')->all())->filter(fn($n)=>$n>0);
   if($weights->count()<7||$weights->max()*100>$weights->sum()*$p->max_percent||$s->options()->where('approved',true)->count()<2)$this->fail('حد نصاب، تمرکز یا گزینه‌های شورا معتبر نیست.');
-  $start=now();$end=$start->copy()->addHours((int)$s->rules['council_hours']);$cid=$this->t('stage_councils')->insertGetId(['project_stage_id'=>$s->id,'starts_at'=>$start,'ends_at'=>$end,'status'=>'running','created_at'=>$start,'updated_at'=>$start]);
+  $start=now();$end=$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?$start->copy()->addMinutes(16):$start->copy()->addHours((int)$s->rules['council_hours']);$cid=$this->t('stage_councils')->insertGetId(['project_stage_id'=>$s->id,'starts_at'=>$start,'ends_at'=>$end,'status'=>'running','created_at'=>$start,'updated_at'=>$start]);
   foreach($weights as $uid=>$n)$this->t('council_seats')->insert(['council_id'=>$cid,'user_id'=>$uid,'stake'=>$n]);$s->update(['status'=>'voting','council_close_at'=>$end]);$this->audit($u,'started',$s);return $cid;
  });}
  public function vote(User $u,int $id,int $option){abort_unless($this->market->demo(),403);return $this->withStage($id,function($p,$s,$c)use($u,$option){
@@ -48,7 +48,7 @@ final class CouncilService {
   return $this->t('council_capital_requests')->where('id',$rid)->first();
  });}
  private function ledger(int $uid,string $kind,int $amount,string $ref,ProjectStage $s,?int $iid=null){WalletEntry::create(['user_id'=>$uid,'investment_id'=>$iid,'kind'=>$kind,'amount'=>$amount,'reference'=>$ref,'metadata'=>['demo'=>true,'stage_id'=>$s->id,'game_project_id'=>$s->game_project_id,'title'=>$s->title]]);}
- public function settle(User $u,int $id){$this->admin($u);return $this->withStage($id,function($p,$s,$c)use($u){
+ public function settle(User $u,int $id,bool $automatic=false){$this->admin($u);return $this->withStage($id,function($p,$s,$c)use($u,$automatic){
   if(!$c||$p->paused||!in_array($this->phase($c),['settle1','settle2'],true))$this->fail('هیچ پنجره پایان‌یافته‌ای برای تسویه وجود ندارد.');$round=(int)$c->settled_rounds+1;
   $req=$this->t('council_capital_requests')->where('council_id',$c->id)->where('round',$round)->orderBy('user_id')->orderBy('id')->lockForUpdate()->get();
   $users=User::whereIn('id',$req->pluck('user_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');$stakes=$this->seats($c);$all=$p->investments()->where('status','committed')->lockForUpdate()->get();$total=(int)$all->sum('amount');$activeTotal=array_sum($stakes);$own=$all->groupBy('user_id')->map(fn($r)=>(int)$r->sum('amount'));$limits=[];
@@ -59,15 +59,15 @@ final class CouncilService {
    if($n){$gift=min($n,(int)$r->gift_held);$cash=$n-$gift;$i=GameInvestment::create(['user_id'=>$r->user_id,'game_project_id'=>$p->id,'project_stage_id'=>$s->id,'purpose'=>'stage_increase','request_key'=>(string)Str::uuid(),'amount'=>$n,'gift_used'=>$gift,'cash_used'=>$cash,'status'=>'committed','terms_snapshot'=>$this->market->terms($p)+['demo'=>true,'council_id'=>$c->id,'round'=>$round,'request_id'=>$r->id]]);foreach(['gift'=>$gift,'cash'=>$cash]as $kind=>$v)if($v)$this->ledger($r->user_id,'investment_'.$kind,-$v,'investment_'.$kind.':'.$i->id,$s,$i->id);$this->t('council_seats')->where('council_id',$c->id)->where('user_id',$r->user_id)->increment('stake',$n);}
    $this->t('council_capital_requests')->where('id',$r->id)->update(['accepted'=>$n,'settled_at'=>now(),'updated_at'=>now()]);
   }
-  $this->update($c,['settled_rounds'=>$round]);$this->audit($u,'round_settled',$s,['round'=>$round,'accepted'=>array_sum($allocation)]);return true;
+  $this->update($c,['settled_rounds'=>$round]);$this->audit($u,'round_settled',$s,['round'=>$round,'accepted'=>array_sum($allocation),'automatic'=>$automatic]);return true;
  });}
  private function tally($c,ProjectStage $s,int $round):array{$stakes=$this->seats($c);$votes=$this->t('council_ballots')->where('council_id',$c->id)->where('round',$round)->pluck('stage_option_id','user_id')->map(fn($v)=>(int)$v)->all();$options=$round===2?$this->decode($c->runoff_options):$s->options()->where('approved',true)->pluck('id')->map(fn($v)=>(int)$v)->all();return ['scores'=>CouncilMath::scores($stakes,$votes,$options),'voters'=>count(array_intersect_key($votes,$stakes))];}
  private function complete($c,ProjectStage $s,User $u,array $result,int $winner,bool $tie=false){$result['winner']=$winner;$result['hivad_tie_break']=$tie;$result['locked_at']=now()->toIso8601String();$this->update($c,['status'=>'completed','result'=>json_encode($result,JSON_THROW_ON_ERROR)]);$s->update(['status'=>'awaiting_delivery','result'=>$result]);$this->audit($u,'result_locked',$s,['winner'=>$winner,'tie_break'=>$tie]);}
- public function finalize(User $u,int $id){$this->admin($u);return $this->withStage($id,function($p,$s,$c)use($u){
+ public function finalize(User $u,int $id,bool $automatic=false){$this->admin($u);return $this->withStage($id,function($p,$s,$c)use($u,$automatic){
   if(!$c||$p->paused||!in_array($phase=$this->phase($c),['final_due','runoff_due'],true))$this->fail('زمان تثبیت نتیجه نرسیده است.');$round=$phase==='runoff_due'?2:1;$seats=$this->seats($c);$qualified=User::whereIn('id',array_keys($seats))->get()->filter(fn($x)=>$this->market->access($x));
-  $result=$this->tally($c,$s,$round);$result['round']=$round;if($qualified->count()!==count($seats)||$result['voters']<7){$result['reason']='quorum_or_eligibility';$this->update($c,['status'=>'blocked','result'=>json_encode($result)]);$s->update(['status'=>'blocked']);$this->audit($u,'blocked',$s);return true;}
+  $result=$this->tally($c,$s,$round);$result['round']=$round;$result['automatic']=$automatic;if($qualified->count()!==count($seats)||$result['voters']<7){$result['reason']='quorum_or_eligibility';$this->update($c,['status'=>'blocked','result'=>json_encode($result)]);$s->update(['status'=>'blocked']);$this->audit($u,'blocked',$s);return true;}
   $scores=$result['scores'];$keys=array_keys($scores);$first=$scores[$keys[0]]['score'];$second=$scores[$keys[1]]['score']??0;$gap=$first-$second;
-  if($round===1&&$gap<2){$near=array_values(array_filter($keys,fn($k)=>$first-$scores[$k]['score']<2));$this->update($c,['status'=>'runoff','runoff_options'=>json_encode($near),'runoff_ends_at'=>now()->addHours(12),'result'=>json_encode($result)]);$s->update(['council_close_at'=>now()->addHours(12)]);$this->audit($u,'runoff',$s);return true;}
+  if($round===1&&$gap<2){$near=array_values(array_filter($keys,fn($k)=>$first-$scores[$k]['score']<2));$end=$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?now()->addMinutes(2):now()->addHours(12);$this->update($c,['status'=>'runoff','runoff_options'=>json_encode($near),'runoff_ends_at'=>$end,'result'=>json_encode($result)]);$s->update(['council_close_at'=>$end]);$this->audit($u,'runoff',$s);return true;}
   if($round===2&&abs($gap)<1e-9){$result['tie_options']=array_values(array_filter($keys,fn($k)=>abs($first-$scores[$k]['score'])<1e-9));$this->update($c,['status'=>'tie_break','result'=>json_encode($result)]);return true;}
   $this->complete($c,$s,$u,$result,(int)$keys[0]);return true;
  });}

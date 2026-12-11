@@ -98,12 +98,12 @@ final class DemoLabService {
      if(!$s->gate_close_at?->isFuture())$this->fail('مهلت ورود قبلاً تمام شده است؛ برای آزمایش دوباره بازنشانی کنید.');
      foreach($bots as $b){if($s->memberships()->where('user_id',$b->id)->where('status','active')->exists())continue;$q=$stages->entryQuote($s,$b);$this->credit($b,$q['required'],$market);$stages->join($b,$s->id,$q['required'],(string)Str::uuid());}
      $s->update(['gate_close_at'=>now()->subSecond()]);$closed=$stages->close($admin,$s->id);$event='gate_closed';$message=$closed->status==='blocked'?'شرایط واقعی مرحله برقرار نیست؛ مرحله متوقف شد.':'ربات‌ها وارد شدند و مهلت ورود پایان یافت.';break;
-    case 'awaiting_vote':$council->start($admin,$s->id);$this->sampleConversation($s,$bots);$event='council_started';$message='رأی‌گیری باز شد؛ گزینه‌ها، چت و رأی خودتان را امتحان کنید.';break;
+    case 'awaiting_vote':$council->start($admin,$s->id);$this->sampleConversation($s,$bots);$options=$s->options()->where('approved',true)->orderBy('id')->pluck('id')->all();foreach($bots as $i=>$bot)$council->vote($bot,$s->id,(int)$options[$i<5?0:1]);$event='council_started';$message='رأی‌گیری باز شد؛ گزینه‌ها، چت و رأی خودتان را امتحان کنید.';break;
     case 'voting':
      $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->lockForUpdate()->first();$phase=$council->phase($c);
      $this->sampleConversation($s,$bots);
-     if(in_array($phase,['settle1','settle2'],true)){$council->settle($admin,$s->id);$message='درخواست‌های افزایش مشارکت بررسی شدند.';}
-     elseif(in_array($phase,['final_due','runoff_due'],true)){$council->finalize($admin,$s->id);$message='نتیجه طبق قواعد واقعی شورا محاسبه شد.';}
+     if(in_array($phase,['settle1','settle2'],true)){$council->settle($admin,$s->id,true);$message='درخواست‌های افزایش مشارکت بررسی شدند.';}
+     elseif(in_array($phase,['final_due','runoff_due'],true)){$council->finalize($admin,$s->id,true);$message='نتیجه طبق قواعد واقعی شورا محاسبه شد.';}
      elseif($phase==='tie_break'){$result=json_decode($c->result,true);$council->tie($admin,$s->id,(int)$result['tie_options'][0],'رفع تساوی فرضی برای تست');$message='تساوی به صورت آزمایشی تعیین تکلیف شد.';}
      else{
       $round=$phase==='runoff'?2:1;$limits=['discussion1'=>24,'capital1'=>36,'discussion2'=>48,'capital2'=>60,'locked_discussion'=>84,'final_vote'=>96];
