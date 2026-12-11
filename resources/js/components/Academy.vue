@@ -42,6 +42,13 @@ function prevQuestion(){if(questionIndex.value>0)questionIndex.value--;}
 async function purchase(){if(!selected.value||!confirm.value)return;const p=selected.value;await perform(async()=>{await api('/academy/purchase','POST',{package_id:p.id,expected_price:p.price,confirm:true});selected.value=null;confirm.value=false;},'پرداخت آزمایشی ثبت شد.');}
 async function complete(){if(!lesson.value)return;await perform(()=>api('/academy/lessons/'+lesson.value.id+'/complete','POST',{}),'پیشرفت درس ثبت شد.');if(data.value){const next=data.value.lessons.find(l=>!data.value.completed_ids.includes(l.id));if(next)lessonId.value=next.id;}}
 async function start(){if(!ack.value)return;await perform(async()=>{await api('/academy/exam/start','POST',{acknowledged:true});answers.value={};questionIndex.value=0;},'آزمون آغاز شد.');}
+async function skipDemo(){
+ if(!data.value?.can_skip_demo||!activeExam.value)return;
+ await perform(async()=>{
+  await api('/academy/exam/'+attempt.value.id+'/demo-skip','POST',{});
+  answers.value={};
+ },'نمرهٔ آزمایشی ۸۰ از ۱۰۰ ثبت شد.');
+}
 async function submit(){if(!canSubmit.value)return;await perform(async()=>{await api('/academy/exam/'+attempt.value.id+'/submit','POST',{answers:answers.value});answers.value={};},'پاسخ‌ها ثبت شدند. نتیجه در همین صفحه نمایش داده می‌شود.');}
 onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListener('visibilitychange',checkReview);load().then(()=>{if(data.value)emit('updated');});timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>{request++;clearInterval(timer);clearInterval(reviewTimer);document.removeEventListener('visibilitychange',checkReview);});
 </script>
@@ -95,6 +102,7 @@ onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListe
     <div v-if="attempt" class="exam-status"><span>{{statusLabels[attempt.status]||attempt.status}}</span><strong v-if="attempt.score!==null">نمره {{fa(attempt.score)}} از ۱۰۰ · حد نصاب {{fa(attempt.pass_mark)}}</strong><p v-if="attempt.review_note" class="justify">{{attempt.review_note}}</p></div>
     <div v-if="attempt?.status==='in_progress'&&remaining>0&&questions.length" class="exam-form">
      <div class="exam-timer"><Clock3 :size="19"/> زمان باقی‌مانده: {{fa(Math.floor(remaining/60))}} دقیقه و {{fa(remaining%60)}} ثانیه</div>
+     <button v-if="data.demo && data.can_skip_demo" class="btn subtle" :disabled="busy" @click="skipDemo">رد کردن آزمون آزمایشی با نمرهٔ ۸۰٪</button>
      <div class="question-progress"><span>سؤال {{fa(questionIndex+1)}} از {{fa(questions.length)}}</span><span>{{fa(answeredCount)}} پاسخ انتخاب‌شده</span></div><div class="academy-progress"><i :style="{width:100*answeredCount/Math.max(1,questions.length)+'%'}"></i></div>
      <fieldset v-if="currentQuestion" :key="currentQuestion.id" class="question-card"><legend>{{currentQuestion.prompt}}</legend><label v-for="(o,idx) in currentQuestion.options" :key="idx" class="answer-row" :class="{selected:answers[currentQuestion.id]===idx}"><input type="radio" :name="'q'+currentQuestion.id" :value="idx" v-model="answers[currentQuestion.id]"><b aria-hidden="true">{{fa(idx+1)}}</b><span>{{o}}</span></label></fieldset>
      <div class="exam-actions"><button class="btn subtle" :disabled="questionIndex===0" @click="prevQuestion">قبلی</button><button v-if="questionIndex<questions.length-1" class="btn primary" :disabled="!Number.isInteger(answers[currentQuestion.id])" @click="nextQuestion">سؤال بعدی <ArrowLeft :size="18"/></button><button v-else class="btn primary" :disabled="!canSubmit||busy" @click="submit">ثبت نهایی آزمون <ArrowLeft :size="18"/></button></div>
@@ -102,11 +110,12 @@ onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListe
     </div>
     <div v-else-if="canStart" class="form-stack">
      <details class="panel prep-guide">
-      <summary>مرور سریع پنل قبل از آزمون</summary>
+      <summary>مرور روند ساخت و معیارهای موفقیت بازی</summary>
       <p><b>بازار و بازی‌های من</b> · در بازار، بودجه و شرایط پروژه‌ها را مقایسه کن. بعد از مشارکت، نقشهٔ راه، مأموریت فعلی و گزارش تولید در «بازی‌های من» است.</p>
       <p><b>شورا</b> · پیام گفتگو رأی نیست. انتخابت را پیش از پایان مهلت در رأی‌گیری ثبت کن. پس از پایان شورا، نتیجه را در همان بخش ببین.</p>
-      <p><b>کیف پول و انتشار</b> · برای پیگیری موجودی، ریز تراکنش‌ها را ببین. در گزارش انتشار، دانلود و نصب جدا هستند. درآمد و هزینه را در یک بازهٔ زمانی مقایسه کن.</p>
-      <p><b>تالار دستاوردها</b> · با رأی در یک شورای پایان‌یافته نشان «صدای سازنده» را می‌گیری. برای نشان «هم‌فکر ارزشمند» بازخورد مفید سه عضو متفاوت در مراحل تکمیل‌شده لازم است.</p>
+      <p><b>از ایده تا انتشار</b> · اول نمونه‌ای ساده را با مخاطب هدف امتحان کن. پیش از افزودن قابلیت، هزینه و زمان آن را بسنج. در انتشار محدود، خطاها و نقاط خروج بازیکنان را پیدا کن.</p>
+      <p><b>ماندگاری بازیکنان</b> · دانلود، نصب و بازگشت سه معیار متفاوت‌اند. اگر از ۱۰۰ بازیکن جدید، ۲۵ نفر فردا برگردند، نرخ بازگشت روز بعد ۲۵٪ است. برای سنجش اثر یک تغییر، گروه‌های مشابه را در بازه‌های یکسان مقایسه کن.</p>
+      <p><b>هزینه و درآمد</b> · هزینهٔ تبلیغ تقسیم بر تعداد بازیکنان جذب‌شده، هزینهٔ جذب هر نفر است. آن را با درآمد هر بازیکن مقایسه کن. برای سنجش نتیجهٔ مالی، کل هزینه‌های همان دوره را از درآمد کم کن. سهم درآمد و حق رأی قواعد جداگانه دارند و شرایط خروج در توافق پروژه مشخص می‌شود.</p>
      </details>
      <p class="muted justify">۳۰ دقیقه فرصت داری. حد نصاب ۷۰ از ۱۰۰ است. سؤال‌ها و ترتیب گزینه‌ها در هر آزمون تازه انتخاب می‌شوند. پس از قبولی، مدیر نتیجه را بررسی می‌کند. امکان سود یا زیان واقعی در آینده وجود دارد و هیچ درآمدی تضمین نمی‌شود.</p>
      <label class="toggle-row"><input type="checkbox" v-model="ack"><span>ساختار هیواد پلی، محدودیت بودجه، حق رأی، ریسک و شرایط مشارکت را مطالعه کرده‌ام.</span></label>

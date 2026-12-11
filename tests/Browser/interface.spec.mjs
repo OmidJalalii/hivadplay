@@ -459,3 +459,29 @@ test('inspect an earned badge and return to the collection',async({page})=>{
  await expect(dialog).not.toBeVisible();
  await expect(page.getByRole('button',{name:'حذف از خانه'})).toBeVisible();
 });
+
+test('demo skip requests a server score and still waits for review',async({page})=>{
+ await mock(page,{exam:true});
+ await page.setViewportSize({width:360,height:760});
+ await page.goto('/login#/academy');
+ const skip=page.getByRole('button',{name:/رد کردن آزمون آزمایشی/});
+ await expect(page.locator('.question-card')).toBeVisible();
+ await expect(skip).toHaveCount(0);
+ let skipped=false;
+ await page.route('**/api/v1/academy',async r=>{
+  const attempt=skipped?{id:70,status:'pending',score:80,pass_mark:70}:{id:70,status:'in_progress',score:null,expires_at:'2099-01-01T00:00:00Z',questions:[{id:1,prompt:'نمونه',options:['۱','۲','۳','۴']}]};
+  return r.fulfill({json:{order:{id:700,snapshot:packages[2]},demo:true,can_skip_demo:true,attempt,lessons:[],progress:{total:0,completed:0},completed_ids:[],gift_balance:0}});
+ });
+ await page.route('**/api/v1/academy/exam/70/demo-skip',r=>{
+  expect(r.request().method()).toBe('POST');
+  expect(r.request().postDataJSON()).toEqual({});
+  skipped=true;
+  return r.fulfill({json:{attempt:{status:'pending',score:80}}});
+ });
+ await page.reload();
+ await skip.click();
+ await expect(page.locator('.exam-status')).toContainText('۸۰');
+ await expect(page.locator('.exam-status')).toContainText('در انتظار بررسی مدیر');
+ await expect(skip).toHaveCount(0);
+ await fit(page);
+});

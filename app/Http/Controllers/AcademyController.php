@@ -13,7 +13,7 @@ class AcademyController {
         return response()->json(['packages'=>MembershipPackage::where('active',true)->orderBy('price')->get(),
             'order'=>$order,'lessons'=>$lessons,'completed_ids'=>$done,'progress'=>$s->progress($u),
             'attempt'=>$attempt?$s->attemptData($attempt,true):null,'approved'=>$s->approved($u),
-            'market_access'=>$s->marketAccess($u),'gift_balance'=>$s->giftBalance($u),'demo'=>$s->demo(),'solo_demo'=>\App\Services\DemoLabService::visible($u)]);
+            'market_access'=>$s->marketAccess($u),'gift_balance'=>$s->giftBalance($u),'demo'=>$s->demo(),'can_skip_demo'=>$s->demo() && $order?->payment_mode==='demo','solo_demo'=>\App\Services\DemoLabService::visible($u)]);
     }
     public function purchase(Request $r,AcademyService $s){
         $d=$r->validate(['package_id'=>'required|integer|min:1','expected_price'=>'required|integer|min:0','confirm'=>'accepted']);
@@ -24,6 +24,9 @@ class AcademyController {
     }
     public function start(Request $r,AcademyService $s){
         $r->validate(['acknowledged'=>'accepted']);return response()->json(['attempt'=>$s->attemptData($s->start($r->user(),true),true)]);
+    }
+    public function skipDemo(Request $r,int $attempt,AcademyService $s){
+        return response()->json(['attempt'=>$s->attemptData($s->skipDemo($r->user(),$attempt))]);
     }
     public function submit(Request $r,int $attempt,AcademyService $s){
         $d=$r->validate(['answers'=>'required|array|max:100','answers.*'=>'required|integer|min:0|max:3']);

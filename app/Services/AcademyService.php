@@ -66,6 +66,22 @@ final class AcademyService {
             return AcademyAttempt::create(['user_id'=>$u->id,'order_id'=>$order->id,'status'=>'in_progress','snapshot'=>$snapshot,'pass_mark'=>70,'expires_at'=>now()->addMinutes(30)]);
         });
     }
+    public function skipDemo(User $user, int $id):AcademyAttempt {
+        abort_unless($this->demo(),403);
+        return DB::transaction(function() use ($user,$id) {
+            $u=User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $this->assertMember($u);
+            $a=AcademyAttempt::where('user_id',$u->id)->whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_unless(MembershipOrder::whereKey($a->order_id)->where('user_id',$u->id)->where('payment_mode','demo')->exists(),403);
+            if ($a->status!=='in_progress' || !$a->expires_at->isFuture()) {
+                $this->fail('فقط آزمون فعال را می‌توان رد کرد.');
+            }
+            $a->update(['score'=>80,'status'=>80 >= $a->pass_mark ? 'pending':'failed','submitted_at'=>now(),'answers'=>[]]);
+            AuditLog::create(['actor_id'=>$u->id,'subject_id'=>$u->id,'action'=>'academy.demo_skipped',
+                'metadata'=>['attempt_id'=>$a->id,'score'=>80]]);
+            return $a;
+        });
+    }
     public function submit(User $user,int $id,array $answers):AcademyAttempt {
         return DB::transaction(function()use($user,$id,$answers){
             $u=User::whereKey($user->id)->lockForUpdate()->firstOrFail();$this->assertMember($u);

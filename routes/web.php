@@ -38,6 +38,7 @@ Route::prefix('api/v1')->group(function(){
         Route::post('/academy/purchase',[AcademyController::class,'purchase']);
         Route::post('/academy/lessons/{lesson}/complete',[AcademyController::class,'complete']);
         Route::post('/academy/exam/start',[AcademyController::class,'start']);
+        Route::post('/academy/exam/{attempt}/demo-skip',[AcademyController::class,'skipDemo'])->whereNumber('attempt');
         Route::post('/academy/exam/{attempt}/submit',[AcademyController::class,'submit']);
         Route::get('/wallet',[AcademyController::class,'wallet']);
         Route::post('/wallet/topup',[MarketController::class,'topup']);

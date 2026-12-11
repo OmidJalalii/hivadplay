@@ -34,6 +34,7 @@ class AcademyDemoSeeder extends Seeder {
             ['q8','اگر بازی درآمد نداشته باشد، بازخرید چگونه است؟',['همیشه تمام پول بازمی‌گردد','از پول بازی دیگر پرداخت می‌شود','به‌صورت خودکار پس از دو ماه','طبق شرایط قراردادی و منابع موجود، بدون تضمین'],3],
         ];
         $bank = require __DIR__.'/academy-bank.php';
+        $previous = require __DIR__.'/academy-previous.php';
         $existing = AcademyQuestion::all()->keyBy('code');
         foreach (array_values($bank) as $index => $rows) {
             $topic = array_keys($bank)[$index];
@@ -43,6 +44,9 @@ class AcademyDemoSeeder extends Seeder {
                 $old = $existing->get($code);
                 if (!$old) {
                     AcademyQuestion::firstOrCreate(['code'=>$code], $fields + ['published'=>true]);
+                } elseif ($old->correct_index === 0 && isset($previous[$code]) &&
+                    hash('sha256', json_encode([$old->prompt, ...$old->options])) === $previous[$code]) {
+                    $old->update($fields);
                 } elseif (!$n) {
                     // Upgrade only the exact untouched demo wording. Never republish hidden rows.
                     [, $text, $options, $key] = $legacy[$index];

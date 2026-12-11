@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
 class AdminAcademyController {
     public function show(){
         $reviews=AcademyAttempt::query()->join('users','users.id','=','academy_attempts.user_id')->leftJoin('membership_orders','membership_orders.id','=','academy_attempts.order_id')
-            ->select('academy_attempts.id','academy_attempts.status','academy_attempts.score','academy_attempts.pass_mark','academy_attempts.submitted_at','academy_attempts.review_note','users.name','users.mobile','membership_orders.snapshot as package_snapshot')
+            ->selectRaw("CASE WHEN JSON_LENGTH(academy_attempts.answers) = 0 AND academy_attempts.score = 80 AND membership_orders.payment_mode = 'demo' THEN 1 ELSE 0 END AS demo_skipped")
+            ->addSelect('academy_attempts.id','academy_attempts.status','academy_attempts.score','academy_attempts.pass_mark','academy_attempts.submitted_at','academy_attempts.review_note','users.name','users.mobile','membership_orders.snapshot as package_snapshot')
             ->whereIn('academy_attempts.status',['pending','approved','rejected','failed'])->orderByRaw("CASE WHEN academy_attempts.status='pending' THEN 0 ELSE 1 END")->orderByDesc('academy_attempts.id')->paginate(20,['*'],'review_page');
         $orders=MembershipOrder::query()->join('users','users.id','=','membership_orders.user_id')->select('membership_orders.id','membership_orders.reference','membership_orders.snapshot','membership_orders.paid_at','users.name','users.mobile')
             ->orderByDesc('membership_orders.id')->paginate(20,['*'],'order_page');

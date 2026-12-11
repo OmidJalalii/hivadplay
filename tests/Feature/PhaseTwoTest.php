@@ -165,4 +165,39 @@ class PhaseTwoTest extends TestCase {
         $this->postJson('/api/v1/admin/academy/questions',['prompt'=>'سؤال','options'=>['a','b','c','d'],'correct_index'=>0,'published'=>true])->assertCreated();
         $this->getJson('/api/v1/admin/academy')->assertOk()->assertJsonPath('questions.0.correct_index',0)->assertJsonPath('stats.orders',0);
     }
+
+    public function test_demo_skip_is_scoped_and_requires_review():void{
+        $this->material();
+        $u=$this->member();
+        $this->buy($u,$this->package(false,true));
+        $id=$this->postJson('/api/v1/academy/exam/start',['acknowledged'=>true])->assertOk()->json('attempt.id');
+        $url="/api/v1/academy/exam/$id/demo-skip";
+        $this->actingAs($this->member('09120000102'))->postJson($url)->assertNotFound();
+        $this->actingAs($u);
+        config(['hivad.demo_mode'=>false]);
+        $this->getJson('/api/v1/academy')->assertJsonPath('can_skip_demo',false);
+        $this->postJson($url)->assertForbidden();
+        config(['hivad.demo_mode'=>true]);
+        $this->getJson('/api/v1/academy')->assertJsonPath('can_skip_demo',true);
+        $this->postJson($url,['score'=>100])->assertOk()->assertJsonPath('attempt.score',80)->assertJsonPath('attempt.status','pending');
+        $this->postJson($url)->assertUnprocessable();
+        $this->assertSame([],AcademyAttempt::findOrFail($id)->answers);
+        $this->assertFalse(app(AcademyService::class)->approved($u));
+        $this->assertSame(0,WalletEntry::where('user_id',$u->id)->count());
+        $admin=$this->member('09120000103','admin');
+        $this->actingAs($admin)->getJson('/api/v1/admin/academy')->assertOk()->assertJsonPath('reviews.data.0.demo_skipped',1);
+    }
+    public function test_demo_skip_rejects_non_demo_orders_and_expired_attempts():void{
+        $this->material();
+        $u=$this->member();
+        $order=$this->buy($u,$this->package(false,true));
+        $id=$this->postJson('/api/v1/academy/exam/start',['acknowledged'=>true])->assertOk()->json('attempt.id');
+        $url="/api/v1/academy/exam/$id/demo-skip";
+        MembershipOrder::whereKey($order)->update(['payment_mode'=>'live']);
+        $this->postJson($url)->assertForbidden();
+        MembershipOrder::whereKey($order)->update(['payment_mode'=>'demo']);
+        $this->travel(31)->minutes();
+        $this->postJson($url)->assertUnprocessable();
+        $this->assertNull(AcademyAttempt::findOrFail($id)->score);
+    }
 }
