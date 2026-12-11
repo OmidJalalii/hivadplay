@@ -53,7 +53,18 @@ async function submit(){if(!canSubmit.value)return;await perform(async()=>{await
 onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListener('visibilitychange',checkReview);load().then(()=>{if(data.value)emit('updated');});timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>{request++;clearInterval(timer);clearInterval(reviewTimer);document.removeEventListener('visibilitychange',checkReview);});
 </script>
 <template>
- <section class="academy-entry-head"><span class="club-eyebrow" dir="ltr">HIVAD PLAY / ACADEMY</span><h1>{{data?.approved?'نشان شایستگی شما':!order?'مسیرت را انتخاب کن':learning?'یک قدم نزدیک‌تر به ساخت بازی':'آماده شرکت در آزمون هستی؟'}}</h1><p>{{!order?'راه ورود به دنیای ساخت بازی را متناسب با نیازت انتخاب کن.':data?.approved?'مسیر ارزیابی تکمیل شده است.':learning?'درس جاری را مطالعه کن و قدم بعدی را باز کن.':'با شناخت قواعد و ریسک‌های مشارکت، آزمون را کامل کن.'}}</p><div v-if="data" class="academy-step-track"><div v-for="(s,i) in ['انتخاب مسیر','آمادگی','ارزیابی','نتیجه']" :key="s" :class="{finished:academyStep>i,current:academyStep===i}"><span><CheckCircle2 v-if="academyStep>i" :size="18"/><template v-else>{{fa(i+1)}}</template></span><b>{{s}}</b></div></div></section>
+ <section class="academy-entry-head"><span class="club-eyebrow" dir="ltr">HIVAD PLAY / ACADEMY</span><h1>{{data?.approved?'نشان شایستگی شما':!order?'مسیرت را انتخاب کن':learning?'یک قدم نزدیک‌تر به ساخت بازی':'آماده شرکت در آزمون هستی؟'}}</h1><p>{{!order?'راه ورود به دنیای ساخت بازی را متناسب با نیازت انتخاب کن.':data?.approved?'مسیر ارزیابی تکمیل شده است.':learning?'درس جاری را مطالعه کن و قدم بعدی را باز کن.':'با شناخت قواعد و ریسک‌های مشارکت، آزمون را کامل کن.'}}</p>
+  <ol v-if="data" class="academy-step-track" aria-label="مراحل آکادمی">
+   <li v-for="(label,i) in ['انتخاب مسیر','آمادگی','ارزیابی','نتیجه']" :key="label"
+       :aria-current="academyStep===i?'step':undefined" :class="{'step-done':academyStep>i}">
+    <span aria-hidden="true">
+     <CheckCircle2 v-if="academyStep>i" :size="19"/>
+     <component v-else :is="[GraduationCap,BookOpen,ClipboardCheck,ShieldCheck][i]" :size="19"/>
+    </span>
+    <b>{{label}}</b>
+   </li>
+  </ol>
+ </section>
  <div v-if="error" class="error-box" role="alert">{{error}} <button class="text-btn" @click="load">تلاش مجدد</button></div>
  <div v-if="notice" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
  <div v-if="!data&&!error" class="panel empty-state">در حال دریافت اطلاعات آکادمی...</div>
@@ -127,3 +138,38 @@ onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListe
   </template>
  </template>
 </template>
+
+<style scoped>
+.academy-step-track{
+ --node:42px;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;
+ width:min(100%,700px);margin:30px 0 0;padding:0;isolation:isolate
+}
+.academy-step-track li{
+ position:relative;display:grid;justify-items:center;gap:10px;
+ color:#c1c4ce;font-size:13px;text-shadow:0 1px 5px #08090d
+}
+.academy-step-track li:not(:last-child)::after{
+ content:"";position:absolute;top:calc(var(--node)/2 - 1px);
+ right:calc(50% + var(--node)/2 + 8px);width:calc(100% - var(--node) - 16px);
+ height:2px;border-radius:4px;background:#ffffff30
+}
+.academy-step-track span{
+ display:grid;place-items:center;width:var(--node);height:var(--node);
+ border-radius:50%;border:1px solid #ffffff38;background:#191b22;
+ box-shadow:0 3px 10px #0004
+}
+.academy-step-track .step-done{color:#ffe09a}
+.step-done span{color:#ffda6b;background:#322a1b;border-color:#c59941}
+.academy-step-track li.step-done::after{background:linear-gradient(90deg,#ffdf7e,#cd9740)}
+.academy-step-track [aria-current]{color:#ffdc63}
+.academy-step-track [aria-current] span{
+ color:#211807;background:linear-gradient(145deg,#fff0a1,#ffc129);
+ border-color:#ffe492;box-shadow:0 0 0 4px #231e15,0 0 0 5px #ffce5b99,0 0 24px #ffbd284d
+}
+@media(max-width:600px){
+ .academy-step-track{--node:34px;margin-top:22px}
+ .academy-step-track li{font-size:11px;gap:9px}
+ .academy-step-track b{white-space:nowrap}
+}
+</style>

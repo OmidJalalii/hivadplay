@@ -79,10 +79,10 @@
 }
 .package-icon .hp-prize{--size:74px}
 .app-shell .package-price,.app-shell .club-mission h2{color:#ffdf88}
-.app-shell :is(.academy-step-track .current,.exam-question-nav .current,.game-view-tabs .active,.trend-period [aria-pressed=true]){
+.app-shell :is(.exam-question-nav .current,.game-view-tabs .active,.trend-period [aria-pressed=true]){
  color:#ffe487;background:linear-gradient(105deg,#493418,#372811);border-color:#ffc649;box-shadow:inset 0 1px #fff2,0 4px 14px #ffbc0014
 }
-.app-shell :is(.academy-step-track .finished,.exam-question-nav .answered:not(.current)){border-color:#40ebcb60;color:#84f5df;background:#122e2b}
+.app-shell :is(.exam-question-nav .answered:not(.current)){border-color:#40ebcb60;color:#84f5df;background:#122e2b}
 .app-shell :is(.gm-symbol,.jr-levels li[data-state=current] .jr-node,.stage-chat-symbol,.outcome-emblem){
  color:#ffda61;background:radial-gradient(circle at top,#533f1c,#211c16);border-color:#ffcf5b7a;box-shadow:inset 0 1px #fff3,0 0 18px #fcaa111e
 }
