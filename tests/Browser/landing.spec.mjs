@@ -5,9 +5,9 @@ test('public landing renders without horizontal overflow and links to member log
   await page.setViewportSize({width,height:900});await page.goto('/');
   await expect(page.getByRole('heading',{level:1})).toContainText('در خلقش سهیم باش');
   await expect(page.locator('.lp-hero-art img')).toBeVisible();
-  await expect(page.locator('.lp-hero-art img')).toHaveAttribute('src','/play-art/portal.webp');
-  await expect.poll(()=>page.locator('.lp-hero-art img').evaluate(img=>img.complete&&img.naturalWidth===1536)).toBe(true);
-  await expect(page.locator('.lp-step .hp-step-art')).toHaveCount(3);
+  await expect(page.locator('.lp-hero-art img')).toHaveAttribute('src','/play-art/hivad.webp');
+  await expect.poll(()=>page.locator('.lp-hero-art img').evaluate(img=>img.complete&&img.naturalWidth===900)).toBe(true);
+  await expect(page.locator('.islands .lp-step')).toHaveCount(3);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
   await info.attach('landing-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
  }
@@ -47,4 +47,17 @@ test('each world offers a reversible practice decision without submitting a vote
   }
  }
  expect(writes).toEqual([]);
+});
+test('map and membership selection change the visible scene and request',async({page})=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:/رصدخانه/}).click();
+ await expect(page.locator('#checkpoint')).toContainText('ایده‌ها');
+ await page.locator('#checkpoint button').click();
+ await expect(page.locator('.lp-step').last()).toHaveAttribute('aria-pressed','true');
+ await page.locator('#checkpoint button').click();
+ await expect(page).toHaveURL(/#membership$/);
+ await page.locator('.path-picker summary').nth(1).click();
+ await expect(page.locator('.path-scene img:visible')).toHaveAttribute('src','/play-art/race.webp');
+ await page.locator('[data-interest=community]').click();
+ await expect(page.locator('#interest-path')).toContainText('عضویت');
 });

@@ -145,3 +145,10 @@
 ## اجرای سریع پس از Pull
 - با نصب سالم و نبود lock، مسیر عادی و ForceBuild وابستگی‌های محلی را با نسخه‌های مستقیم و فایل‌های نصب‌شده بررسی می‌کنند. در صورت وجود lock مقایسه قبلی پابرجاست. بررسی محلی بدون lock تضمین بازتولید دقیق نسخه‌های غیرمستقیم نیست. برای ساخت مجدد lock غایب از -OnlineDependencies استفاده شود.
 - تست‌ها با node scripts/test-local-state.mjs و node scripts/test-vendor.mjs و اجرای بخش Composer در PowerShell 7 روی نمونهٔ موقت بدون lock قبول شد. اجرای کامل Windows/XAMPP بررسی نشده است. در easy-update.bat پس از Pull انتظار می‌رود در نصب سالم خبری از Loading composer repositories نباشد.
+
+## لندینگ شخصیت هیواد
+- تصویر اصلی از https://hivad-studio.ir/img/photo/hero.webp با نسخه محلی و تصویر جدید برگرفته از همین شخصیت برای فرم، ورود و خانهٔ عضو. نقشهٔ سه جزیره جایگزین آیکون‌های قدیمی صفحه معرفی شد.
+- تست دستی در /#journey روی رصدخانه کلیک کنید، سپس جزیرهٔ بعدی و انتخاب مسیر. در /#membership گزینهٔ دوم تصویر مسابقه را نشان می‌دهد و «آشنایی با عضویت» نوع درخواست فرم را تغییر می‌دهد. در /#faq پاسخ‌ها باز و بسته می‌شوند.
+- npm run build موفق. ۹ تست منتخب Chromium با قالب بیلدشده و API آزمایشی قبول شد. فرمان تست روی سرور محلی
+  npx playwright test landing.spec.mjs interface.spec.mjs -g 'map and membership|landing respects|public landing|interest form|each world|mock learner|demo concept|mock market|real public entrance'
+- کنترل عرض ۳۲۰، ۳۹۰، ۷۶۸، ۹۱۲، ۱۰۲۴ و ۱۴۴۰ برای لندینگ، ورود، خانه عضو و مدیریت. تصاویر لندینگ کامل در docs/preview.

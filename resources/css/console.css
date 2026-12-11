@@ -8,7 +8,7 @@
 .app-shell :is(.panel-head h3,.page-intro h2,.production-intro h2){border-inline-start:4px solid var(--gold);padding-inline-start:10px}
 .app-shell .btn.primary,.login-shell .btn.primary{background:linear-gradient(110deg,#ffe566,#ffd21b);color:#15130b;box-shadow:0 4px 20px #ffca001a}
 .app-shell :is(.avatar,.club-rank){border:1px solid #ffdc454d;box-shadow:0 0 18px #ffd21b10}
-.login-visual:after{background:linear-gradient(90deg,#10111555,#101115e6 85%),linear-gradient(transparent,#1011159c),url('/play-art/portal.webp') 55% center/cover}
+.login-visual:after{background:linear-gradient(90deg,#10111555,#101115e6 85%),linear-gradient(transparent,#1011159c),url('/play-art/player.webp') 55% center/cover}
 .login-visual :is(.orb,.art-grid){display:none}
 .club-hero{background:#141519;border-color:#ffda2233}
 .club-hero .hp-home-art{position:absolute;inset:0 auto 0 0;width:58%;mask-image:linear-gradient(90deg,black 42%,transparent)}

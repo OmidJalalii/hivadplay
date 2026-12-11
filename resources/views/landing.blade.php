@@ -12,15 +12,15 @@
 <header class="lp-header"><div class="lp-container lp-nav"><a href="/" class="lp-brand"><img src="/hivad-mark.png" alt="" width="42" height="42"><div><b dir="ltr">HIVAD<span> PLAY</span></b><small>جامعه سازندگان بازی</small></div></a><nav aria-label="منوی معرفی"><a href="#worlds">دنیای بازی‌ها</a><a href="#journey">مسیر همراهی</a><a href="#membership">عضویت</a><a href="#faq">سوالات</a></nav><a href="/login" class="lp-button lp-outline">ورود اعضا <span aria-hidden="true">↖</span></a></div></header>
 <main id="main">
 <section class="lp-container lp-hero">
-<div class="lp-hero-copy"><div class="lp-eyebrow"><span></span> از ایده تا خلق یک بازی</div><h1>فقط بازی نکن.<br><em>در خلقش سهیم باش.</em></h1><p>در هیواد پلی با ساخت بازی آشنا شو، به ایده‌های منتخب رأی بده و مسیر بازی را از اولین طرح تا انتشار دنبال کن.</p><div class="lp-ctas"><a href="#worlds" class="lp-button lp-gold">شروع مأموریت <span aria-hidden="true">←</span></a><a href="#journey" class="lp-button lp-outline">چطور کار می‌کند؟</a></div><small class="lp-risk">عضویت یا مشارکت، تضمین بازده مالی یا مالکیت حقوقی نیست.</small></div>
+<div class="lp-hero-copy"><div class="lp-eyebrow"><span></span> هیواد پلی  ·  از ایده تا انتشار</div><h1>فقط بازی نکن.<br><em>در خلقش سهیم باش.</em></h1><p>در هیواد پلی با ساخت بازی آشنا شو، به ایده‌های منتخب رأی بده و مسیر بازی را از اولین طرح تا انتشار دنبال کن.</p><div class="lp-ctas"><a href="#worlds" class="lp-button lp-gold">شروع مأموریت <span aria-hidden="true">←</span></a><a href="#journey" class="lp-button lp-outline">چطور کار می‌کند؟</a></div><small class="lp-risk">عضویت یا مشارکت، تضمین بازده مالی یا مالکیت حقوقی نیست.</small></div>
 <div class="lp-hero-art">
-  <div class="lp-art-main"><img src="/play-art/portal.webp" alt="کاوشگر زردپوش روبه‌روی دروازهٔ شهر شناور" width="1536" height="1024" fetchpriority="high"></div>
+  <div class="lp-art-main"><img src="/play-art/hivad.webp" alt="شخصیت رسمی هیواد با مکعب نورانی" width="900" height="1125" fetchpriority="high"></div>
   <div class="sparks" aria-hidden="true"></div>
 </div>
 </section>
 <section id="worlds" class="lp-container lp-section">
 <div class="lp-section-head">
- <div><div class="lp-eyebrow" dir="ltr">MISSION 01</div><h2>کدام دنیا را می‌سازی؟</h2></div>
+ <div><div class="lp-eyebrow" dir="ltr">PLAY DEMO</div><h2>کدام دنیا را می‌سازی؟</h2></div>
  <p>یک سبک را انتخاب کن و برای بازی تصمیم بگیر. این تمرین نمایشی است و رأی واقعی ثبت نمی‌شود.</p>
 </div>
 <div class="lp-three lp-worlds">
@@ -39,10 +39,57 @@
  <div id="answers"></div>
 </div>
 </section>
-<section id="journey" class="lp-container lp-section"><div class="lp-section-head"><div><div class="lp-eyebrow">THE JOURNEY</div><h2>مسیر تو، قدم به قدم</h2></div><p>پیش از هر تصمیم، فرصت آشنایی با صنعت و قواعد مشارکت را داری.</p></div><div class="lp-three"><article class="lp-step"><i aria-hidden="true" class="hp-step-art" data-art="build"></i><span>۰۱</span><h3>یاد بگیر</h3><p>در آکادمی با صنعت بازی، ریسک‌ها و شرایط ورود آشنا شو.</p></article><article class="lp-step"><i aria-hidden="true" class="hp-step-art" data-art="game"></i><span>۰۲</span><h3>کشف کن</h3><p>پس از احراز شرایط، فرصت‌های مجاز و اطلاعات قابل ارائه هر بازی را بررسی کن.</p></article><article class="lp-step"><i aria-hidden="true" class="hp-step-art" data-art="people"></i><span>۰۳</span><h3>همراه شو</h3><p>در چارچوب توافق و مجوزهای عضویت، روند ساخت و گزارش تیم را دنبال کن.</p></article></div></section>
-<section id="membership" class="lp-container lp-section"><div class="lp-section-head"><div><div class="lp-eyebrow">YOUR PATH</div><h2>مسیر مناسب خودت را پیدا کن</h2></div><p>جزئیات و تعرفه معتبر پس از ورود یا مشاوره ارائه می‌شود. دسترسی به بازار منوط به احراز شرایط است.</p></div><div class="lp-three lp-paths"><article><span class="lp-path-icon">◇</span><h3>مسیر آموزش</h3><p>برای کسی که می‌خواهد صنعت بازی و فرصت‌های آن را بهتر بشناسد.</p><a href="#interest" data-interest="learning">آشنایی با آموزش ←</a></article><article class="lp-path-feature"><span class="lp-path-icon">✦</span><h3>آموزش و همراهی</h3><p>برای کسانی که پس از یادگیری و ارزیابی، می‌خواهند جامعه سازندگان را تجربه کنند.</p><a href="#interest" data-interest="community">آشنایی با عضویت ←</a></article><article><span class="lp-path-icon">◈</span><h3>مسیر اعضای آماده</h3><p>برای علاقه‌مندانی که پیش‌زمینه دارند و می‌خواهند شرایط احراز صلاحیت را بررسی کنند.</p><a href="#interest" data-interest="explore">بررسی شرایط ←</a></article></div></section>
-<section id="interest" class="lp-container lp-section"><div class="lp-contact"><div><div class="lp-eyebrow">LET'S TALK</div><h2>نقطه شروع، یک گفتگوست.</h2><p>شماره تماس را برای درخواست آشنایی با هیواد پلی ثبت کن. ثبت درخواست، خرید پکیج یا عضویت نیست.</p><small>نسخه نمایشی: فقط شماره آزمایشی وارد کنید. تماس یا پیامک واقعی ارسال نمی‌شود.</small></div><form id="interest-form" class="lp-form"><label for="interest-mobile">شماره موبایل</label><input id="interest-mobile" name="mobile" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="32" placeholder="09xxxxxxxxx" required><label class="lp-consent"><input type="checkbox" name="consent" required> <span>با ثبت شماره برای پیگیری همین درخواست و بررسی آن توسط مدیریت موافقم.</span></label><input type="hidden" name="interest" value="explore"><p id="interest-path" class="lp-selected" aria-live="polite">درخواست آشنایی عمومی</p><button class="lp-button lp-gold" type="submit">ثبت علاقه‌مندی ←</button><p id="interest-status" role="status" aria-live="polite"></p><small>بدون شماره و رضایت، درخواست ثبت نمی‌شود. شماره برای دیگر اعضا قابل مشاهده نیست؛ حذف درخواست از طریق مدیریت امکان‌پذیر است.</small><noscript>برای ثبت درخواست جاوااسکریپت را فعال کنید.</noscript></form></div></section>
-<section id="faq" class="lp-container lp-section lp-faq"><div><div class="lp-eyebrow">FAQ</div><h2>پیش از شروع بدان</h2></div><div><details><summary>آیا ثبت شماره به معنی عضویت است؟</summary><p>خیر. فقط درخواست آشنایی ثبت می‌شود. خرید و تأیید صلاحیت فرایند جداگانه دارند.</p></details><details><summary>آیا درآمد بازی تضمین شده است؟</summary><p>خیر. ساخت و انتشار بازی ریسک دارد. این نسخه فقط برای نمایش سامانه است و پرداخت واقعی فعال نیست.</p></details><details><summary>چطور اطلاعات پروژه‌ها را بررسی کنم؟</summary><p>اطلاعات قابل ارائه پس از ورود و احراز صلاحیت، متناسب با سطح دسترسی نمایش داده می‌شود.</p></details><details><summary>آیا می‌توانم درخواست آشنایی را لغو کنم؟</summary><p>بله. از مدیریت بخواهید شماره ثبت‌شده را حذف کند.</p></details></div></section>
+<section id="journey" class="lp-container lp-section">
+ <div class="lp-section-head">
+  <div><div class="lp-eyebrow" dir="ltr">WORLD MAP</div><h2>از آکادمی تا <em>استودیوی بازی</em></h2></div>
+  <p>هر جزیره را انتخاب کن تا ببینی در آن بخش چه کاری انجام می‌دهی.</p>
+ </div>
+ <div class="islands">
+  <img src="/play-art/journey.webp" alt="" width="1983" height="793" loading="lazy">
+  <button type="button" class="lp-step" aria-pressed="true" aria-controls="checkpoint"><span><b>۰۱</b> آکادمی</span></button>
+  <button type="button" class="lp-step" aria-pressed="false" aria-controls="checkpoint"><span><b>۰۲</b> رصدخانه</span></button>
+  <button type="button" class="lp-step" aria-pressed="false" aria-controls="checkpoint"><span><b>۰۳</b> استودیو</span></button>
+ </div>
+ <div id="checkpoint">
+  <div aria-live="polite">
+   <div><h3>اول، قواعد بازی را یاد بگیر</h3><p>با یک نمونه بازی، هزینهٔ ساخت، راه‌های درآمد و ریسک‌های انتشار را بررسی می‌کنی. بعد نوبت ارزیابی آموخته‌هاست.</p></div>
+   <div hidden><h3>ایده‌ها را کنار هم بگذار</h3><p>بعد از تأیید دسترسی، زمان ساخت و ظرفیت هر ایده را می‌بینی و دربارهٔ گزینه‌های پیشنهادی با اعضا گفتگو می‌کنی.</p></div>
+   <div hidden><h3>در تصمیم‌های ساخت سهیم شو</h3><p>طبق شرایط هر پروژه، بین گزینه‌های تیم رأی می‌دهی. بعد می‌توانی نتیجهٔ تصمیم‌ها را در نسخه‌های بازی و گزارش پیشرفت دنبال کنی.</p></div>
+  </div>
+  <button type="button" class="lp-button lp-outline">جزیرهٔ بعدی ←</button>
+ </div>
+</section>
+<section id="membership" class="lp-container lp-section">
+ <div class="lp-section-head"><div><div class="lp-eyebrow" dir="ltr">CHOOSE YOUR PATH</div><h2>از کجا <em>شروع می‌کنی؟</em></h2></div>
+ <p>برای آشنایی با شرایط و هزینه‌ها یک مسیر را انتخاب کن. دسترسی به بازار پس از ارزیابی و تأیید عضویت فعال می‌شود.</p></div>
+ <div class="path-picker">
+  <div>
+   <details name="paths" open>
+    <summary>تازه وارد دنیای بازی شده‌ام</summary>
+    <p>با دورهٔ آکادمی شروع کن و یاد بگیر چطور یک ایدهٔ بازی را از نظر مخاطب، هزینه و ریسک ارزیابی کنی.</p>
+    <a href="#interest" data-interest="learning">آشنایی با آموزش ←</a>
+   </details>
+   <details name="paths">
+    <summary>می‌خواهم در ساخت بازی نقش داشته باشم</summary>
+    <p>با آموزش و ارزیابی شروع کن. بعد از تأیید می‌توانی ایده‌ها را بررسی کنی و طبق شرایط پروژه در تصمیم‌ها سهیم شوی.</p>
+    <a href="#interest" data-interest="community">آشنایی با عضویت ←</a>
+   </details>
+   <details name="paths">
+    <summary>قبلاً در این حوزه تجربه داشته‌ام</summary>
+    <p>دربارهٔ سابقه‌ات با تیم صحبت کن تا شرایط ارزیابی و دسترسی مناسب برایت روشن شود.</p>
+    <a href="#interest" data-interest="explore">بررسی شرایط ←</a>
+   </details>
+  </div>
+  <div class="path-scene" aria-hidden="true">
+   <img src="/play-art/words.webp" loading="lazy" alt="">
+   <img src="/play-art/race.webp" loading="lazy" alt="" hidden>
+   <img src="/play-art/city.webp" loading="lazy" alt="" hidden>
+   <strong>آکادمی</strong>
+  </div>
+ </div>
+</section>
+<section id="interest" class="lp-container lp-section"><div class="lp-contact"><div class="contact-story"><img src="/play-art/player.webp" alt="" loading="lazy" width="1152" height="768"><div><div class="lp-eyebrow">LET’S PLAY</div><h2>بیا از بازی حرف بزنیم</h2><p>شماره تماس را برای درخواست آشنایی با هیواد پلی ثبت کن. ثبت درخواست، خرید پکیج یا عضویت نیست.</p><small>نسخه نمایشی: فقط شماره آزمایشی وارد کنید. تماس یا پیامک واقعی ارسال نمی‌شود.</small></div></div><form id="interest-form" class="lp-form"><label for="interest-mobile">شماره موبایل</label><input id="interest-mobile" name="mobile" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="32" placeholder="09xxxxxxxxx" required><label class="lp-consent"><input type="checkbox" name="consent" required> <span>با ثبت شماره برای پیگیری همین درخواست و بررسی آن توسط مدیریت موافقم.</span></label><input type="hidden" name="interest" value="explore"><p id="interest-path" class="lp-selected" aria-live="polite">درخواست آشنایی عمومی</p><button class="lp-button lp-gold" type="submit">ثبت علاقه‌مندی ←</button><p id="interest-status" role="status" aria-live="polite"></p><small>بدون شماره و رضایت، درخواست ثبت نمی‌شود. شماره برای دیگر اعضا قابل مشاهده نیست؛ حذف درخواست از طریق مدیریت امکان‌پذیر است.</small><noscript>برای ثبت درخواست جاوااسکریپت را فعال کنید.</noscript></form></div></section>
+<section id="faq" class="lp-container lp-section lp-faq"><div><div class="lp-eyebrow">FAQ</div><h2>قبل از شروع<br><em>سؤالی داری؟</em></h2><a href="#interest">درخواست گفتگو ←</a></div><div><details name="info"><summary>آیا ثبت شماره به معنی عضویت است؟</summary><p>خیر. فقط درخواست آشنایی ثبت می‌شود. خرید و تأیید صلاحیت فرایند جداگانه دارند.</p></details><details name="info"><summary>آیا درآمد بازی تضمین شده است؟</summary><p>خیر. ساخت و انتشار بازی ریسک دارد. این نسخه فقط برای نمایش سامانه است و پرداخت واقعی فعال نیست.</p></details><details name="info"><summary>چطور اطلاعات پروژه‌ها را بررسی کنم؟</summary><p>اطلاعات قابل ارائه پس از ورود و احراز صلاحیت، متناسب با سطح دسترسی نمایش داده می‌شود.</p></details><details name="info"><summary>آیا می‌توانم درخواست آشنایی را لغو کنم؟</summary><p>بله. از مدیریت بخواهید شماره ثبت‌شده را حذف کند.</p></details></div></section>
 </main>
-<footer class="lp-footer"><div class="lp-container"><div><b>هیواد پلی</b><p>آینده‌پردازان هیواد · نوآوری در مسیر آینده</p></div><div><a href="/login">ورود اعضا</a><span>نسخه نمایشی، پیش از انتشار عمومی</span></div></div></footer>
+<footer class="lp-footer"><div class="lp-container"><div><a class="studio-link" href="https://hivad-studio.ir/"><img src="/hivad-mark.png" width="44" height="44" alt="">هیواد استودیو</a><p>آینده‌پردازان هیواد · نوآوری در مسیر آینده</p></div><a href="#main" class="to-top">بازگشت به بالا ↑</a><div><a href="/login">ورود اعضا</a><span>نسخه نمایشی، پیش از انتشار عمومی</span></div></div></footer>
 </body></html>
