@@ -20,7 +20,8 @@ const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['aut
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!firstFree.value);
 const released=computed(()=>!!project.value?.journey?.released_at);
 const allDone=computed(()=>!!project.value?.stages?.length&&project.value.stages.every(x=>x.status==='completed'));
-const started=computed(()=>!!project.value?.stages?.length);const chatStage=computed(()=>{if(!project.value?.journey?.member_access)return null;const s=stage.value;if(s?.rules?.decision&&['admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(s.status))return s;return [...(project.value?.stages||[])].reverse().find(x=>x.status==='completed'&&x.rules?.decision)||null;});
+const finished=computed(()=>released.value||allDone.value);
+const started=computed(()=>!!project.value?.stages?.length);const chatStage=computed(()=>{if(finished.value||!project.value?.journey?.member_access)return null;const s=stage.value;if(s?.rules?.decision&&['admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(s.status))return s;return [...(project.value?.stages||[])].reverse().find(x=>x.status==='completed'&&x.rules?.decision)||null;});
 const chatFocus=computed(()=>tab.value==='chat'&&!!chatStage.value);
 const presentation=ref(null),seenPresentations=new Set();
 const approvedOptions=computed(()=>(stage.value?.options||[]).filter(o=>o.approved));
@@ -35,6 +36,7 @@ const chatVisible=computed(()=>chatFocus.value||(!allDone.value&&!mobile.value&&
 const firstFree=computed(()=>Number(stage.value?.position)===3&&Number(stage.value?.rules?.entry_min)===0||stage.value?.rules?.flow_mode==='compact'&&stage.value?.quote?.allowed&&stage.value?.quote?.required===0);
 const chatTitle=computed(()=>Number(chatStage.value?.position)===3&&(['admission','awaiting_vote'].includes(chatStage.value?.status)||project.value?.journey?.council?.phase==='discussion1')?'معارفه':'گفتگوی اعضا');
 watch(()=>project.value?.id,()=>{tab.value='mission';});
+watch(finished,done=>{if(done)tab.value='mission';});
 watch(chatStage,s=>{if(!s&&tab.value==='chat')tab.value='mission';});
 function exitChat(e){if(e.key==='Escape'&&chatFocus.value){tab.value='mission';}}
 watch(chatFocus,async focused=>{document.body.classList.toggle('game-focus-open',focused);if(focused){await nextTick();document.querySelector('.game-chat-focus .game-view-tabs button[aria-pressed=true]')?.focus({preventScroll:true});}},{flush:'post'});
@@ -71,7 +73,8 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
   <div v-if="!loaded&&!error" class="panel empty-state">در حال دریافت مسیر بازی…</div>
   <section v-else-if="!project&&loaded" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
   <template v-if="project">
-   <section v-show="!chatFocus" class="hp-hero compact game-summary" aria-label="خلاصه بازی">
+   <div v-if="finished&&projects.length>1" class="release-game-selector"><label>انتخاب بازی<select :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label></div>
+   <section v-if="!finished" v-show="!chatFocus" class="hp-hero compact game-summary" aria-label="خلاصه بازی">
     <div class="hp-emblem"><Gamepad2 :size="32"/></div>
     <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
     <dl class="game-summary-stats">
@@ -82,10 +85,10 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
 
     </dl>
    </section>
-   <button v-if="project.journey?.solo_demo" type="button" class="solo-demo-fab" :disabled="busy||released" @click="advanceDemo" title="کار ربات‌ها و رویداد بعدی آزمایشی"><Flag :size="20"/> {{busy?'در حال اجرا…':released?'تست تکمیل شد':allDone?'آماده‌سازی انتشار آزمایشی':'ادامه تست'}}</button>
-   <JourneyRoadmap v-show="!chatFocus" :project="project" :stage="stage" :hidden="chatFocus"/>
+   <button v-if="project.journey?.solo_demo&&!released" type="button" class="solo-demo-fab" :disabled="busy||released" @click="advanceDemo" title="کار ربات‌ها و رویداد بعدی آزمایشی"><Flag :size="20"/> {{busy?'در حال اجرا…':released?'تست تکمیل شد':allDone?'آماده‌سازی انتشار آزمایشی':'ادامه تست'}}</button>
+   <JourneyRoadmap v-if="!finished" v-show="!chatFocus" :project="project" :stage="stage" :hidden="chatFocus"/>
    <div v-if="chatFocus" class="game-focus-title"><button type="button" class="icon-btn" aria-label="بازگشت به مأموریت" @click="tab='mission'"><ArrowRight :size="22"/></button><div><small>{{chatTitle}}</small><b>{{project.title}}</b></div><GameSoundToggle/><button type="button" class="icon-btn" aria-label="به‌روزرسانی بازی" @click="load"><RefreshCw :size="18"/></button></div>
-   <nav v-if="started" class="game-view-tabs" aria-label="بخش‌های بازی">
+   <nav v-if="started&&!finished" class="game-view-tabs" aria-label="بخش‌های بازی">
     <button type="button" :class="{active:tab==='mission'}" :aria-pressed="tab==='mission'" @click="changeTab('mission')"><Flag :size="20"/> {{allDone?'صفحه بازی':'مأموریت من'}}</button>
     <button type="button" :class="{active:tab==='chat'}" :aria-pressed="tab==='chat'" :disabled="!chatStage" @click="changeTab('chat')"><MessagesSquare :size="20"/> {{chatTitle}}</button>
     <button type="button" :class="{active:tab==='progress'}" :aria-pressed="tab==='progress'" @click="changeTab('progress')"><ChartNoAxesColumnIncreasing :size="20"/> {{allDone?'سوابق و مالی':'پیشرفت و مالی'}}</button>
@@ -97,7 +100,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <button v-if="presentationKey" type="button" class="btn subtle option-show-replay" @click="openPresentation">مرور معرفی گزینه‌ها <Gamepad2 :size="18"/></button>
    <button v-if="!released&&!allDone&&sections.reports&&mission.target!=='reports'" type="button" class="btn subtle report-shortcut" @click="openReports">مشاهده گزارش تولید <ArrowLeft :size="18"/></button>
    <button v-if="chatStage&&stage?.rules?.decision&&!mobile" type="button" class="game-chat-link" @click="tab='chat'"><MessagesSquare :size="23"/><span><b>{{chatTitle}}</b></span><ArrowLeft :size="18"/></button>
-   <p v-else-if="started&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
+   <p v-else-if="started&&!finished&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
    <template v-if="stage">
     <section v-if="stage.status==='admission'" id="game-entry" tabindex="-1" class="panel hp-current"><h2>شرکت در این مرحله</h2>
     <div v-if="stage.status==='admission'&&stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> {{firstFree?'ورود خودکار شما ثبت شد.':'ورود شما ثبت شد.'}}</div>
@@ -112,11 +115,12 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    </div>
    <div v-if="chatStage" v-show="chatVisible" class="game-view-content game-social-chat"><StageChat :key="'chat-'+chatStage.id" :stage="chatStage" embedded :focused="chatFocus" :active="chatVisible" :title="chatTitle" :refresh-token="(project.journey?.council?.phase||chatStage.status)+':'+chatRevision" @auth-error="e=>emit('auth-error',e)"/></div>
    </div>
-   <div v-show="!started||tab==='progress'" class="game-view-content">
+   <div v-if="!finished||tab==='progress'" v-show="!started||tab==='progress'" class="game-view-content">
+   <div v-if="finished" class="release-history-header"><button type="button" class="btn subtle" @click="tab='mission'"><ArrowRight :size="18"/> بازگشت به صفحه بازی</button><h2>سوابق و گزارش‌های مالی</h2></div>
    <ProductionReports v-if="sections.reports" id="production-report-section" :force-open="reportRequest" :key="'reports-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('reports:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
-   <ProjectClub v-if="sections.club" :key="'club-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('club:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
+   <ProjectClub v-if="!finished&&sections.club" :key="'club-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('club:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectFinance :key="'finance-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>
-   <section v-if="!sections.reports||!sections.club" class="jr-unlocks" aria-label="بخش‌هایی که بعداً باز می‌شوند"><span v-if="!sections.reports"><LockKeyhole :size="15"/> دفترچه ساخت بازی پس از انتشار اولین گزارش یا رسیدن موعد گزارش هفتگی باز می‌شود.</span><span v-if="!sections.club"><LockKeyhole :size="15"/> دستاوردهای این بازی پس از پایان اولین مرحله ساخت باز می‌شوند.</span></section>
+   <section v-if="!finished&&(!sections.reports||!sections.club)" class="jr-unlocks" aria-label="بخش‌هایی که بعداً باز می‌شوند"><span v-if="!sections.reports"><LockKeyhole :size="15"/> دفترچه ساخت بازی پس از انتشار اولین گزارش یا رسیدن موعد گزارش هفتگی باز می‌شود.</span><span v-if="!sections.club"><LockKeyhole :size="15"/> دستاوردهای این بازی پس از پایان اولین مرحله ساخت باز می‌شوند.</span></section>
    </div>
    <StageOptionPresentation v-if="presentation" :key="presentation.key" :stage="presentation.stage" :options="presentation.options" :game-title="presentation.gameTitle" @finish="closePresentation"/>
   </template>
