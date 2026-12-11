@@ -43,11 +43,11 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
       <div><dt>مشارکت شما</dt><dd>{{project.journey?.own_amount!=null?fa(project.journey.own_amount)+' تومان':'—'}}</dd></div>
       <div><dt>درصد از کل مشارکت بازی</dt><dd>{{project.journey?.own_ratio!=null?fa(project.journey.own_ratio)+'٪':'—'}}</dd></div>
       <div><dt>وضعیت شما</dt><dd>{{memberState}}</dd></div>
-      <div><dt>{{stage?'مرحله فعلی':nextLevel?'مرحله بعدی':'مسیر ساخت'}}</dt><dd>{{stage?'سطح '+fa(stage.position):nextLevel?'سطح '+fa(nextLevel.position)+' · هنوز باز نشده':'همه مراحل انجام شده'}}</dd></div>
+      <div><dt>سطح شما در این بازی</dt><dd>{{fa(project.journey?.player_level??2)}} <small>· {{stage?'مرحله '+fa(stage.position):'مسیر ساخت'}}</small></dd></div>
       <small>درصد مشارکت، نسبت مبلغ شما به کل مبالغ ثبت‌شده است؛ نه درصد مالکیت یا سود قطعی.</small>
     </dl>
    </section>
-   <section v-if="project.journey?.solo_demo" v-show="!chatFocus" class="panel solo-demo-controls"><div><b>آزمایشگاه تک‌نفره</b><small>شما ورود و رأی خودتان را انجام دهید. این دکمه کار ربات‌ها و مدیر آزمایشی را جلو می‌برد.</small></div><button class="btn subtle" :disabled="busy||project.stages?.length>0&&project.stages.every(s=>s.status==='completed')" @click="advanceDemo"><Flag :size="17"/> شبیه‌سازی اتفاق بعدی</button></section>
+   <button v-if="project.journey?.solo_demo" type="button" class="solo-demo-fab" :disabled="busy||project.stages?.length>0&&project.stages.every(s=>s.status==='completed')" @click="advanceDemo" title="کار ربات‌ها و رویداد بعدی آزمایشی"><Flag :size="20"/> {{busy?'در حال اجرا…':'ادامه تست'}}</button>
    <JourneyRoadmap v-show="!chatFocus" :project="project" :stage="stage" :hidden="chatFocus"/>
    <div v-if="chatFocus" class="game-focus-title"><button type="button" class="icon-btn" aria-label="بازگشت به مأموریت" @click="tab='mission'"><ArrowRight :size="22"/></button><div><small>گفتگوی بازی</small><b>{{project.title}}</b></div><button type="button" class="icon-btn" aria-label="به‌روزرسانی بازی" @click="load"><RefreshCw :size="18"/></button></div>
    <nav v-if="started" class="game-view-tabs" aria-label="بخش‌های بازی">
