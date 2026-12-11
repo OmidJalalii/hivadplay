@@ -72,8 +72,15 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  const header=page.getByRole('region',{name:'خلاصه بازی'});
  await expect(header).toContainText('مشارکت شما');
  await expect(header).toContainText('درصد مشارکت');
- await header.getByRole('button',{name:'راهنما: درصد مشارکت یعنی چه؟'}).click();
+ const headerInfo=header.getByRole('button',{name:'راهنما: درصد مشارکت یعنی چه؟'});
+ await headerInfo.click();
  await expect(page.locator('.context-help-bubble')).toContainText('نه درصد مالکیت');
+ const anchorCheck=async(trigger)=>{
+  const popup=page.locator('.context-help-local');await expect(popup).toBeVisible();
+  await expect.poll(async()=>{const a=await trigger.boundingBox(),b=await popup.boundingBox();return Math.min(Math.abs(b.y-a.y-a.height),Math.abs(b.y+b.height-a.y));}).toBeLessThan(15);
+  const b=await popup.boundingBox(),v=page.viewportSize();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.y).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(v.width+1);expect(b.y+b.height).toBeLessThanOrEqual(v.height+1);
+ };
+ await anchorCheck(headerInfo);
  await page.getByRole('button',{name:'متوجه شدم'}).click();
  await expect(header).toContainText('مشارکت ثبت شده');
  await expect(header).toContainText('هنوز باز نشده');
@@ -82,8 +89,14 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await expect(mission.locator('.gm-check')).toHaveCount(6);
  await expect(mission.getByRole('timer').locator('.gm-count-unit')).toHaveCount(4);
  await expect(mission.locator('.gm-count-head')).toContainText('تا پایان مهلت ثبت مشارکت');
- await mission.getByRole('button',{name:'راهنما: این زمان برای چیست؟'}).click();
+ const timeInfo=mission.getByRole('button',{name:'راهنما: این زمان برای چیست؟'});
+ await timeInfo.click();
  await expect(page.locator('.context-help-bubble')).toContainText('ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود');
+ await anchorCheck(timeInfo);
+ await page.setViewportSize({width:1440,height:900});await timeInfo.scrollIntoViewIfNeeded();
+ if(!(await page.locator('.context-help-local').count()))await timeInfo.click();
+ await anchorCheck(timeInfo);await page.keyboard.press('Escape');await expect(page.locator('.context-help-bubble')).toHaveCount(0);
+ await page.setViewportSize({width:390,height:844});await timeInfo.click();await anchorCheck(timeInfo);
  await page.getByRole('button',{name:'متوجه شدم'}).click();
  await expect(mission.locator('.gm-count-end')).toContainText('به وقت ایران');
  await expect(mission.locator('.gm-check[data-met="true"]')).toHaveCount(3);

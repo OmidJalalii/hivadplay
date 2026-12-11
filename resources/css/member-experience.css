@@ -283,3 +283,7 @@ label.toggle-row{min-height:44px;align-items:center;gap:12px;cursor:pointer}labe
 .context-help-bubble.context-help-anchored{position:fixed;inset:auto;transform:none;margin:0;width:min(225px,calc(100vw - 16px));padding:9px;gap:5px;border-radius:11px;font-size:11px;max-height: min(200px,45dvh);box-sizing:border-box;animation:none;z-index:12010}
 .context-help-anchored .context-help-head{gap:4px}.context-help-anchored .context-help-head b{font-size:11px}.context-help-anchored .context-help-head>svg{display:none}.context-help-anchored .context-help-head button{width:28px;height:28px;min-width:28px;min-height:28px}.context-help-anchored .context-help-copy{font-size:11px;line-height:1.6}.context-help-anchored .chat-vote-choice,.context-help-anchored .chat-vote-weight{margin:2px 0}
 @media(max-width:700px){.member-council .council-choice-heading h3{font-size:14px}.member-council .council-choice-heading small{font-size:11px}.member-council .council-options{gap:8px}.member-council .council-option{padding:12px;gap:8px}.social-chat .social-avatar{width:29px;height:29px;flex-basis:29px}}
+
+/* All shared Info popovers follow the actual trigger. Chat keeps its compact variant. */
+.context-help-bubble.context-help-local{position:fixed;inset:auto;transform:none;margin:0;width:min(320px,calc(100vw - 16px));max-height:min(340px,calc(100dvh - 16px));box-sizing:border-box;overflow:auto;overscroll-behavior:contain;animation:none;z-index:12010}
+.context-help-bubble.context-help-local.context-help-anchored{width:min(225px,calc(100vw - 16px));max-height:200px}
