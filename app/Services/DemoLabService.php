@@ -70,6 +70,15 @@ final class DemoLabService {
   }
   if($added)DB::afterCommit(fn()=>$chat->notify($stage->id));
  }
+ public function startDemoCouncil(User $admin,ProjectStage $s,CouncilService $council):void{
+  abort_unless(self::enabled(true)&&$s->project->code===self::GAME,403);
+  $council->start($admin,$s->id);$bots=$this->bots();$this->sampleConversation($s,$bots);
+  $options=$s->options()->where('approved',true)->orderBy('id')->pluck('id')->all();
+  $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->first();
+  if($c&&$council->phase($c)==='discussion1')foreach($bots as $i=>$bot){
+   if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$bot->id)->exists()&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$bot->id)->where('round',1)->exists())$council->vote($bot,$s->id,(int)$options[$i<5?0:1]);
+  }
+ }
  private function openDemoStage(User $admin,ProjectStage $s,StageService $stages):void{
      if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2){
       foreach([['گزینه اول','مسیر ساده و کلاسیک'],['گزینه دوم','مسیر تازه و خلاقانه'],['گزینه سوم','ترکیبی از دو مسیر']] as [$title,$desc])$stages->saveOption($admin,$s->id,null,['title'=>$title,'description'=>$desc,'cost'=>min(1000000,$s->rules['option_budget']),'approved'=>true]);
@@ -95,16 +104,17 @@ final class DemoLabService {
     if($market->status($p,$market->committed($p))!=='open')$this->fail('مهلت بازی تست بسته است؛ برای شروع از بازنشانی استفاده کنید.');
     foreach($bots as $b){if($market->personal($p,$b)>0)continue;$this->credit($b,$own,$market);$market->invest($b,$p->id,$own,(string)Str::uuid(),$market->data($p)['terms_version']);}
     $p->update(['closes_at'=>now()->subSecond()]);$first=$stages->initialize($admin,$p->id);$event='initial_ready';$message='هفت ربات مشارکت کردند؛ مهلت ثبت مشارکت پایان یافت و اولین مرحله آماده شد.';
-    if($beginProject!==null){$this->openDemoStage($admin,$first,$stages);$message='تیم آزمایشی آماده شد؛ ورود به اولین مرحله باز است.';}
+    if($beginProject!==null){$this->openDemoStage($admin,$first,$stages);$first->refresh();$first->update(['gate_close_at'=>now()->subSecond()]);$closed=$stages->close($admin,$first->id);if($closed->status==='awaiting_vote')$this->startDemoCouncil($admin,$closed,$council);$message='تیم آزمایشی آماده شد؛ به اولین تصمیم‌گیری خوش آمدید.';}
    }else switch($s->status){
     case 'preparation':
      $this->openDemoStage($admin,$s,$stages);$event='opened';$message='ورود به مرحله باز شد؛ حالا خودتان شرایط را ببینید و وارد شوید.';break;
     case 'admission':
+     $stages->autoEnrollFirst($admin,$s->id);
      if(!$s->memberships()->where('user_id',$u->id)->where('status','active')->exists())$this->fail('اول خودتان با دکمه ورود به مرحله، شرکت در مرحله را ثبت کنید.');
      if(!$s->gate_close_at?->isFuture())$this->fail('مهلت ورود قبلاً تمام شده است؛ برای آزمایش دوباره بازنشانی کنید.');
      foreach($bots as $b){if($s->memberships()->where('user_id',$b->id)->where('status','active')->exists())continue;$q=$stages->entryQuote($s,$b);$this->credit($b,$q['required'],$market);$stages->join($b,$s->id,$q['required'],(string)Str::uuid());}
-     $s->update(['gate_close_at'=>now()->subSecond()]);$closed=$stages->close($admin,$s->id);$event='gate_closed';$message=$closed->status==='blocked'?'شرایط واقعی مرحله برقرار نیست؛ مرحله متوقف شد.':'ربات‌ها وارد شدند و مهلت ورود پایان یافت.';break;
-    case 'awaiting_vote':$council->start($admin,$s->id);$this->sampleConversation($s,$bots);$options=$s->options()->where('approved',true)->orderBy('id')->pluck('id')->all();foreach($bots as $i=>$bot)$council->vote($bot,$s->id,(int)$options[$i<5?0:1]);$event='council_started';$message='رأی‌گیری باز شد؛ گزینه‌ها، چت و رأی خودتان را امتحان کنید.';break;
+     $s->update(['gate_close_at'=>now()->subSecond()]);$closed=$stages->close($admin,$s->id);if($closed->status==='awaiting_vote')$this->startDemoCouncil($admin,$closed,$council);$event='gate_closed';$message=$closed->status==='blocked'?'شرایط واقعی مرحله برقرار نیست؛ مرحله متوقف شد.':'ربات‌ها وارد شدند و مهلت ورود پایان یافت.';break;
+    case 'awaiting_vote':$this->startDemoCouncil($admin,$s,$council);$event='council_started';$message='رأی‌گیری باز شد؛ گزینه‌ها، چت و رأی خودتان را امتحان کنید.';break;
     case 'voting':
      $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->lockForUpdate()->first();$phase=$council->phase($c);
      $this->sampleConversation($s,$bots);

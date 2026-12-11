@@ -35,10 +35,11 @@ class SoloDemoTest extends TestCase {
   $this->actingAs($u)->postJson('/api/v1/demo-lab/begin',['project_id'=>$existing->id])->assertNotFound();
   $this->postJson('/api/v1/demo-lab/begin',['project_id'=>$p->id])->assertOk();
   $this->postJson('/api/v1/demo-lab/begin',['project_id'=>$p->id])->assertOk();
-  $this->assertDatabaseHas('project_stages',['game_project_id'=>$p->id,'position'=>3,'status'=>'admission']);
+  $this->assertDatabaseHas('project_stages',['game_project_id'=>$p->id,'position'=>3,'status'=>'voting']);
   $this->assertSame(8,$p->investments()->where('status','committed')->distinct()->count('user_id'));
   $this->assertDatabaseCount('project_stages',8); // three baseline stages + five solo stages
   $this->assertSame(2000000,$market->personal($p,$u));
+  $first=ProjectStage::where('game_project_id',$p->id)->where('position',3)->firstOrFail();$this->assertDatabaseHas('stage_memberships',['project_stage_id'=>$first->id,'user_id'=>$u->id,'status'=>'active','entry_amount'=>0]);$this->assertDatabaseMissing('council_ballots',['user_id'=>$u->id]);
   $capitalTested=false;
   for($i=0;$i<90;$i++){
    $s=ProjectStage::where('game_project_id',$p->id)->whereNotIn('status',['scheduled','completed'])->orderBy('position')->first();

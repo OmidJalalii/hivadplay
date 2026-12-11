@@ -10,7 +10,14 @@ final class CouncilAutomation {
   $admin=User::where('mobile','09120000001')->where('role','admin')->where('active',true)->first();
   if(!$admin)return 0;
   return DemoLabService::exclusive(function()use($admin){
-   $count=0;$svc=app(CouncilService::class);
+   $count=0;$svc=app(CouncilService::class);$stages=app(StageService::class);$lab=app(DemoLabService::class);
+   foreach(ProjectStage::whereIn('status',['preparation','admission','awaiting_vote'])->whereHas('project',fn($q)=>$q->where('paused',false))->orderBy('id')->get() as $s){
+    try{
+     if($s->status==='preparation'&&(!$s->rest_until||!$s->rest_until->isFuture())&&(!$s->rules['decision']||$s->options()->where('approved',true)->count()>=2)){$s=$stages->open($admin,$s->id);$count++;}
+     if($s->status==='admission'){$stages->autoEnrollFirst($admin,$s->id);if(!$s->gate_close_at?->isFuture()){$s=$stages->close($admin,$s->id);$count++;}}
+     if($s->status==='awaiting_vote'){if($s->project->code===DemoLabService::GAME)$lab->startDemoCouncil($admin,$s,$svc);else $svc->start($admin,$s->id);$count++;}
+    }catch(\Throwable $e){Log::warning('Automatic stage transition deferred',['stage_id'=>$s->id,'error'=>$e->getMessage()]);}
+   }
    foreach(ProjectStage::where('status','voting')->whereHas('project',fn($q)=>$q->where('paused',false))->pluck('id') as $id){
     try{
      for($i=0;$i<3;$i++){
