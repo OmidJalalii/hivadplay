@@ -200,3 +200,6 @@
 
 ## Replace academy step blocks with a connected RTL progress track
 در /login#/academy نشان‌های متصل جای بلوک‌های رنگی را گرفتند. npm run build و npx playwright test interface.spec.mjs -g "exam|learner|merit reveal|skip requests" با تنظیمات موقت Chromium و دادهٔ نمایشی، چهار تست موفق. هدر مرحله ارزیابی در عرض‌های ۳۲۰، ۳۹۰ و ۱۴۴۰ بدون سرریز بررسی شد. تصاویر نمونه در docs/preview/academy-track-*.jpg هستند.
+
+## Transparent result and academy icons (cinematic branch)
+اصلاح مستقیم بر پایه e463fa8 شاخه cinematic: حذف تصویر مربعی hp-prize فقط در اعلان‌های GameFeedback و جایگزینی SVG بدون زمینه؛ هاله ملایم پنجره و انیمیشن حفظ شدند. مسیر متصل آکادمی و آیکون‌های آن حفظ و زمینه پرشده نشان‌ها حذف شد. سایر تصاویر و امکانات cinematic، به‌ویژه scripts/easy-run.ps1 و منطق آفلاین vendor/node_modules، دست‌نخورده‌اند. آزمون شفافیت اضافه شد: npx playwright test interface.spec.mjs -g "cinematic feedback and academy track icons"؛ اجرای CI و تست دیداری هنوز تأیید نشده است.

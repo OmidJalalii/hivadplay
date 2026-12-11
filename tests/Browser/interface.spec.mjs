@@ -542,3 +542,20 @@ test('experience frames and seasonal ranking use server values',async({page})=>{
  await expect(page.locator('.xp-card')).toContainText('سازنده برتر');
  await fit(page);
 });
+
+test('cinematic feedback and academy track icons have no filled backgrounds',async({page})=>{
+ await mock(page,{exam:true});await page.setViewportSize({width:390,height:844});await page.goto('/login#/academy');
+ const track=page.locator('.academy-step-track');
+ await expect(track.locator('li')).toHaveCount(4);
+ await expect(track.locator('[aria-current="step"]')).toHaveCount(1);
+ for(const marker of await track.locator('li > span').all()){
+  await expect(marker).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(marker).toHaveCSS('background-image','none');
+ }
+ for(const step of await track.locator('li').all())await expect(step).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind:'continue',title:'نتیجه انتخاب این مرحله',detail:'گزینه اول'}})));
+ const symbol=page.locator('.game-feedback.gf-cinematic .gf-line-symbol');
+ await expect(symbol.locator('svg')).toBeVisible();await expect(page.locator('.game-feedback .hp-prize')).toHaveCount(0);
+ await expect(symbol).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(symbol).toHaveCSS('background-image','none');await expect(symbol).toHaveCSS('box-shadow','none');
+ await expect(page.locator('.game-feedback.gf-cinematic .gf-footer button')).toBeVisible();
+});

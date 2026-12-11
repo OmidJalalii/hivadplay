@@ -178,3 +178,13 @@
 .lab-box :is(input,select,textarea){font:inherit;color:#eee;background:#10131b;border:1px solid #ffffff30;border-radius:10px;padding:10px;width:100%;min-width:0;box-sizing:border-box}
 .lab-box article b,.lab-box small{display:block;color:#ffda65}
 .lab-box [role=alert]{color:#ffaba1}
+
+/* Keep the cinematic panel, but render event symbols without raster tiles. */
+.game-feedback .gf-symbol.gf-line-symbol{background:none;border:0;box-shadow:none;border-radius:0;color:#ffda6b}
+.game-feedback .gf-line-symbol::before,.game-feedback .gf-line-symbol::after{content:none}
+.game-feedback .gf-line-symbol svg{display:block;background:none;box-shadow:none;filter:drop-shadow(0 0 7px #eac66f38)}
+.game-feedback.gf-cinematic .gf-line-symbol{width:64px;height:64px;flex:none;margin:0 auto}
+.game-feedback.gf-cinematic .gf-line-symbol svg{width:48px;height:48px}
+.game-feedback[data-kind=peer_down] .gf-line-symbol{color:#b5ccdc}
+.game-feedback.gf-cinematic .gf-halo{background:radial-gradient(ellipse at 50% 22%,#ffda6524,transparent 72%);mask-image:none;animation:none}
+@media(max-width:580px){.game-feedback.gf-cinematic .gf-line-symbol{width:56px;height:56px}.game-feedback.gf-cinematic .gf-line-symbol svg{width:42px;height:42px}}
