@@ -252,6 +252,7 @@ test('member vote is saved with one click and public support is not shown during
  await page.getByRole('button',{name:'مرور معرفی گزینه‌ها'}).click();await expect(intro).toBeVisible();await intro.getByRole('button',{name:'فعلاً رد کردن معرفی'}).click();await expect(intro).toHaveCount(0);await fit(page);await page.setViewportSize({width:1440,height:900});
  await expect(page.locator('.stage-chat-body')).toBeVisible();
  const option=page.locator('.council-option').filter({hasText:'داستان دوم'});
+ await page.locator(".option-compare summary").click();await expect(page.locator(".hp-side article")).toHaveCount(2);await fit(page);await page.locator(".option-compare summary").click();
  await expect(page.locator('.chat-vote-choice')).toHaveCount(0);
  await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو نمونه',exact:true}).click();
  await expect(page.locator('.chat-vote-choice')).toHaveText('داستان اول');

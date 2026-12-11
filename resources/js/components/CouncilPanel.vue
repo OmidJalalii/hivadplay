@@ -72,6 +72,23 @@ defineExpose({options,canVote,busy,selectOption,remaining,error,own:computed(()=
  
   <p v-if="!admin&&!c.own_stake" class="hint"><Info :size="17"/> در این شورا فقط می‌توانید وضعیت را ببینید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p>
   <section v-if="!admin&&['final_vote','final_due','runoff','runoff_due'].includes(phase)" class="secret-vote-banner" :key="phase"><span class="secret-vote-icon"><LockKeyhole :size="32"/></span><div><h3>{{phase==='runoff'?'دور دوم؛ رأی محرمانه':'لحظه تصمیم نهایی'}}</h3><p>تا پایان رأی‌گیری نهایی، انتخاب دیگران مخفی است.</p></div></section><div v-else-if="admin&&['final_vote','final_due','runoff','runoff_due'].includes(phase)" class="hint"><LockKeyhole :size="17"/> تا پایان رأی‌گیری نهایی، میزان رأی گزینه‌ها نمایش داده نمی‌شود.</div>
+  <details class="hp-tools option-compare" v-if="options.length>1">
+   <summary>مقایسهٔ گزینه‌ها · تصویر، هزینه و زمان اجرا</summary>
+   <div class="hp-side">
+    <article v-for="o in options" :key="o.id">
+     <h3>{{o.title}}</h3>
+     <img v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy">
+     <OptionMedia :option="o" :stage-id="stage.id"/>
+     <a v-if="o.video_url?.startsWith('https://')" :href="o.video_url" target="_blank" rel="noopener noreferrer">تماشای ویدئو ↗</a>
+     <p>{{o.description}}</p>
+     <dl><dt>هزینهٔ اجرا</dt><dd>{{o.cost==null?'—':fa(o.cost)+' تومان'}}</dd>
+      <dt>زمان تخمینی</dt><dd>{{o.estimate_days?fa(o.estimate_days)+' روز':'—'}}</dd>
+      <dt>پیچیدگی</dt><dd>{{({low:'کم',medium:'متوسط',high:'زیاد'})[o.difficulty]||'—'}}</dd>
+      <dt>مزیت</dt><dd>{{o.advantages||'—'}}</dd><dt>محدودیت</dt><dd>{{o.drawbacks||'—'}}</dd>
+     </dl>
+    </article>
+   </div>
+  </details>
   <p v-if="canVote&&!c.own_vote" class="hp-primary-action">برای ثبت رأی، گزینه دلخواهتان را لمس کنید.</p>
   <div v-if="!admin&&supportOpen" class="vote-support-note">حمایت فعلی گزینه‌ها <ContextHelp tip-key="vote-support" title="درصد حمایت چیست؟">درصدها سهم تقریبی از حمایت‌های ثبت‌شده هستند، نه احتمال قطعی برنده شدن.</ContextHelp></div>
   <div v-if="canVote||admin||compact&&stage.status==='voting'" class="council-options"><article v-for="o in options" :key="o.id" class="council-option" :class="{chosen:choice===o.id}"><img v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy"><h3>{{o.title}}</h3><OptionMedia :option="o" :stage-id="stage.id"/><p class="justify">{{o.description}}</p><small>هزینه برآوردی: {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer" class="text-btn">ویدئوی گزینه</a><div v-if="!admin&&supportOpen" class="vote-support"><div><small>حمایت فعلی</small><strong>{{supportTotal?fa(supportPercent(o.id))+'٪':'—'}}</strong></div><div class="vote-meter" role="progressbar" :aria-label="'حمایت از '+o.title" :aria-valuenow="supportPercent(o.id)" aria-valuemin="0" aria-valuemax="100"><i :style="{width:supportPercent(o.id)+'%'}"></i></div></div><details v-else-if="admin&&c.public_support[o.id]!==undefined"><summary>حمایت تقریبی اعضا</summary><small>{{fa(c.public_support[o.id])}} امتیاز</small></details><button v-if="canVote" type="button" class="vote-select" :class="{selected:c.own_vote===o.id}" :aria-pressed="c.own_vote===o.id" :disabled="busy||c.own_vote===o.id" @click="selectOption(o.id)"><component :is="c.own_vote===o.id?CheckCircle2:Vote" :size="17"/>{{pendingVote===o.id?'در حال ثبت…':c.own_vote===o.id?'انتخاب شما':'انتخاب این گزینه'}}</button><label v-else-if="admin&&phase==='tie_break'" class="answer-row"><input type="radio" v-model="choice" :value="o.id" name="council-choice"> انتخاب این گزینه</label></article></div>

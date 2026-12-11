@@ -161,3 +161,10 @@
 .stage-chat-status select{max-width:32%}
 .chat-fullscreen .stage-chat-body{overflow-y:auto}
 .chat-fullscreen .chat-stream{min-height:96px}
+.hp-side{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min(220px,75%),1fr);overflow-x:auto;scroll-snap-type:x proximity;gap:12px;margin-top:12px}
+.hp-side article{min-width:0;scroll-snap-align:start;background:#10141e;border-radius:12px;padding:14px;border-top:2px solid #ffce45}
+.hp-side article:nth-child(even){border-color:#58d8cb}
+.hp-side img{width:100%;aspect-ratio:16/9;object-fit:contain}
+.hp-side dt{color:#ffda65;font-size:12px}
+.hp-side dd{margin:2px 0 12px}
+.hp-side a{color:#6beadf}

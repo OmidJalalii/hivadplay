@@ -181,3 +181,6 @@
 
 ## Integrate council voting, topics and community highlights in chat
 بازی‌های من ← گفتگوی تمام‌صفحه برای رأی، موضوع پیام و خلاصهٔ سه پیام مفید. مدیریت گفتگو برای سنجاق. php -l و npm run build و ۵ تست Chromium با npx playwright test interface.spec.mjs -g "vote|chat|council" با تنظیمات محلی و API شبیه‌سازی‌شده موفق بودند. اجرای دیتابیس در این محیط ممکن نیست.
+
+## Compare approved options with production estimates and media
+مدیریت مراحل ← فرم گزینه برای زمان، پیچیدگی، مزیت و محدودیت. شورای بازی ← مقایسه گزینه‌ها. php -l و npm run build و npx playwright test interface.spec.mjs -g "member vote|active game" با تنظیمات محلی و API شبیه‌سازی‌شده، دو تست موفق شامل مقایسه در ۳۹۰ پیکسل.
