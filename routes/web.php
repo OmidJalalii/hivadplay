@@ -13,6 +13,7 @@ use App\Http\Controllers\OptionMediaController;
 use App\Http\Controllers\CouncilController;
 use App\Http\Controllers\StageChatController;
 use App\Http\Controllers\ProjectFinanceController;
+use App\Http\Controllers\GameReleaseController;
 use App\Http\Controllers\ProductionReportController;
 use App\Http\Controllers\ClubController;
 use App\Http\Controllers\AdminOperationsController;
@@ -68,6 +69,8 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/projects/{project}/exits/{exit}/review',[ProjectFinanceController::class,'reviewExit'])->whereNumber('project')->whereNumber('exit');
             Route::post('/projects/{project}/scenario',[ProjectFinanceController::class,'scenario'])->whereNumber('project');
         });
+        Route::get('/projects/{project}/release',[GameReleaseController::class,'member'])->whereNumber('project');
+        Route::get('/projects/{project}/release/media/{media}',[GameReleaseController::class,'media'])->whereNumber('project')->whereUuid('media');
         Route::get('/projects/{project}/reports',[ProductionReportController::class,'member'])->whereNumber('project');
         Route::get('/projects/{project}/reports/{report}/media/{media}',[ProductionReportController::class,'image'])->whereNumber('project')->whereNumber('report')->whereNumber('media');
         Route::prefix('production')->group(function(){
@@ -75,6 +78,11 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/stages/{stage}/options',[AdminStageController::class,'option'])->whereNumber('stage');
             Route::put('/stages/{stage}/options/{option}',[AdminStageController::class,'option'])->whereNumber('stage')->whereNumber('option');
             Route::get('/projects',[ProductionReportController::class,'projects']);
+            Route::get('/projects/{project}/release',[GameReleaseController::class,'staff'])->whereNumber('project');
+            Route::put('/projects/{project}/release',[GameReleaseController::class,'save'])->whereNumber('project');
+            Route::post('/projects/{project}/release/media',[GameReleaseController::class,'upload'])->whereNumber('project')->middleware('throttle:20,1');
+            Route::delete('/projects/{project}/release/media/{media}',[GameReleaseController::class,'remove'])->whereNumber('project')->whereUuid('media');
+            Route::post('/projects/{project}/release/publish',[GameReleaseController::class,'publish'])->whereNumber('project');
             Route::get('/projects/{project}/reports',[ProductionReportController::class,'staff'])->whereNumber('project');
             Route::post('/projects/{project}/reports',[ProductionReportController::class,'create'])->whereNumber('project');
             Route::put('/projects/{project}/reports/{report}',[ProductionReportController::class,'update'])->whereNumber('project')->whereNumber('report');

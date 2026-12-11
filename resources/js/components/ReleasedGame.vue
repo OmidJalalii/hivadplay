@@ -1,0 +1,31 @@
+<script setup>
+import {ref,computed,onMounted,watch} from 'vue';
+import {Gamepad2,ExternalLink,Download,ChartNoAxesColumnIncreasing,Wallet,RefreshCw,Film} from 'lucide-vue-next';
+import {api,fa,dateFa} from '../api';
+const props=defineProps({project:{type:Object,required:true}});const emit=defineEmits(['reports','auth-error']);
+const data=ref(null),error=ref(''),busy=ref(false),metric=ref('downloads');
+const fmt=n=>n==null?'—':fa(n);
+const fields={downloads:'دانلود',installs:'نصب ثبت‌شده',sales:'فروش واحد',revenue:'درآمد',expense:'هزینه'};
+const series=computed(()=>data.value?.metrics?.series||[]);
+const max=computed(()=>Math.max(1,...series.value.map(r=>Math.abs(Number(r[metric.value])||0))));
+async function load(){if(busy.value)return;busy.value=true;try{data.value=await api('/projects/'+props.project.id+'/release');error.value='';}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+onMounted(load);watch(()=>props.project.journey?.released_at,load);
+</script>
+<template><section class="release-page" aria-label="صفحه انتشار بازی">
+ <div v-if="error" class="error-box">{{error}} <button class="text-btn" @click="load">تلاش مجدد</button></div>
+ <section v-else-if="!data" class="panel">در حال دریافت اطلاعات بازی…</section>
+ <section v-else-if="!data.released" class="panel release-hero"><Gamepad2 :size="46"/><h2>ساخت بازی تکمیل شده است</h2><p>منتظر ثبت و انتشار صفحه بازی توسط تیم هستیم.</p><button type="button" class="btn subtle" @click="load"><RefreshCw :size="17"/> بررسی وضعیت انتشار</button><button type="button" class="btn subtle" @click="emit('reports')">گزارش‌های تولید</button></section>
+ <template v-else>
+  <section class="panel release-hero"><div class="release-status"><span>منتشر شده</span><small v-if="data.demo">محیط آزمایشی</small><button type="button" class="icon-btn" aria-label="به‌روزرسانی آمار بازی" @click="load"><RefreshCw :size="18"/></button></div>
+   <div class="release-cover"><img v-if="data.profile.media.find(m=>m.kind==='image')" :src="data.profile.media.find(m=>m.kind==='image').url" :alt="data.profile.title"/><Gamepad2 v-else :size="64"/></div>
+   <h1>{{data.profile.title}}</h1><small>انتشار: {{dateFa(data.released_at)}} <span v-if="data.profile.version">· نسخه {{data.profile.version}}</span></small>
+   <div class="release-links"><a v-for="l in data.profile.links" :key="l.url" class="btn primary" :href="l.url" target="_blank" rel="noopener noreferrer">{{l.label}} <ExternalLink :size="17"/></a></div>
+   <details><summary>درباره بازی</summary><p class="report-text">{{data.profile.description}}</p></details>
+  </section>
+  <section v-if="data.profile.media.length" class="panel release-media"><h3><Film :size="20"/> تیزر و تصاویر بازی</h3><div class="release-trailers"><video v-for="m in data.profile.media.filter(m=>m.kind==='video')" :key="m.id" :src="m.url" :aria-label="m.caption||'تیزر بازی'" controls preload="metadata" playsinline/></div><div class="release-gallery"><figure v-for="m in data.profile.media.filter(m=>m.kind==='image')" :key="m.id"><a :href="m.url" target="_blank" rel="noopener noreferrer"><img :src="m.url" :alt="m.caption||'تصویر بازی'" loading="lazy"/></a><figcaption v-if="m.caption">{{m.caption}}</figcaption></figure></div></section>
+  <section class="panel release-stats"><h3><Download :size="20"/> عملکرد بازی</h3><div class="release-kpis"><div><small>دانلود گزارش‌شده</small><b>{{fmt(data.metrics.downloads)}}</b></div><div><small>نصب ثبت‌شده</small><b>{{fmt(data.metrics.installs)}}</b></div><div><small>فروش واحد</small><b>{{fmt(data.metrics.sales)}}</b></div></div><p class="hp-note">مجموع هفته‌های گزارش‌شده از هفته انتشار: {{fa(data.metrics.weeks)}} هفته؛ نصب در {{fa(data.metrics.install_weeks)}} هفته ثبت شده است. نصب و دانلود لزوماً تعداد افراد یکتا نیستند.</p>
+   <div class="release-chart-head"><h3><ChartNoAxesColumnIncreasing :size="19"/> روند هفتگی</h3><select v-model="metric" aria-label="شاخص نمودار"><option v-for="(label,key) in fields" :key="key" :value="key">{{label}}</option></select></div><p v-if="!series.length" class="empty-state">هنوز گزارش عملکرد منتشر نشده است.</p><div v-else class="release-chart" :aria-label="'نمودار '+fields[metric]"><div v-for="r in series" :key="r.week" class="release-chart-row"><small>{{r.week}}</small><div class="release-chart-track"><i v-if="r[metric]!=null" :class="{negative:r[metric]<0}" :style="{width:Math.abs(r[metric])*100/max+'%'}"></i></div><b>{{fmt(r[metric])}}</b></div></div><details v-if="series.length"><summary>منابع و جزئیات آمار هفتگی</summary><div v-for="r in series" :key="r.week" class="finance-row"><div><b>{{r.week}} تا {{r.week_end}}</b><small>{{r.source}}</small></div></div><p class="hp-note">نمودار مالی بر مبنای تصویر اسناد تأییدشده در زمان انتشار هر گزارش است؛ حداکثر ۲۶ گزارش اخیر.</p></details>
+  </section>
+  <section class="panel release-stats"><h3><Wallet :size="20"/> وضعیت مالی و مشارکت من</h3><div class="release-kpis"><div><small>درآمد تأییدشده کل</small><b>{{fa(data.totals.revenue)}} <small>تومان</small></b></div><div><small>هزینه تأییدشده کل</small><b>{{fa(data.totals.expense)}} <small>تومان</small></b></div><div><small>نتیجه عملیاتی</small><b>{{fa(data.totals.operating_result)}} <small>تومان</small></b></div><div><small>مشارکت من</small><b>{{fa(data.personal.amount)}} <small>تومان</small></b></div><div><small>نسبت مشارکت من</small><b>{{fa(data.personal.ratio)}}٪</b></div><div><small>کل مشارکت بازی</small><b>{{fa(data.totals.committed)}} <small>تومان</small></b></div></div><p class="hp-note">مبالغ از اسناد قطعی سامانه‌اند؛ نتیجه عملیاتی یا نسبت مشارکت، سود قابل برداشت نیست. تسویه سود هنوز فعال نشده است.</p><button type="button" class="btn subtle" @click="emit('reports')">مشاهده گزارش‌ها و اسناد مالی</button></section>
+ </template>
+ </section></template>

@@ -337,3 +337,19 @@ test('participation uses slider, then skippable welcome before automatic solo se
  await expect(page.locator('.gm-count-unit')).toHaveCount(2);
  await page.reload();await expect(page.locator('.game-mission')).toContainText('ورود');expect(begins).toBe(1);await fit(page);expect(err).toEqual([]);
 });
+
+test('long decision results scroll inside the dialog while the action stays visible',async({page})=>{
+ await mock(page,{verified:true});await page.setViewportSize({width:360,height:560});await page.goto('/login');await expect(page.locator('.member-home')).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind:'production',title:'تبریک! وارد ساخت بازی شدیم',detail:'نتایج',meta:{action:'reports',decisions:Array.from({length:6},(_,i)=>({stage_id:i+1,title:'مرحله '+(i+1),winner:'گزینه اول',own_choice:'گزینه دوم',own_weight:12,scores:[{title:'گزینه اول',votes:5,score:65},{title:'گزینه دوم',votes:3,score:30}]}))}}})));
+ const dialog=page.locator('.game-feedback.gf-cinematic'),body=dialog.locator('.gf-event-body');await expect(dialog).toBeVisible();const action=dialog.getByRole('button',{name:'مشاهده گزارش تولید'});await expect(action).toBeInViewport();
+ await expect.poll(()=>body.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true);await body.evaluate(el=>el.scrollTop=el.scrollHeight);await expect(body.locator('.gf-decisions article').last()).toBeInViewport();await expect(action).toBeInViewport();
+ await action.click();await expect(dialog).toHaveCount(0);
+});
+test('published game uses registered store links, media and nonfabricated report metrics',async({page})=>{
+ await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});
+ const stage={id:301,position:3,title:'انتشار',status:'completed',rules:{decision:false},options:[]};
+ const project={id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتشار'}],stages:[stage],journey:{member_access:true,demo:true,own_amount:2000000,released_at:'2026-12-01T00:00:00Z',sections:{completed_stages:1}}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[project]}}));
+ await page.route('**/api/v1/projects/102/release',route=>route.fulfill({json:{released:true,released_at:project.journey.released_at,profile:{title:'نسخه نهایی بازی',description:'معرفی',links:[{label:'بازی آنلاین',url:'https://example.com/game'}],media:[]},demo:true,metrics:{weeks:1,downloads:120,installs:null,install_weeks:0,sales:10,series:[{week:'2026-12-01',downloads:120,installs:null,sales:10,revenue:100,expense:50,source:'گزارش نمونه'}]},totals:{revenue:100,expense:50,operating_result:50,committed:16000000},personal:{amount:2000000,ratio:12.5}}}));
+ await page.goto('/login#/stages?project=102');const released=page.locator('.release-page');await expect(released.getByRole('heading',{name:'نسخه نهایی بازی'})).toBeVisible();await expect(released.getByRole('link',{name:'بازی آنلاین'})).toHaveAttribute('href','https://example.com/game');await expect(released.locator('.release-kpis').first()).toContainText('۱۲۰');await released.getByRole('combobox',{name:'شاخص نمودار'}).selectOption('installs');await expect(released.locator('.release-chart-row')).toContainText('—');await fit(page);
+});

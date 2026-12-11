@@ -19,7 +19,7 @@ class StageController {
    return ['id'=>$p->id,'title'=>$p->title,'roadmap'=>$p->roadmap,
     'stages'=>$stages->map(fn($stage)=>$s->stageData($stage,$u)),
     'journey'=>['paused'=>$p->paused,'member_access'=>$access,'demo'=>$market->demo(),'solo_demo'=>\App\Services\DemoLabService::visible($u)&&$p->code===\App\Services\DemoLabService::GAME,'player_level'=>2+(int)DB::table('stage_memberships as m')->join('project_stages as s','s.id','=','m.project_stage_id')->where('m.user_id',$u->id)->where('m.status','active')->where('s.game_project_id',$p->id)->where('s.status','completed')->count(),'own_amount'=>$amount,'own_ratio'=>$total>0?round(100*$amount/$total,4):0,
-     'decisions'=>$decisions,'launch'=>$stages->isEmpty()?$s->launchReadiness($p):null,
+     'released_at'=>$p->released_at?->toIso8601String(),'decisions'=>$decisions,'launch'=>$stages->isEmpty()?$s->launchReadiness($p):null,
      'council'=>$current&&in_array($current->status,['voting','awaiting_delivery','blocked'],true)&&$access?$council->memberMission($u,$current):null,
      'sections'=>['latest_report_id'=>$latestReport?(int)$latestReport:null,'missing_reports'=>$coverage['missing_count'],'completed_stages'=>$stages->where('status','completed')->count()]]];
   })]);
