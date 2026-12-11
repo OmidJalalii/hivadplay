@@ -1,4 +1,4 @@
-param([switch]$Update)
+param([switch]$Update,[switch]$OnlineDependencies,[switch]$ForceBuild)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -23,6 +23,7 @@ $lock=$null
 . (Join-Path $PSScriptRoot 'service-control.ps1')
 try {
   $lock=Enter-HivadLock $root
+  Write-Host 'Checking previous HIVAD PLAY services...' -ForegroundColor Yellow
   Stop-HivadOwned $root
   Assert-HivadPortsFree
   Write-Host 'HIVAD PLAY V2 / Review candidate' -ForegroundColor Yellow
@@ -33,18 +34,68 @@ try {
   Write-Host "Using PHP: $php"
   $env:Path="$(Split-Path -Parent $php);$env:Path"
   Invoke-Checked $php @('scripts/preflight.php')
-  $composer=Find-Executable 'composer.bat' @("$env:ProgramData\ComposerSetup\bin\composer.bat")
-  $npm=Find-Executable 'npm.cmd' @()
   $node=Find-Executable 'node.exe' @()
   $nodeVersion=(& $node --version).Trim().TrimStart('v')
   if ([int]($nodeVersion.Split('.')[0]) -lt 20) {throw 'Node.js 20 or newer is required.'}
   if (-not (Test-Path '.env')) {Copy-Item '.env.example' '.env'}
   foreach ($dir in @('bootstrap/cache','storage/framework/cache/data','storage/framework/sessions','storage/framework/views','storage/logs','storage/app/private','storage/app/public')) {New-Item -ItemType Directory -Force $dir | Out-Null}
-  if ($Update -or -not (Test-Path 'vendor/autoload.php')) {Invoke-Checked $composer @('install','--prefer-dist','--no-interaction')}
-  if ($Update -or -not (Test-Path 'node_modules/.bin/vite.cmd')) {
-    if (Test-Path 'package-lock.json') {Invoke-Checked $npm @('ci','--no-audit','--no-fund')}
-    else {Invoke-Checked $npm @('install','--no-audit','--no-fund')}
+  # Trust exactly this project for git subprocesses in this launcher only, not every repository.
+  $gitCount=0
+  if ($env:GIT_CONFIG_COUNT -match '^\d+$') {$gitCount=[int]$env:GIT_CONFIG_COUNT}
+  Set-Item "env:GIT_CONFIG_KEY_$gitCount" 'safe.directory'
+  Set-Item "env:GIT_CONFIG_VALUE_$gitCount" ($root.Replace('\','/'))
+  $env:GIT_CONFIG_COUNT=($gitCount+1).ToString()
+  # Existing local lock files are normally generated during the first installation.
+  # The installed package lists must match; a successful Composer validate is cached
+  # against composer.json + composer.lock so an edited manifest is never silently ignored.
+  $composerStamp=Join-Path $runtime 'composer.sha256'
+  function ComposerFingerprint {
+    if (!(Test-Path 'composer.lock')) {return ''}
+    return ((Get-FileHash 'composer.json' -Algorithm SHA256).Hash+':'+(Get-FileHash 'composer.lock' -Algorithm SHA256).Hash)
   }
+  $composerReady=$false
+  $composerFingerprint=ComposerFingerprint
+  if ($composerFingerprint -and (Test-Path 'vendor/autoload.php') -and (Test-Path 'vendor/composer/installed.json')) {
+    & $php 'scripts/check-composer.php'
+    $composerReady=($LASTEXITCODE -eq 0)
+  }
+  $validated=$composerFingerprint -and (Test-Path $composerStamp) -and ((Get-Content $composerStamp -Raw).Trim() -eq $composerFingerprint)
+  if (!$composerReady -or !$validated) {
+    $composer=Find-Executable 'composer.bat' @("$env:ProgramData\ComposerSetup\bin\composer.bat")
+    # Validation is always offline. Dependency downloads are opt-in, never attempted on normal restarts.
+    $env:COMPOSER_DISABLE_NETWORK='1'
+    $env:COMPOSER_NO_INTERACTION='1'
+    if ($composerReady) {
+      & $composer 'validate' '--no-check-publish' '--no-check-all' '--no-interaction'
+      $validated=($LASTEXITCODE -eq 0)
+    }
+    if (!$composerReady -or !$validated) {
+      Write-Host 'Composer dependencies changed or missing.' -ForegroundColor Yellow
+      if ($OnlineDependencies) {Remove-Item Env:COMPOSER_DISABLE_NETWORK -ErrorAction SilentlyContinue; $env:COMPOSER_IPRESOLVE='4';$env:COMPOSER_MAX_PARALLEL_HTTP='1'}
+      try {
+        Invoke-Checked $composer @('install','--prefer-dist','--no-interaction','--no-progress')
+        $env:COMPOSER_DISABLE_NETWORK='1'
+        Invoke-Checked $composer @('validate','--no-check-publish','--no-check-all','--no-interaction')
+        Invoke-Checked $php @('scripts/check-composer.php')
+      } catch {
+        throw "Composer dependencies are not ready. For a required download, run easy-update.bat -OnlineDependencies with working internet. If the manifest and lock disagree, update the lock intentionally first. $($_.Exception.Message)"
+      }
+      $composerFingerprint=ComposerFingerprint
+    }
+    $composerFingerprint | Set-Content $composerStamp -Encoding ASCII
+  }
+  Write-Host 'Composer dependencies ready (no reinstall required).' -ForegroundColor Green
+  & $node 'scripts/local-state.mjs' 'npm'
+  $npmChanged=($LASTEXITCODE -ne 0)
+  if ($npmChanged) {
+    Write-Host 'Node dependencies changed or missing.' -ForegroundColor Yellow
+    $npm=Find-Executable 'npm.cmd' @()
+    $npmArgs=@('install','--no-audit','--no-fund','--ignore-scripts=false')
+    if ($OnlineDependencies) {$npmArgs+=@('--prefer-offline','--fetch-retries=0','--fetch-timeout=15000')}
+    else {$npmArgs+=@('--offline')}
+    try {Invoke-Checked $npm $npmArgs;Invoke-Checked $node @('scripts/local-state.mjs','npm')}
+    catch {throw "Node dependencies are not ready. For a required download, run easy-update.bat -OnlineDependencies with working internet. $($_.Exception.Message)"}
+  } else {Write-Host 'Node dependencies ready (skipping npm install).' -ForegroundColor Green}
   Invoke-Checked $php @('artisan','config:clear')
   if ((Get-Content '.env' -Raw) -notmatch '(?m)^APP_KEY=\S+') {Invoke-Checked $php @('artisan','key:generate','--force')}
   & $php 'scripts/prepare-db.php'
@@ -59,7 +110,15 @@ try {
   } elseif ($LASTEXITCODE -ne 0) {throw 'Demo database configuration was rejected.'}
   Invoke-Checked $php @('artisan','migrate','--force')
   Invoke-Checked $php @('artisan','db:seed','--class=Database\Seeders\DemoSeeder','--force')
-  Invoke-Checked $npm @('run','build')
+  & $node 'scripts/local-state.mjs' 'build'
+  if ($LASTEXITCODE -ne 0 -or $npmChanged -or $ForceBuild) {
+    $npm=Find-Executable 'npm.cmd' @()
+    Write-Host 'Frontend changed; building...' -ForegroundColor Yellow
+    # Invalidate the stamp before a build; a failed/interrupted build cannot be reused.
+    Remove-Item (Join-Path $runtime 'frontend.sha256') -Force -ErrorAction SilentlyContinue
+    Invoke-Checked $npm @('run','build')
+    Invoke-Checked $node @('scripts/local-state.mjs','record-build')
+  } else {Write-Host 'Frontend unchanged (skipping build).' -ForegroundColor Green}
   if (Test-Path 'public/hot') {Remove-Item 'public/hot' -Force}
   Assert-HivadPortsFree
   $artisan='"'+(Join-Path $root 'artisan')+'"'
