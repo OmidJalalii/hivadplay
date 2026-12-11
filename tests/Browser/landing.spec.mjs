@@ -32,33 +32,20 @@ test('landing respects reduced motion and reveals sections on scroll',async({pag
  await page.emulateMedia({reducedMotion:'no-preference'});await page.reload();
  await page.locator('#journey .lp-step').first().scrollIntoViewIfNeeded();await expect(page.locator('#journey .lp-step').first()).toHaveClass(/hp-revealed/);
 });
-test('each world offers a reversible practice decision without submitting a vote',async({page})=>{
- const writes=[];
- page.on('request',r=>{if(r.method()==='POST')writes.push(r.url());});
+test('genre explorer explains player appeal without exposing voting controls',async({page})=>{
  await page.goto('/');
- await page.getByRole('link',{name:/رأی‌گیری را امتحان کن/}).click();
- for(const world of ['light','ludo','island']){
+ for(const [world,description] of [['light','معماهای کوتاه'],['ludo','رقابت با دوستان'],['island','حس کشف']]){
   await page.locator('[data-world="'+world+'"]').click();
   await expect(page.locator('[data-world][aria-pressed=true]')).toHaveCount(1);
-  await expect(page.locator('#vote-effect')).toBeHidden();
-  for(const i of [0,1]){
-   const choice=page.locator('#answers button').nth(i);
-   const label=await choice.innerText();
-   await choice.click();
-   await expect(page.locator('#mission-step')).toContainText('رأی آزمایشی تو');
-   await expect(page.locator('#decision')).toHaveText(label);
-   await expect(page.locator('#vote-effect')).toContainText('اگر این گزینه در رأی‌گیری برنده شود');
-   await expect(page.locator('#answers a')).toHaveAttribute('href','#membership');
-   await page.getByRole('button',{name:'تغییر رأی'}).click();
-   await expect(page.locator('#vote-effect')).toBeHidden();
-  }
+  await expect(page.locator('#vote-effect')).toContainText(description);
+  await expect(page.locator('#challenge a')).toHaveAttribute('href','#membership');
  }
- expect(writes).toEqual([]);
+ await expect(page.locator('main')).not.toContainText(/رأی|رأی‌گیری/);
 });
 test('map and membership selection change the visible scene and request',async({page})=>{
  await page.goto('/');
- await page.getByRole('button',{name:/انتخاب بازی/}).click();
- await expect(page.locator('#checkpoint')).toContainText('فرصت مناسب');
+ await page.getByRole('button',{name:/کشف فرصت‌ها/}).click();
+ await expect(page.locator('#checkpoint')).toContainText('فرصت‌های مختلف');
  await page.locator('#checkpoint button').click();
  await expect(page.locator('.lp-step').last()).toHaveAttribute('aria-pressed','true');
  await page.locator('#checkpoint button').click();
@@ -69,14 +56,14 @@ test('map and membership selection change the visible scene and request',async({
  await expect(page.locator('#interest-path')).toContainText('عضویت');
 });
 
-test('early membership example explains the credit and selects consultation',async({page})=>{
+test('early membership section explains the credit and selects consultation',async({page})=>{
  await page.setViewportSize({width:320,height:800});
  await page.goto('/');
  await expect(page.locator('.lp-offer')).toContainText('۵ میلیون تومان');
+ await expect(page.locator('.lp-hero')).not.toContainText('۵ میلیون');
+ await expect(page.locator('#examples')).toContainText('اعتبار هدیه');
+ await expect(page.locator('#journey')).toContainText('کافه‌بازار');
  await page.locator('.lp-offer a').click();
- await expect(page.locator('.lp-split article')).toHaveCount(3);
- await expect(page.locator('#examples')).toContainText('کافه‌بازار');
- await page.locator('.lp-follow a').click();
  await expect(page.locator('#interest-path')).toContainText('عضویت');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

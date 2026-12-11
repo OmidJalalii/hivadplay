@@ -21,48 +21,24 @@ form?.addEventListener('submit',async e=>{
 });
 
 import '../css/expedition.css';
-const missions = {
- light:['بازیکن چطور درِ معبد را باز کند؟',['با چرخاندن آینه‌ها','بازیکن باید آینه‌ها را بچرخاند تا پرتو نور به قفل در برسد.'],['با ترکیب رنگ‌ها','بازیکن باید نورهای رنگی را ترکیب کند تا رنگ نور با رنگ قفل یکی شود.']],
- ludo:['کدام قانون را به بازی اضافه کنیم؟',['جابه‌جایی مهره‌ها با کارت شانس','بازیکن با کشیدن کارت شانس می‌تواند جای مهرهٔ خودش را با مهرهٔ رقیب عوض کند.'],['میان‌بُر برای هم‌تیمی‌ها','رسیدن دو مهرهٔ هم‌تیمی به یک خانه، مسیر کوتاه‌تری تا خط پایان برای هر دو باز می‌کند.']],
- island:['بازیکن اولین سرنخ گنج را کجا پیدا کند؟',['در غار پشت آبشار','بازیکن باید صدای آب را دنبال کند تا تکهٔ اول نقشه را در غار پیدا کند.'],['بالای برج قلعه','بازیکن باید از برج بالا برود تا از آنجا علامت گنج را روی زمین ببیند.']]
+const genres = {
+ light: 'معماهای کوتاه و ایده‌های تازه بازیکن را تشویق می‌کنند مرحلهٔ بعدی را هم امتحان کند.',
+ ludo: 'قوانین آشنا شروع را آسان می‌کنند و رقابت با دوستان به هر دور حال‌وهوای تازه‌ای می‌دهد.',
+ island: 'داستان و حس کشف به بازیکن انگیزه می‌دهند تا هر بار بخش تازه‌ای از دنیا را ببیند.',
 };
 const worlds = document.querySelectorAll('[data-world]');
 const challenge = document.querySelector('#challenge');
 const decision = document.querySelector('#decision');
-const answers = document.querySelector('#answers');
-const step = document.querySelector('#mission-step');
 const effect = document.querySelector('#vote-effect');
-function showDecision(label, title, controls, outcome = '') {
- effect.hidden = !outcome;
- effect.textContent = outcome;
- challenge.hidden = false;
- step.textContent = label;
- decision.textContent = title;
- answers.replaceChildren(...controls);
- decision.focus({preventScroll:true});
- challenge.scrollIntoView({block:'nearest'});
-}
-function action(label, handler) {
- const button = document.createElement('button');
- button.type = 'button';
- button.textContent = label;
- button.onclick = handler;
- return button;
-}
 for (const world of worlds) {
- world.onclick = () => {
+ world.addEventListener('click', () => {
   for (const other of worlds) other.setAttribute('aria-pressed', String(other === world));
-  const [question, ...choices] = missions[world.dataset.world];
-  showDecision('۲ · برای «' + world.textContent + '» یکی از دو گزینه را انتخاب کن', question, choices.map(([label, result]) =>
-   action(label, () => {
-    const next = document.createElement('a');
-    next.href = '#membership';
-    next.textContent = 'چطور عضو شوم؟ ←';
-    showDecision('✓ رأی آزمایشی تو در «' + world.textContent + '»', label,
-     [next, action('تغییر رأی', () => world.click())], 'اگر این گزینه در رأی‌گیری برنده شود، ' + result);
-   })
-  ));
- };
+  decision.textContent = world.textContent;
+  effect.textContent = genres[world.dataset.world];
+  challenge.hidden = false;
+  decision.focus({preventScroll:true});
+  challenge.scrollIntoView({block:'nearest'});
+ });
 }
 const art = document.querySelector('.lp-hero-art');
 const motion = matchMedia('(prefers-reduced-motion: no-preference) and (pointer:fine)');
@@ -96,5 +72,5 @@ paths.forEach((path, i) => path.addEventListener('toggle', () => {
  if (!path.open) return;
  paths.forEach(other => { if (other !== path) other.open = false; });
  scenes.forEach((scene, j) => scene.hidden = j !== i);
- document.querySelector('.path-scene strong').textContent = ['آکادمی','آموزش و عضویت','ارزیابی تجربه'][i];
+ document.querySelector('.path-scene strong').textContent = ['آکادمی','آموزش و عضویت','گفت‌وگو با تیم'][i];
 }));
