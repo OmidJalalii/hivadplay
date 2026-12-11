@@ -83,7 +83,7 @@ function visit(index) {
   button.setAttribute('aria-pressed', String(i === index));
   chapters[i].hidden = i !== index;
  });
- advance.textContent = index === islands.length-1 ? 'انتخاب مسیر ←' : 'جزیرهٔ بعدی ←';
+ advance.textContent = index === islands.length-1 ? 'انتخاب مسیر ←' : 'گام بعدی ←';
 }
 islands.forEach((button, i) => button.onclick = () => visit(i));
 advance.onclick = () => {

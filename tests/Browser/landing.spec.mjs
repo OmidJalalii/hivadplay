@@ -16,7 +16,7 @@ test('public landing renders without horizontal overflow and links to member log
 });
 test('interest form records explicit consent and selected path (mock response)',async({page})=>{
  let submitted=null;await page.route('**/api/v1/public/interest',async route=>{submitted=route.request().postDataJSON();await route.fulfill({status:201,json:{message:'درخواست نمایشی ثبت شد. این درخواست عضویت یا خرید نیست.'}});});
- await page.goto('/');await page.getByRole('link',{name:'آشنایی با آموزش ←'}).click();
+ await page.goto('/');await page.getByRole('link',{name:'مشاوره رایگان آموزش ←'}).click();
  await expect(page.locator('#interest-path')).toHaveText('درخواست آشنایی با آموزش');
  await page.locator('#interest-mobile').fill('09129999999');
  await page.locator('#interest-form button').click();expect(submitted).toBeNull();
@@ -57,8 +57,8 @@ test('each world offers a reversible practice decision without submitting a vote
 });
 test('map and membership selection change the visible scene and request',async({page})=>{
  await page.goto('/');
- await page.getByRole('button',{name:/رصدخانه/}).click();
- await expect(page.locator('#checkpoint')).toContainText('ایده‌ها');
+ await page.getByRole('button',{name:/انتخاب بازی/}).click();
+ await expect(page.locator('#checkpoint')).toContainText('فرصت مناسب');
  await page.locator('#checkpoint button').click();
  await expect(page.locator('.lp-step').last()).toHaveAttribute('aria-pressed','true');
  await page.locator('#checkpoint button').click();

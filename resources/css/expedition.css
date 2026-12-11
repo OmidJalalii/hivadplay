@@ -160,3 +160,7 @@ body.landing{--sun:#ffda22;background:#0d0e11}
  #answers>*{flex:1 1 190px;text-align:center}
  #decision{font-size:18px}
 }
+
+.lp-practice-link{display:inline-block;color:var(--sun);font-size:13px;margin-block:0 12px}.lp-hero .lp-risk{display:block;line-height:1.7}
+.islands .lp-step span{font-size:clamp(11px,1.4vw,17px);padding-inline:clamp(7px,1.5vw,20px)}
+@media(max-width:700px){.lp-hero .lp-ctas{gap:8px}.lp-hero .lp-ctas .lp-button{flex:1 1 125px;min-height:46px;font-size:13px;padding-inline:10px}.lp-hero .lp-hero-art{height:clamp(190px,53vw,280px)}.lp-hero:before{height:clamp(190px,53vw,280px)}.islands .lp-step span{padding:5px 6px;gap:4px;font-size:11px;white-space:nowrap}.lp-contact .contact-story{min-height:310px}}

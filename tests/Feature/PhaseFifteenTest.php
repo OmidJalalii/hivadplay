@@ -38,4 +38,19 @@ class PhaseFifteenTest extends TestCase {
  public function test_real_lead_collection_is_disabled_outside_demo():void{
   config(['hivad.demo_mode'=>false]);$this->postJson('/api/v1/public/interest',$this->lead())->assertForbidden();$this->assertDatabaseCount('interest_leads',0);
  }
+
+ public function test_real_consultation_uses_server_webhook_once_and_keeps_failed_lead():void{
+  config(['hivad.demo_mode'=>false,'hivad.consultation_enabled'=>true,'hivad.consultation_webhook_url'=>'https://crm.hivadit.com/api/lead-capture/example-test-key']);
+  \Illuminate\Support\Facades\Http::preventStrayRequests();
+  \Illuminate\Support\Facades\Http::fake(['https://crm.hivadit.com/*'=>\Illuminate\Support\Facades\Http::response(['ok'=>true],201)]);
+  $this->postJson('/api/v1/public/interest',$this->lead())->assertCreated();
+  $this->postJson('/api/v1/public/interest',$this->lead())->assertCreated();
+  \Illuminate\Support\Facades\Http::assertSentCount(1);
+  \Illuminate\Support\Facades\Http::assertSent(fn($r)=>$r['phone']==='09129999999'&&$r['name']==='مخاطب هیواد پلی');
+  $this->assertDatabaseHas('interest_leads',['mobile'=>'09129999999','crm_status'=>'sent']);
+  config(['hivad.consultation_webhook_url'=>'https://invalid.example/api/lead-capture/example-test-key']);
+  $this->postJson('/api/v1/public/interest',$this->lead(['mobile'=>'09129999998']))->assertCreated();
+  $this->assertDatabaseHas('interest_leads',['mobile'=>'09129999998','crm_status'=>'pending']);
+  \Illuminate\Support\Facades\Http::assertSentCount(1);
+ }
 }
