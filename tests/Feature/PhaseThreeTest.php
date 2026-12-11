@@ -94,6 +94,30 @@ class PhaseThreeTest extends TestCase {
         $d['paused']=true;$this->putJson('/api/v1/admin/market/projects/'.$p->id,$d)->assertOk()->assertJsonPath('project.paused',true);
         $this->assertSame(40000000,$p->fresh()->capacity);
     }
+    public function test_market_cover_can_be_uploaded_replaced_and_viewed_only_with_market_access():void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $game=$this->project();
+        $admin=$this->account('09120000220',false,'admin');
+        $member=$this->account('09120000221');
+        $learner=$this->account('09120000222',false);
+        $fields=$game->only(['season_id','title','genre','description','reference_game','cover_url','video_url','art','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','published','paused']);
+        $fields['opens_at']=$game->opens_at->toIso8601String();
+        $fields['closes_at']=$game->closes_at->toIso8601String();
+        $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=');
+        $file=\Illuminate\Http\UploadedFile::fake()->createWithContent('cover.png',$png);
+        $endpoint='/api/v1/admin/market/projects/'.$game->id;
+        $url=$this->actingAs($admin)->post($endpoint,[
+            '_method'=>'PUT','project_data'=>json_encode($fields,JSON_THROW_ON_ERROR),'cover_file'=>$file,
+        ],['Accept'=>'application/json'])->assertOk()->json('project.cover_url');
+        $this->assertStringStartsWith('/api/v1/market/media/',$url);
+        $this->actingAs($learner)->getJson($url)->assertForbidden();
+        $this->actingAs($member)->get($url)->assertOk()->assertHeader('Content-Type','image/png');
+        $this->actingAs($admin)->putJson($endpoint,array_replace($fields,['cover_url'=>$url]))->assertOk()->assertJsonPath('project.cover_url',$url);
+        $this->putJson($endpoint,array_replace($fields,['cover_url'=>'https://example.com/cover.png']))->assertOk();
+        $this->getJson($url)->assertNotFound();
+        \Illuminate\Support\Facades\Storage::disk('local')->assertMissing('market-media/'.basename($url));
+    }
     public function test_portfolio_is_private():void{
         $a=$this->account();$b=$this->account('09120000202');$p=$this->project();
         $this->actingAs($a);$this->invest($p,$this->payload($p))->assertOk();

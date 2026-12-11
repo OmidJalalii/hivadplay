@@ -46,7 +46,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
   <div v-if="!game&&!projects.length" class="panel empty-state">فرصتی در این فصل ثبت نشده است.</div>
   <div v-if="!game&&data.projects?.last_page>1" class="pagination"><span>صفحه {{fa(page)}}</span><div><button class="btn subtle" :disabled="page<=1" @click="page--;load()">قبلی</button><button class="btn subtle" :disabled="page>=data.projects.last_page" @click="page++;load()">بعدی</button></div></div>
   <section v-if="game" ref="detailEl" class="panel market-detail" style="scroll-margin-top:90px"><div class="panel-head"><div><h3>{{game.title}} · شناسنامه فرصت</h3><p>{{game.season?.title}} · {{marketStatuses[game.status]}}</p></div><button type="button" class="icon-btn back-icon" aria-label="بازگشت به بازار" title="بازگشت به بازار" @click="selected=null"><ArrowRight :size="23"/></button></div>
-   <GameCover :game="game"/><div v-if="['open','upcoming'].includes(game.status)" class="game-timer"><Clock3 :size="15"/>{{countdown(game)}}</div><p class="justify">{{game.description}}</p><p v-if="game.reference_game" class="muted justify">نمونه مرجع: {{game.reference_game}} (صرفاً برای شناخت سبک، نه تضمین موفقیت)</p><a v-if="game.video_url" :href="game.video_url" target="_blank" rel="noopener noreferrer" class="btn subtle">مشاهده ویدئو معرفی</a>
+   <GameCover :game="game"/><div v-if="['open','upcoming'].includes(game.status)" class="game-timer"><Clock3 :size="15"/>{{countdown(game)}}</div><p class="justify">{{game.description}}</p><p v-if="game.reference_game" class="muted justify">نمونه مرجع: {{game.reference_game}} (صرفاً برای شناخت سبک، نه تضمین موفقیت)</p><video v-if="game.video_url?.startsWith('/api/v1/market/media/')" :src="game.video_url" controls playsinline preload="metadata" class="market-intro-video" aria-label="ویدئوی معرفی بازی"/><a v-else-if="game.video_url" :href="game.video_url" target="_blank" rel="noopener noreferrer" class="btn subtle">مشاهده ویدئو معرفی</a>
    <div class="academy-metrics"><div><small>ظرفیت هدف</small><strong>{{fa(game.capacity)}} تومان</strong></div><div><small>حداقل تأمین مالی</small><strong>{{fa(game.funding_floor)}} تومان</strong></div><div><small>بیشترین مبلغ مجاز برای هر عضو</small><strong>{{fa(game.max_percent)}}٪</strong></div><div><small>میزان ریسک (تخمینی و آزمایشی)</small><strong>{{riskLabels[game.risk]}}</strong></div></div>
    <div class="hint justify"><ShieldCheck :size="18"/> {{game.risk_notes}}</div>
    <section v-if="launch?.checks" class="hp-tools"><h3>{{launch.ready?'شرایط شروع فراهم است':'پیش‌نیازهای شروع ساخت'}}</h3>
@@ -61,3 +61,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
  <ParticipationWelcome v-if="welcome" :game="welcome" @finish="finishWelcome"/>
  </div>
 </template>
+
+<style scoped>
+.market-intro-video{display:block;width:100%;max-height:360px;margin-block:12px;background:#101116;border-radius:12px}
+</style>

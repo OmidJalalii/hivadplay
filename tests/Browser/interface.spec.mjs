@@ -682,3 +682,35 @@ test('game route recovers the same project from malformed data without reload',a
  expect(count).toBeGreaterThanOrEqual(2);
  await expect(page).toHaveURL(/stages\?project=102/);
 });
+
+test('admin opens project tools from the game and requests only that game reports',async({page})=>{
+ const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
+ const projects=sampleGames;
+ let chatUrl;
+ await page.route('**/api/v1/**',route=>{
+  const url=new URL(route.request().url());
+  const path=url.pathname.replace('/api/v1','');
+  if(path==='/admin/chat'){
+   chatUrl=url;
+   return route.fulfill({json:{pending_reports:1,stages:[],messages:paginate([])}});
+  }
+  const responses={
+   '/me':{user},'/config':{demo:true},
+   '/admin/market':{projects,seasons:[],stats:{},investments:paginate([])},
+   '/admin/stages':{projects:projects.map(project=>({...project,stages:[]}))},
+  };
+  return route.fulfill({json:responses[path]||{}});
+ });
+ await page.goto('/login#/admin-market');
+ const card=page.locator('.admin-game').filter({hasText:'بازی نمونه دوم'});
+ await card.getByRole('button',{name:'مدیریت بازی'}).click();
+ await expect(page.getByLabel('آپلود و برش تصویر کاور')).toBeVisible();
+ await expect(page.getByLabel('آپلود ویدئو MP4 یا WebM')).toBeVisible();
+ await page.getByRole('button',{name:'گزارش تخلف',exact:true}).click();
+ await expect(page.getByText('۱ گزارش در انتظار بررسی')).toBeVisible();
+ expect(chatUrl.searchParams.get('project_id')).toBe('102');
+ expect(chatUrl.searchParams.get('reported')).toBe('1');
+ await expect(page.getByRole('navigation',{name:'منوی اصلی'}).getByText('مدیریت گفتگوها')).toHaveCount(0);
+ await page.getByRole('button',{name:'سطح‌سازی و مراحل'}).click();
+ await expect(page.getByRole('heading',{name:'انتخاب پروژه',exact:true})).toHaveCount(0);
+});

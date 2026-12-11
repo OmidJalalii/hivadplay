@@ -66,15 +66,22 @@ class ProductionReportService {
    $this->audit($u,$p,'published',['report_id'=>$id,'revision'=>$r->revision]);
   });
  }
- public function media(User $u,int $project,int $id,UploadedFile $file,?string $caption):int{
+ public function media(User $u,int $project,int $id,UploadedFile|string $file,?string $caption):int{
   $this->demo();$this->requireStaff($u);$path=null;
   try{return $this->finance->locked($project,function($p)use($u,$id,$file,$caption,&$path){
    $this->draftRow($p,$id);if(DB::table('project_report_media')->where('project_weekly_report_id',$id)->count()>=8)$this->fail('حداکثر هشت تصویر برای هر گزارش.');
-   $mime=$file->getMimeType();$extension=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][$mime]??null;
-   if(!$extension)$this->fail('فرمت تصویر مجاز نیست.');
-   $path='production-reports/'.Str::uuid().'.'.$extension;
-   if(!Storage::disk('local')->putFileAs('production-reports',$file,basename($path)))$this->fail('ذخیره تصویر ناموفق بود.');
-   $media=DB::table('project_report_media')->insertGetId(['project_weekly_report_id'=>$id,'path'=>$path,'mime'=>$mime,'bytes'=>$file->getSize(),'caption'=>$caption,'created_at'=>now(),'updated_at'=>now()]);
+   $source=['external_url'=>null];
+   if($file instanceof UploadedFile){
+    $mime=$file->getMimeType();
+    $ext=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][$mime]??null;
+    if(!$ext)$this->fail('فرمت تصویر مجاز نیست.');
+    $path='production-reports/'.Str::uuid().'.'.$ext;
+    if(!Storage::disk('local')->putFileAs('production-reports',$file,basename($path)))$this->fail('ذخیره تصویر ناموفق بود.');
+    $source+=['path'=>$path,'mime'=>$mime,'bytes'=>$file->getSize()];
+   }else{
+    $source=['external_url'=>$file,'path'=>'external/'.Str::uuid(),'mime'=>'','bytes'=>0];
+   }
+   $media=DB::table('project_report_media')->insertGetId($source+['project_weekly_report_id'=>$id,'caption'=>$caption,'created_at'=>now(),'updated_at'=>now()]);
    $this->audit($u,$p,'media_added',['report_id'=>$id,'media_id'=>$media]);return $media;
   });}catch(\Throwable $e){if($path)Storage::disk('local')->delete($path);throw $e;}
  }
@@ -82,17 +89,17 @@ class ProductionReportService {
   $this->demo();$this->requireStaff($u);
   $path=$this->finance->locked($project,function($p)use($u,$id,$media){
    $this->draftRow($p,$id);$m=DB::table('project_report_media')->where('project_weekly_report_id',$id)->where('id',$media)->first();abort_unless($m,404);
-   DB::table('project_report_media')->where('id',$media)->delete();$this->audit($u,$p,'media_removed',['report_id'=>$id,'media_id'=>$media]);return $m->path;
-  });Storage::disk('local')->delete($path);
+   DB::table('project_report_media')->where('id',$media)->delete();$this->audit($u,$p,'media_removed',['report_id'=>$id,'media_id'=>$media]);return $m->external_url?null:$m->path;
+  });if($path)Storage::disk('local')->delete($path);
  }
  public function readMedia(User $u,GameProject $p,int $id,int $media):array{
   $r=$this->row($p,$id);abort_unless($this->staff($u)||($r->state==='published'&&$this->finance->owns($u,$p)),403);
-  $m=DB::table('project_report_media')->where('project_weekly_report_id',$id)->where('id',$media)->first();abort_unless($m&&Storage::disk('local')->exists($m->path),404);
+  $m=DB::table('project_report_media')->where('project_weekly_report_id',$id)->where('id',$media)->first();abort_unless($m&&!$m->external_url&&Storage::disk('local')->exists($m->path),404);
   return [$m->path,$m->mime];
  }
  public function data(GameProject $p,object $r,bool $staff):array{
   $out=(array)$r;$out['snapshot']=$r->snapshot?json_decode($r->snapshot,true,512,JSON_THROW_ON_ERROR):null;
-  $out['media']=DB::table('project_report_media')->where('project_weekly_report_id',$r->id)->orderBy('id')->get(['id','caption','mime','bytes'])->map(fn($m)=>['id'=>$m->id,'caption'=>$m->caption,'url'=>'/api/v1/projects/'.$p->id.'/reports/'.$r->id.'/media/'.$m->id]);
+  $out['media']=DB::table('project_report_media')->where('project_weekly_report_id',$r->id)->orderBy('id')->get(['id','caption','mime','bytes','external_url'])->map(fn($m)=>['id'=>$m->id,'caption'=>$m->caption,'url'=>$m->external_url??('/api/v1/projects/'.$p->id.'/reports/'.$r->id.'/media/'.$m->id)]);
   if(!$staff)unset($out['created_by'],$out['published_by']);
   return $out;
  }

@@ -16,8 +16,8 @@ class ProductionReportController {
  public function update(Request $r,int $project,int $report,ProductionReportService $s){return response()->json(['id'=>$s->save($r->user(),$project,$report,$this->fields($r))]);}
  public function publish(Request $r,int $project,int $report,ProductionReportService $s){$s->publish($r->user(),$project,$report);return response()->json(['ok'=>true]);}
  public function upload(Request $r,int $project,int $report,ProductionReportService $s){
-  $d=$r->validate(['image'=>'required|image|mimes:jpg,jpeg,png,webp|max:5120|dimensions:max_width=6000,max_height=6000','caption'=>'nullable|string|max:250']);
-  return response()->json(['id'=>$s->media($r->user(),$project,$report,$d['image'],$d['caption']??null)],201);
+  $d=$r->validate(['image'=>'required_without:external_url|prohibits:external_url|image|mimes:jpg,jpeg,png,webp|max:5120|dimensions:max_width=6000,max_height=6000','external_url'=>'nullable|required_without:image|url:https|max:2000','caption'=>'nullable|string|max:250']);
+  return response()->json(['id'=>$s->media($r->user(),$project,$report,$d['image']??$d['external_url'],$d['caption']??null)],201);
  }
  public function deleteMedia(Request $r,int $project,int $report,int $media,ProductionReportService $s){$s->deleteMedia($r->user(),$project,$report,$media);return response()->json(['ok'=>true]);}
  public function image(Request $r,int $project,int $report,int $media,ProductionReportService $s){

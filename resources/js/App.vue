@@ -11,12 +11,10 @@ const Academy=defineAsyncComponent(()=>import('./components/Academy.vue'));
 const AdminAcademy=defineAsyncComponent(()=>import('./components/AdminAcademy.vue'));
 const WalletPage=defineAsyncComponent(()=>import('./components/Wallet.vue'));
 const Market=defineAsyncComponent(()=>import('./components/Market.vue'));
+const StaffGameWorkspace=defineAsyncComponent(()=>import('./components/StaffGameWorkspace.vue'));
+const marketplaceRoute=ref('');
 const AdminMarket=defineAsyncComponent(()=>import('./components/AdminMarket.vue'));
 const Portfolio=defineAsyncComponent(()=>import('./components/Portfolio.vue'));
-const StageWorkspace=defineAsyncComponent(()=>import('./components/StageWorkspace.vue'));
-const AdminChat=defineAsyncComponent(()=>import('./components/AdminChat.vue'));
-const AdminFinance=defineAsyncComponent(()=>import('./components/AdminFinance.vue'));
-const AdminProduction=defineAsyncComponent(()=>import('./components/AdminProduction.vue'));
 const MemberClub=defineAsyncComponent(()=>import('./components/MemberClub.vue'));
 const AdminClub=defineAsyncComponent(()=>import('./components/AdminClub.vue'));
 const AdminOperations=defineAsyncComponent(()=>import('./components/AdminOperations.vue'));
@@ -48,8 +46,8 @@ const roleLabel=computed(()=>roleNames[user.value?.role]||'عضو');
 const level=computed(()=>user.value?.membership_level||1);
 const profileAvatar=ref(null);
 const initials=computed(()=>user.value?.name?.trim().slice(0,1)||'ه');
-const adminNav=[{id:'dashboard',label:'مرکز مدیریت',icon:LayoutDashboard},{id:'users',label:'مدیریت کاربران',icon:Users},{id:'admin-academy',label:'مدیریت آکادمی و پکیج‌ها',icon:GraduationCap},{id:'admin-market',label:'فصل‌ها و بازی‌ها',icon:Store},{id:'admin-stages',label:'سطح‌ساز پروژه',icon:Layers3},{id:'admin-chat',label:'مدیریت گفتگوها',icon:MessagesSquare},{id:'finance',label:'امور مالی بازی‌ها',icon:Wallet},{id:'production',label:'تولید و گزارش‌ها',icon:FileText},{id:'admin-club',label:'باشگاه سازندگان',icon:Trophy},{id:'profile',label:'حساب کاربری',icon:UserRound}];
-const memberNav=computed(()=>[{id:'dashboard',label:'خانه',icon:LayoutDashboard},...(isMember.value?(Number(level.value)>=2?[{id:'market',label:'بازار بازی‌ها',icon:Store},{id:'portfolio',label:'بازی‌های من',icon:Gamepad2},{id:'wallet',label:'کیف پول',icon:Wallet}]:[{id:'academy',label:'آکادمی و ارزیابی',icon:GraduationCap}]):[]),...(isFinance.value?[{id:'finance',label:'امور مالی بازی‌ها',icon:Wallet}]:[]),...(isProduction.value?[{id:'production',label:'تولید و گزارش‌ها',icon:FileText},{id:'production-options',label:'گزینه‌سازی بازی',icon:Layers3}]:[]),{id:'profile',label:'حساب من',icon:UserRound}]);
+const adminNav=[{id:'dashboard',label:'مرکز مدیریت',icon:LayoutDashboard},{id:'users',label:'مدیریت کاربران',icon:Users},{id:'admin-academy',label:'مدیریت آکادمی و پکیج‌ها',icon:GraduationCap},{id:'admin-market',label:'فصل‌ها و بازی‌ها',icon:Store},{id:'admin-club',label:'باشگاه سازندگان',icon:Trophy},{id:'profile',label:'حساب کاربری',icon:UserRound}];
+const memberNav=computed(()=>[{id:'dashboard',label:'خانه',icon:LayoutDashboard},...(isMember.value?(Number(level.value)>=2?[{id:'market',label:'بازار بازی‌ها',icon:Store},{id:'portfolio',label:'بازی‌های من',icon:Gamepad2},{id:'wallet',label:'کیف پول',icon:Wallet}]:[{id:'academy',label:'آکادمی و ارزیابی',icon:GraduationCap}]):[]),...(isFinance.value?[{id:'finance',label:'بازی‌ها و امور مالی',icon:Wallet}]:[]),...(isProduction.value?[{id:'production-options',label:'گزینه‌سازی بازی',icon:Layers3}]:[]),{id:'profile',label:'حساب من',icon:UserRound}]);
 const modules=[
  {label:'گفت‌وگوها',icon:MessagesSquare,phase:6,desc:'جامعه تخصصی بازی‌سازی'},
  {label:'مرکز شفافیت',icon:FileText,phase:8,desc:'پیشرفت و مستندات'},
@@ -64,9 +62,17 @@ const stats=[{label:'کل کاربران',key:'total',icon:Users,kind:'gold'},{l
 function toast(text){notice.value=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.value='',4000);}
 function go(p){window.location.hash='/'+p;syncPage();}
 function syncPage(){
- const requested=window.location.hash.replace(/^#\/?/,'').split('?')[0]||'dashboard';
+ let requested=window.location.hash.replace(/^#\/?/,'').split('?')[0]||'dashboard';
  if(!user.value){page.value='login';return;}
- const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-stages','admin-chat','finance','production','admin-club','admin-member']:[]),...(isProduction.value?['production','production-options']:[]),...(isFinance.value?['finance']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages','club']:[])];
+ const legacyTools={'admin-stages':'stages','admin-chat':'chat',finance:'finance',production:'production'};
+ if((isAdmin.value&&Object.hasOwn(legacyTools,requested))||(isProduction.value&&requested==='production-options')){
+  const query=new URLSearchParams(location.hash.split('?')[1]||'');
+  query.set('tool',isAdmin.value?legacyTools[requested]:'options');
+  requested=isAdmin.value?'admin-market':'production';
+  history.replaceState(null,'','#/'+requested+'?'+query);
+ }
+ if(['admin-market','production','finance'].includes(requested))marketplaceRoute.value=location.hash;
+ const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-club','admin-member']:[]),...(isProduction.value?['production']:[]),...(isFinance.value?['finance']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages','club']:[])];
  const next=allowed.includes(requested)?requested:'dashboard';
  const changed=page.value!==next;
  page.value=next;mobileMenu.value=false;
@@ -186,12 +192,9 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <WalletPage v-else-if="page==='wallet'&&isMember" @auth-error="handleAuthError"/>
     <Market v-else-if="page==='market'&&isMember" @auth-error="handleAuthError"/>
     <Portfolio v-else-if="page==='portfolio'&&isMember" @auth-error="handleAuthError"/>
-    <AdminMarket v-else-if="page==='admin-market'&&isAdmin" @auth-error="handleAuthError"/>
+    <AdminMarket v-else-if="page==='admin-market'&&isAdmin" :key="marketplaceRoute" @auth-error="handleAuthError"/>
     <component :is="journeyView" v-else-if="page==='stages'&&isMember" :key="journeyAttempt" :member-id="user.id" @auth-error="handleAuthError"/>
-    <StageWorkspace v-else-if="page==='admin-stages'&&isAdmin" :admin="true" @auth-error="handleAuthError"/><StageWorkspace v-else-if="page==='production-options'&&isProduction" production @auth-error="handleAuthError"/>
-    <AdminChat v-else-if="page==='admin-chat'&&isAdmin" @auth-error="handleAuthError"/>
-    <AdminFinance v-else-if="page==='finance'&&(isAdmin||isFinance)" @auth-error="handleAuthError"/>
-    <AdminProduction v-else-if="page==='production'&&(isAdmin||isProduction)" @auth-error="handleAuthError"/>
+    <StaffGameWorkspace v-else-if="(page==='finance'&&isFinance)||(page==='production'&&isProduction)" :key="marketplaceRoute" :finance="isFinance" @auth-error="handleAuthError"/>
     <MemberClub :member-id="user.id" v-else-if="page==='club'&&isMember" @auth-error="handleAuthError"/>
     <AdminClub v-else-if="page==='admin-club'&&isAdmin" @auth-error="handleAuthError"/>
     <template v-else-if="page==='profile'"><section class="panel profile-panel"><Experience v-if="isMember" compact  :member-id="user.id" :initials="initials" :avatar-url="user.avatar_url" editable-avatar @edit-avatar="profileAvatar?.open()"/><div class="profile-cover"><ProfileAvatar ref="profileAvatar" :key="user.id" :user="user" :initials="initials" @updated="u=>user=u" @auth-error="handleAuthError" @notice="toast"/><div><div class="eyebrow">{{roleLabel}}</div><h2>{{user.name}}</h2><span class="status-tag success"><span class="dot"></span> حساب فعال</span></div></div><div class="profile-info"><div><small>شماره موبایل</small><b dir="ltr">{{user.mobile}}</b></div><div><small>نقش</small><b>{{roleLabel}}</b></div><div><small>سطح عضویت</small><b>{{isMember?'سطح '+fa(level):'—'}}</b></div><div><small>آخرین ورود</small><b>{{dateFa(user.last_login_at)}}</b></div><div><small>تاریخ ایجاد حساب</small><b>{{dateFa(user.created_at)}}</b></div></div><div class="hint justify"><ShieldCheck :size="17"/> تغییر شماره از طریق مدیریت و ارتقای سطح عضویت از مسیر آکادمی انجام می‌شود.</div><a v-if="isMember" href="#/club" class="btn subtle"><Trophy :size="18"/> تالار دستاوردها و حریم خصوصی باشگاه</a><button class="btn subtle" @click="logout"><LogOut :size="18"/> خروج امن</button></section></template>

@@ -38,7 +38,7 @@ class GameReleaseController {
  private function fail(string $message):never{throw ValidationException::withMessages(['release'=>$message]);}
  private function data(GameProject $p,?array $profile):?array{
   if($profile===null)return null;
-  $profile['media']=collect($profile['media']??[])->map(fn($m)=>['id'=>$m['id'],'kind'=>$m['kind'],'caption'=>$m['caption']??null,'url'=>'/api/v1/projects/'.$p->id.'/release/media/'.$m['id']])->values();
+  $profile['media']=collect($profile['media']??[])->map(fn($m)=>['id'=>$m['id'],'kind'=>$m['kind'],'caption'=>$m['caption']??null,'url'=>$m['external_url']??('/api/v1/projects/'.$p->id.'/release/media/'.$m['id'])])->values();
   return $profile;
  }
  private function audit(Request $r,GameProject $p,string $action):void{AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'release.'.$action,'metadata'=>['game_project_id'=>$p->id]]);}
@@ -55,34 +55,59 @@ class GameReleaseController {
   return response()->json(['ok'=>true]);
  }
  public function upload(Request $r,int $project,ProductionReportService $reports,MarketService $market,ProjectFinanceService $finance){
-  $this->writable($r,$reports,$market);$d=$r->validate(['file'=>'required|file|mimes:jpg,jpeg,png,webp,mp4,webm|max:51200','caption'=>'nullable|string|max:250']);$file=$d['file'];
-  $mime=$file->getMimeType();$ext=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','video/mp4'=>'mp4','video/webm'=>'webm'][$mime]??null;
-  if(!$ext)$this->fail('فرمت رسانه مجاز نیست.');
-  $kind=str_starts_with($mime,'image/')?'image':'video';if($kind==='image'&&$file->getSize()>5*1024*1024)$this->fail('تصویر حداکثر ۵ مگابایت باشد.');
-  $id=(string)Str::uuid();$path='game-release/'.$id.'.'.$ext;
-  try{$finance->locked($project,function($p)use($file,$d,$id,$path,$mime,$kind,$r){
-   $profile=$p->release_draft??$p->release_profile;if(!$profile)$this->fail('ابتدا مشخصات بازی را ذخیره کنید.');
-   $media=$profile['media']??[];if(count($media)>=10||($kind==='video'&&collect($media)->where('kind','video')->count()>=2))$this->fail('حداکثر ۱۰ رسانه شامل دو تیزر مجاز است.');
-   if(!Storage::disk('local')->putFileAs('game-release',$file,basename($path)))$this->fail('ذخیره رسانه ناموفق بود.');
-   $media[]=['id'=>$id,'path'=>$path,'mime'=>$mime,'kind'=>$kind,'caption'=>$d['caption']??null];$profile['media']=$media;$p->update(['release_draft'=>$profile]);$this->audit($r,$p,'media_added');
-  });}catch(\Throwable $e){Storage::disk('local')->delete($path);throw $e;}
+  $this->writable($r,$reports,$market);
+  $d=$r->validate([
+   'file'=>'required_without:external_url|prohibits:external_url|file|mimes:jpg,jpeg,png,webp,mp4,webm|max:51200',
+   'external_url'=>'nullable|required_without:file|url:https|max:2000',
+   'kind'=>'required_with:external_url|in:image,video',
+   'caption'=>'nullable|string|max:250',
+  ]);
+  $file=$d['file']??null;
+  $id=(string)Str::uuid();
+  $entry=['id'=>$id,'caption'=>$d['caption']??null];
+  if($file){
+   $mime=$file->getMimeType();
+   $ext=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','video/mp4'=>'mp4','video/webm'=>'webm'][$mime]??null;
+   if(!$ext)$this->fail('فرمت رسانه مجاز نیست.');
+   $kind=str_starts_with($mime,'image/')?'image':'video';
+   if($kind==='image'&&$file->getSize()>5*1024*1024)$this->fail('تصویر حداکثر ۵ مگابایت باشد.');
+   $entry+=['path'=>'game-release/'.$id.'.'.$ext,'mime'=>$mime,'kind'=>$kind];
+  }else{
+   $entry+=['external_url'=>$d['external_url'],'kind'=>$d['kind']];
+  }
+  try{
+   $finance->locked($project,function($p)use($file,$entry,$r){
+    $profile=$p->release_draft??$p->release_profile;
+    if(!$profile)$this->fail('ابتدا مشخصات بازی را ذخیره کنید.');
+    $media=$profile['media']??[];
+    if(count($media)>=10||($entry['kind']==='video'&&collect($media)->where('kind','video')->count()>=2))$this->fail('حداکثر ۱۰ رسانه شامل دو تیزر مجاز است.');
+    if($file&&!Storage::disk('local')->putFileAs('game-release',$file,basename($entry['path'])))$this->fail('ذخیره رسانه ناموفق بود.');
+    $media[]=$entry;
+    $profile['media']=$media;
+    $p->update(['release_draft'=>$profile]);
+    $this->audit($r,$p,'media_added');
+   });
+  }catch(\Throwable $error){
+   if($file)Storage::disk('local')->delete($entry['path']);
+   throw $error;
+  }
   return response()->json(['id'=>$id],201);
  }
  public function remove(Request $r,int $project,string $media,ProductionReportService $reports,MarketService $market,ProjectFinanceService $finance){
   $this->writable($r,$reports,$market);
-  $path=$finance->locked($project,function($p)use($r,$media){$profile=$p->release_draft??$p->release_profile??[];$items=collect($profile['media']??[]);$m=$items->firstWhere('id',$media);abort_unless($m,404);$profile['media']=$items->reject(fn($x)=>$x['id']===$media)->values()->all();$p->update(['release_draft'=>$profile]);$this->audit($r,$p,'media_removed');return collect($p->release_profile['media']??[])->contains('id',$media)?null:$m['path'];});
+  $path=$finance->locked($project,function($p)use($r,$media){$profile=$p->release_draft??$p->release_profile??[];$items=collect($profile['media']??[]);$m=$items->firstWhere('id',$media);abort_unless($m,404);$profile['media']=$items->reject(fn($x)=>$x['id']===$media)->values()->all();$p->update(['release_draft'=>$profile]);$this->audit($r,$p,'media_removed');return collect($p->release_profile['media']??[])->contains('id',$media)?null:($m['path']??null);});
   if($path)Storage::disk('local')->delete($path);return response()->json(['ok'=>true]);
  }
  public function publish(Request $r,int $project,ProductionReportService $reports,MarketService $market,ProjectFinanceService $finance){
   $this->writable($r,$reports,$market);abort_unless($r->user()->isAdmin(),403);
-  $obsolete=$finance->locked($project,function($p)use($r){if(!$this->ready($p))$this->fail('همه مراحل باید تکمیل شده باشند.');$draft=$p->release_draft;if(!$draft||empty($draft['links'])||empty($draft['title']))$this->fail('مشخصات و لینک بازی لازم است.');$old=collect($p->release_profile['media']??[]);$ids=collect($draft['media']??[])->pluck('id');$p->update(['release_profile'=>$draft,'released_at'=>$p->released_at??now()]);$this->audit($r,$p,'published');return $old->reject(fn($m)=>$ids->contains($m['id']))->pluck('path')->all();});
+  $obsolete=$finance->locked($project,function($p)use($r){if(!$this->ready($p))$this->fail('همه مراحل باید تکمیل شده باشند.');$draft=$p->release_draft;if(!$draft||empty($draft['links'])||empty($draft['title']))$this->fail('مشخصات و لینک بازی لازم است.');$old=collect($p->release_profile['media']??[]);$ids=collect($draft['media']??[])->pluck('id');$p->update(['release_profile'=>$draft,'released_at'=>$p->released_at??now()]);$this->audit($r,$p,'published');return $old->reject(fn($m)=>$ids->contains($m['id']))->pluck('path')->filter()->all();});
   if($obsolete)Storage::disk('local')->delete($obsolete);return response()->json(['ok'=>true]);
  }
  public function media(Request $r,int $project,string $media,ProductionReportService $reports,ProjectFinanceService $finance){
   $p=GameProject::findOrFail($project);$staff=$reports->staff($r->user());
   if(!$staff){$finance->requireOwner($r->user(),$p);abort_unless($p->released_at,404);}
   $items=collect($p->release_profile['media']??[]);if($staff)$items=$items->merge($p->release_draft['media']??[]);
-  $m=$items->firstWhere('id',$media);abort_unless($m&&Storage::disk('local')->exists($m['path']),404);
+  $m=$items->firstWhere('id',$media);abort_unless(!empty($m['path'])&&Storage::disk('local')->exists($m['path']),404);
   $file=Storage::disk('local')->path($m['path']);
   return response()->file($file,['Content-Type'=>$m['mime'],'Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff']);
  }

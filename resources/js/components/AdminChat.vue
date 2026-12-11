@@ -14,8 +14,9 @@ async function reply(){
 import {ref,onMounted} from 'vue';
 import {MessageCircle,Flag,RefreshCw,Eye,EyeOff} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
-const emit=defineEmits(['auth-error']);const data=ref(null),stage=ref(''),reported=ref(false),page=ref(1),error=ref(''),busy=ref(false),selected=ref(null),reason=ref(''),action=ref('hide');
-async function load(){try{const q=new URLSearchParams({page:String(page.value),reported:reported.value?'1':'0'});if(stage.value)q.set('stage_id',stage.value);data.value=await api('/admin/chat?'+q);error.value='';}catch(e){error.value=e.message;emit('auth-error',e);}}
+const props=defineProps({projectId:Number,reportsOnly:Boolean});
+const emit=defineEmits(['auth-error']);const data=ref(null),stage=ref(''),reported=ref(props.reportsOnly),page=ref(1),error=ref(''),busy=ref(false),selected=ref(null),reason=ref(''),action=ref('hide');
+async function load(){try{const q=new URLSearchParams({page:String(page.value),reported:reported.value?'1':'0'});if(props.projectId)q.set('project_id',String(props.projectId));if(stage.value)q.set('stage_id',stage.value);data.value=await api('/admin/chat?'+q);error.value='';}catch(e){error.value=e.message;emit('auth-error',e);}}
 function filter(){official.value=null;page.value=1;load();}
 function choose(m,a){selected.value=m;action.value=a;reason.value='';}
 async function pin(m){
@@ -27,7 +28,7 @@ onMounted(load);
 <template>
  <section class="academy-banner"><div><div class="eyebrow"><MessageCircle :size="18"/> مدیریت گفتگوها</div><h2>نظارت بر <span>اتاق‌های هم‌فکری</span></h2><p>رسیدگی به گزارش‌ها و پنهان‌سازی یا بازگردانی پیام با ثبت دلیل و سابقه.</p></div><div class="hp-prize" data-prize="compass" aria-hidden="true"></div></section>
  <div v-if="error" class="error-box" role="alert">{{error}}</div>
- <section class="panel"><div class="panel-head"><div><h3>پیام‌های اعضا</h3><p>{{fa(data?.pending_reports)}} گزارش در انتظار بررسی</p></div><button class="icon-btn" aria-label="به‌روزرسانی" @click="load"><RefreshCw :size="18"/></button></div><div class="form-grid"><label>بازی و مرحله<select v-model="stage" @change="filter"><option value="">همه</option><option v-for="s in data?.stages||[]" :key="s.id" :value="s.id">{{s.project_title}} · {{s.title}}</option></select></label><label class="toggle-row"><input type="checkbox" v-model="reported" @change="filter"> فقط گزارش‌شده‌ها</label></div>
+ <section class="panel"><div class="panel-head"><div><h3>پیام‌های اعضا</h3><p>{{fa(data?.pending_reports)}} گزارش در انتظار بررسی</p></div><button class="icon-btn" aria-label="به‌روزرسانی" @click="load"><RefreshCw :size="18"/></button></div><div class="form-grid"><label>{{projectId?'مرحله':'بازی و مرحله'}}<select v-model="stage" @change="filter"><option value="">همه</option><option v-for="s in data?.stages||[]" :key="s.id" :value="s.id">{{s.project_title}} · {{s.title}}</option></select></label><label v-if="!reportsOnly" class="toggle-row"><input type="checkbox" v-model="reported" @change="filter"> فقط گزارش‌شده‌ها</label></div>
  <article v-for="m in data?.messages?.data||[]" :key="m.id" class="admin-chat-row"><div><b>{{m.name}}</b><small>{{m.project_title}} · {{m.stage_title}} · {{dateFa(m.created_at)}}</small></div><button v-if="!m.hidden_at" class="btn subtle" @click="pin(m)">{{Number(m.pinned)?"برداشتن سنجاق":"سنجاق در اتاق"}}</button><p class="chat-text">{{m.body}}</p>
  <button class="text-btn" v-if="!m.hidden_at" @click="official=m;response='';replyKey=requestKey()">پاسخ رسمی</button>
  <form class="hp-tools lab-box" v-if="official?.id===m.id" @submit.prevent="reply">

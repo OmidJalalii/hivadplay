@@ -73,12 +73,20 @@ class StageChatController {
   });return response()->json(['ok'=>true]);
  }
  public function adminIndex(Request $r){
-  $d=$r->validate(['stage_id'=>'nullable|integer|min:1','reported'=>'nullable|boolean']);
+  $d=$r->validate(['project_id'=>'nullable|integer|min:1','stage_id'=>'nullable|integer|min:1','reported'=>'nullable|boolean']);
   $q=DB::table('stage_messages as m')->join('users as u','u.id','=','m.user_id')->join('project_stages as s','s.id','=','m.project_stage_id')->join('game_projects as p','p.id','=','s.game_project_id')->select('m.id','m.pinned','m.project_stage_id','m.body','m.created_at','m.hidden_at','m.hidden_reason','u.name','p.title as project_title','s.title as stage_title')
    ->selectSub(DB::table('stage_message_reports as r')->selectRaw('count(*)')->whereColumn('r.stage_message_id','m.id')->whereNull('r.resolved_at'),'pending_reports');
+  if(!empty($d['project_id']))$q->where('s.game_project_id',$d['project_id']);
   if(!empty($d['stage_id']))$q->where('m.project_stage_id',$d['stage_id']);if(!empty($d['reported']))$q->whereExists(fn($r)=>$r->selectRaw('1')->from('stage_message_reports as r')->whereColumn('r.stage_message_id','m.id')->whereNull('r.resolved_at'));
   $rows=$q->orderByDesc('m.id')->paginate(30)->through(function($m){$m->reports=DB::table('stage_message_reports')->where('stage_message_id',$m->id)->whereNull('resolved_at')->get(['id','reason']);return $m;});
-  return response()->json(['messages'=>$rows,'stages'=>DB::table('project_stages as s')->join('game_projects as p','p.id','=','s.game_project_id')->select('s.id','s.title','p.title as project_title')->orderByDesc('s.id')->get(),'pending_reports'=>DB::table('stage_message_reports')->whereNull('resolved_at')->count()]);
+  $stages=DB::table('project_stages as s')->join('game_projects as p','p.id','=','s.game_project_id');
+  $reports=DB::table('stage_message_reports as r')->whereNull('r.resolved_at');
+  if(!empty($d['project_id'])){
+   $stages->where('s.game_project_id',$d['project_id']);
+   $reports->join('stage_messages as m','m.id','=','r.stage_message_id')
+    ->join('project_stages as s','s.id','=','m.project_stage_id')->where('s.game_project_id',$d['project_id']);
+  }
+  return response()->json(['messages'=>$rows,'stages'=>$stages->select('s.id','s.title','p.title as project_title')->orderByDesc('s.id')->get(),'pending_reports'=>$reports->count()]);
  }
  public function moderate(Request $r,int $stage,int $message,StageChatService $s){
   $d=$r->validate(['action'=>'required|in:hide,restore,dismiss_reports','reason'=>'required|string|max:500']);
