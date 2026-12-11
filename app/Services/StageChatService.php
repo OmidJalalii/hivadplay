@@ -31,6 +31,18 @@ class StageChatService {
   $q=DB::table('stage_messages')->where('project_stage_id',$s->id)->where('id',$id);if($lock)$q->lockForUpdate();
   $m=$q->first();abort_unless($m,404);return $m;
  }
+ public function investorQuery(ProjectStage $s){
+  return GameInvestment::where('game_project_id',$s->game_project_id)->where('status','committed')->select('user_id')->groupBy('user_id')->havingRaw('SUM(amount) > 0');
+ }
+ public function investors(ProjectStage $s,User $u):array{
+  $this->read($u,$s);
+  $members=User::whereIn('id',$this->investorQuery($s))->orderBy('id')->get(['id','name','active','avatar_path']);
+  $stats=$this->council->rosterStats($s,$members->pluck('id')->all());
+  return $members->map(function($m)use($s,$u,$stats){
+   $row=$stats[$m->id];$status=!$m->active?'inactive':$row['status'];
+   return ['id'=>$m->id,'name'=>$m->name,'mine'=>$m->id===$u->id,'status'=>$status,'influence'=>$status==='inactive'?null:$row['influence'],'wins'=>$row['wins'],'avatar_url'=>$m->avatar_path?'/api/v1/stages/'.$s->id.'/chat/investors/'.$m->id.'/avatar?v='.substr(hash('sha256',$m->avatar_path),0,16):null];
+  })->values()->all();
+ }
  public function payload(ProjectStage $s,User $u,?int $before=null,?int $topic=null):array{
   $this->read($u,$s);
   $q=DB::table('stage_messages as m')->join('users as a','a.id','=','m.user_id')->leftJoin('stage_messages as reply','reply.id','=','m.reply_to_id')->leftJoin('users as ra','ra.id','=','reply.user_id')->where('m.project_stage_id',$s->id)

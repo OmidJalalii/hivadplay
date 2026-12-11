@@ -125,4 +125,35 @@ class PhaseSixTest extends TestCase {
   $this->actingAs($users[1])->getJson($url)->assertJsonPath('messages.0.avatar_url',null);
   $this->getJson($avatar)->assertNotFound();
  }
+
+ public function test_investor_roster_includes_silent_observers_and_limits_avatar_access():void{
+  [$a,$p,$s,$users]=$this->room(7);$url=$this->url($s).'/investors';
+  $disk=\Illuminate\Support\Facades\Storage::fake('local');
+  $path=$disk->putFileAs('avatars',\Illuminate\Http\UploadedFile::fake()->image('roster.jpg',512,512),'roster.jpg');
+  $users[7]->forceFill(['avatar_path'=>$path])->save();
+  $rows=$this->actingAs($users[0])->getJson($url)->assertOk()->assertJsonCount(8,'investors')->json('investors');
+  $rows=collect($rows)->keyBy('id');
+  $this->assertSame('voter',$rows[$users[0]->id]['status']);
+  $this->assertGreaterThan(0,$rows[$users[0]->id]['influence']);
+  $this->assertSame('observer',$rows[$users[7]->id]['status']);
+  $this->assertEquals(0,$rows[$users[7]->id]['influence']);
+  $this->assertArrayNotHasKey('amount',$rows[$users[0]->id]);$this->assertArrayNotHasKey('option',$rows[$users[0]->id]);
+  $avatar=$rows[$users[7]->id]['avatar_url'];$this->get($avatar)->assertOk()->assertHeader('Content-Type','image/jpeg');
+  $outsider=User::where('mobile','09120000005')->firstOrFail();
+  $this->getJson($url.'/'.$outsider->id.'/avatar')->assertNotFound();
+  $this->actingAs($outsider)->getJson($url)->assertForbidden();$this->getJson($avatar)->assertForbidden();
+ }
+ public function test_roster_wins_count_only_locked_final_decisions():void{
+  [$a,$p,$s,$users]=$this->room();$url=$this->url($s).'/investors';$council='/api/v1/stages/'.$s->id.'/council';$admin='/api/v1/admin/stages/'.$s->id.'/council';
+  $options=$s->options()->where('approved',true)->orderBy('id')->get();
+  foreach($users as $i=>$u)$this->actingAs($u)->postJson($council.'/vote',['option_id'=>$options[$i===7?1:0]->id])->assertOk();
+  $this->travel(61)->hours();$this->actingAs($a)->postJson($admin.'/settle')->assertOk();$this->postJson($admin.'/settle')->assertOk();$this->travel(24)->hours();
+  $this->actingAs($users[0])->postJson($council.'/vote',['option_id'=>$options[0]->id])->assertOk();
+  $before=$this->actingAs($users[1])->getJson($url)->assertOk()->json('investors');
+  $this->assertSame(0,collect($before)->sum('wins'));
+  $this->travel(12)->hours();$this->actingAs($a)->postJson($admin.'/finalize')->assertOk()->assertJsonPath('council.result.winner',$options[0]->id);
+  $after=collect($this->actingAs($users[1])->getJson($url)->assertOk()->json('investors'))->keyBy('id');
+  $this->assertSame(1,$after[$users[0]->id]['wins']);$this->assertSame(0,$after[$users[7]->id]['wins']);
+  $this->assertSame(7,$after->sum('wins'));
+ }
 }

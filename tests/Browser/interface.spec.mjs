@@ -245,6 +245,8 @@ test('member vote is saved with one click and public support is not shown during
  await page.route('**/api/v1/stages/300/council',route=>route.fulfill({json:{council:data()}}));
  await page.route('**/api/v1/stages/300/council/vote',route=>{posts++;own=route.request().postDataJSON().option_id;return route.fulfill({json:{council:data()}})});
  await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[{id:1,author:'عضو نمونه',avatar_url:'/api/v1/stages/300/chat/avatars/71?v=sample',body:'نظر من',created_at:'2026-01-01T10:00:00Z',helpful:1,disagree:0,vote_profile:{status:phase==='final_vote'?'private':'selected',option:phase==='final_vote'?null:'داستان اول',influence:11.88}},{id:2,author:'عضو دوم',body:'هنوز تصمیم نگرفتم',created_at:'2026-01-01T10:01:00Z',helpful:0,disagree:0,vote_profile:{status:phase==='final_vote'?'private':'unselected',option:null,influence:11.88}}],has_more:false,can_write:phase!=='final_vote',can_circle:false,circles:[],helpful_received:0,socket:null}}));
+ await page.route('**/api/v1/stages/300/chat/investors',r=>r.fulfill({json:{investors:[{id:71,name:'عضو نمونه',status:'voter',influence:20,wins:1,avatar_url:'/api/v1/stages/300/chat/investors/71/avatar?v=sample'},{id:72,name:'عضو دوم',status:'voter',influence:10,wins:3},{id:73,name:'عضو تماشاگر',status:'observer',influence:0,wins:0}]}}));
+ await page.route('**/stages/300/chat/investors/71/avatar?*',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="gold"/></svg>'}));
  await page.route('**/stages/300/chat/avatars/71?*',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="gold"/></svg>'}));
  await page.setViewportSize({width:390,height:844});await page.goto('/login#/stages?project=102');
  const intro=page.locator('dialog.stage-option-show');await expect(intro).toBeVisible();await expect(intro.getByRole('heading',{name:'داستان اول'})).toBeVisible();await expect(intro).toContainText('مسیر اول');
@@ -268,6 +270,18 @@ test('member vote is saved with one click and public support is not shown during
  await expect(option.locator('.vote-support strong')).toHaveText('۴۰٪');
  await page.setViewportSize({width:390,height:844});
  await page.locator('.game-view-tabs button').nth(1).click();
+ await expect(page.getByRole('combobox',{name:'موضوع پیام'})).toHaveCount(0);
+ await expect(page.getByRole('combobox',{name:'فیلتر گفتگو'})).toHaveCount(0);
+ await expect(page.locator('.chat-circles')).toHaveCount(0);
+ const roster=page.locator('.chat-investors');await expect(roster.locator('.chat-investors-list')).toHaveCount(0);
+ await roster.getByRole('button',{name:/سرمایه‌گذاران بازی/}).click();
+ await expect(roster.locator('.chat-investor-row')).toHaveCount(3);
+ await expect(roster.locator('.chat-investor-row').first()).toContainText('عضو نمونه');
+ await expect(roster.locator('.chat-investor-row').last()).toContainText('تماشاگر');
+ await expect(roster.locator('.investor-avatar img')).toBeVisible();
+ await roster.getByRole('combobox',{name:'مرتب‌سازی سرمایه‌گذاران'}).selectOption('wins');
+ await expect(roster.locator('.chat-investor-row').first()).toContainText('عضو دوم');await fit(page);
+ await roster.getByRole('button',{name:/سرمایه‌گذاران بازی/}).click();
  const mobileInfo=page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو نمونه',exact:true});await mobileInfo.click();await expect(page.locator('.context-help-anchored')).toBeVisible();await page.getByRole('button',{name:'بستن راهنما'}).click();
  const ballot=page.locator('.stage-chat-body details').filter({hasText:'رأی من'});
  await ballot.locator('summary').click();

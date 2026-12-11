@@ -83,6 +83,19 @@ final class CouncilService {
   return ['flow_mode'=>$this->compact($c)?'compact':'legacy','phase'=>$phase,'deadline'=>$deadline?->toIso8601String(),'has_seat'=>$this->t('council_seats')->where('council_id',$c->id)->where('user_id',$u->id)->where('stake','>',0)->exists(),'voted'=>$this->t('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists()];
  }
  // Only public discussion phases expose named current selections in the private game room.
+ public function rosterStats(ProjectStage $s,array $ids):array{
+  $c=$this->council($s->id);$stakes=$c?$this->seats($c):[];$total=array_sum($stakes);$count=count($stakes);
+  $active=$s->memberships()->where('status','active')->pluck('user_id')->flip();
+  $out=[];
+  foreach($ids as $uid){$stake=$stakes[$uid]??0;$eligible=$stake>0&&$active->has($uid);$out[$uid]=['status'=>$c?($eligible?'voter':'observer'):'waiting','influence'=>$c?($eligible&&$total>0&&$count>0?round(65*$stake/$total+30/$count,2):0):null,'wins'=>0];}
+  // Only locked, completed decisions count; never read or expose a pending ballot.
+  $completed=$this->t('stage_councils')->join('project_stages as s','s.id','=','stage_councils.project_stage_id')->where('s.game_project_id',$s->game_project_id)->where('s.position','<=',$s->position)->where('stage_councils.status','completed')->get(['stage_councils.id','stage_councils.result']);
+  foreach($completed as $done){$result=$this->decode($done->result);if(empty($result['winner'])||empty($result['locked_at']))continue;
+   $winners=$this->t('council_ballots')->join('council_seats as seat',function($join){$join->on('seat.council_id','=','council_ballots.council_id')->on('seat.user_id','=','council_ballots.user_id');})->where('council_ballots.council_id',$done->id)->where('council_ballots.round',(int)($result['round']??1))->where('council_ballots.stage_option_id',(int)$result['winner'])->where('seat.stake','>',0)->whereIn('council_ballots.user_id',$ids)->distinct()->pluck('council_ballots.user_id');
+   foreach($winners as $uid)$out[$uid]['wins']++;
+  }
+  return $out;
+ }
  public function chatProfiles(ProjectStage $s,array $authors):array{
   $c=$this->council($s->id);$out=[];if(!$c){foreach($authors as $uid)$out[$uid]=['status'=>'waiting','option'=>null,'influence'=>null];return $out;}
   $stakes=$this->seats($c);$total=array_sum($stakes);$count=count($stakes);
