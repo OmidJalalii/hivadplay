@@ -71,6 +71,15 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/projects/{project}/exits/{exit}/review',[ProjectFinanceController::class,'reviewExit'])->whereNumber('project')->whereNumber('exit');
             Route::post('/projects/{project}/scenario',[ProjectFinanceController::class,'scenario'])->whereNumber('project');
         });
+        Route::prefix('projects/{project}/playtest')->where(['project'=>'[0-9]+'])->group(function(){
+            $lab=\App\Http\Controllers\PlaytestController::class;
+            Route::get('/',[$lab,'index']);
+            Route::post('/versions',[$lab,'publish']);
+            Route::post('/versions/{id}',[$lab,'close'])->whereNumber('id');
+            Route::post('/feedback',[$lab,'send'])->middleware('throttle:10,1');
+            Route::post('/feedback/{id}',[$lab,'review'])->whereNumber('id');
+            Route::get('/image/{id}',[$lab,'image'])->whereNumber('id');
+        });
         Route::get('/projects/{project}/release',[GameReleaseController::class,'member'])->whereNumber('project');
         Route::get('/projects/{project}/release/media/{media}',[GameReleaseController::class,'media'])->whereNumber('project')->whereUuid('media');
         Route::get('/projects/{project}/reports',[ProductionReportController::class,'member'])->whereNumber('project');

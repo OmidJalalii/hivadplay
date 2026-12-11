@@ -187,3 +187,6 @@
 
 ## Show launch checks and next steps and suppress reminders after voting
 بازار ← جزئیات بازی برای شرایط شروع، مأموریت برای انتظار و گام بعدی، شورا برای تعریف درصدها و اعتبار انتخاب قبلی. php -l و npm run build و npx playwright test interface.spec.mjs -g "market|mission|member vote|active game" با تنظیمات محلی و API نمایشی، چهار تست موفق. یادآوری دورهای مجزا به رأی همان دور وابسته شد.
+
+## Add member playtests, private bug images and production review
+تولید ← آزمایشگاه برای انتشار و پایان لینک نسخه، بازی‌های من ← پیشرفت و مالی ← آزمایشگاه برای گزارش تصویر و ارزیابی. دسترسی به خود لینک خارجی به تنظیمات میزبان وابسته است. php -l و npm run build و npx playwright test interface.spec.mjs -g "active game|published game|game after refresh|playtest" چهار تست موفق با API نمایشی، شامل ارسال و پیگیری در عرض ۳۶۰. پایگاه آزمایشی در دسترس نبود.

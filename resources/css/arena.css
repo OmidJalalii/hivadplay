@@ -172,3 +172,9 @@
 .launch-gates span{border-radius:9px;background:#ffffff09;padding:9px;color:#ffd16c}
 .launch-gates .met{color:#7ce5ca}
 .gm-brief p{font-size:13px;margin:4px 0;color:#c9cdda}
+.lab-box{margin:14px 0;padding:18px}
+.lab-box form,.lab-box label{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin:10px 0}
+.lab-box article{border:1px solid #ffffff20;background:#11151e;padding:16px;border-radius:16px;margin:12px 0}
+.lab-box :is(input,select,textarea){font:inherit;color:#eee;background:#10131b;border:1px solid #ffffff30;border-radius:10px;padding:10px;width:100%;min-width:0;box-sizing:border-box}
+.lab-box article b,.lab-box small{display:block;color:#ffda65}
+.lab-box [role=alert]{color:#ffaba1}

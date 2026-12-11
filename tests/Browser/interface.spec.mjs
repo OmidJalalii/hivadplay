@@ -486,3 +486,25 @@ test('demo skip requests a server score and still waits for review',async({page}
  await expect(skip).toHaveCount(0);
  await fit(page);
 });
+
+test('playtest submits feedback and tracks a reply on mobile',async({page})=>{
+ await mock(page,{verified:true});
+ await page.setViewportSize({width:360,height:780});
+ const stage={id:301,position:3,title:'تولید',status:'awaiting_delivery',rules:{decision:false},options:[]};
+ const project={id:102,title:'آزمایش',roadmap:[],stages:[stage],journey:{member_access:true,sections:{}}};
+ await page.route('**/api/v1/stages',r=>r.fulfill({json:{projects:[project]}}));
+ const items={data:[]};
+ await page.route('**/projects/102/playtest?*',r=>r.fulfill({json:{builds:[{id:1,version:'beta',url:'https://example.com',active:true}],items}}));
+ await page.route('**/projects/102/playtest/feedback',r=>{
+  expect(r.request().postDataBuffer().toString()).toContain('خطای ذخیره بازی');
+  items.data.push({id:8,build_id:1,kind:'bug',body:'خطای ذخیره بازی',state:'fixed',reply:'بررسی و اصلاح شد'});
+  return r.fulfill({json:{id:8}});
+ });
+ await page.goto('/login#/stages?project=102');
+ await page.getByRole('button',{name:'پیشرفت و مالی'}).click();
+ await page.locator('.lab-box summary').click();
+ await page.locator('.lab-box textarea').fill('خطای ذخیره بازی');
+ await page.getByRole('button',{name:'ارسال بازخورد'}).click();
+ await expect(page.locator('.lab-box')).toContainText('بررسی و اصلاح شد');
+ await fit(page);
+});

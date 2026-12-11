@@ -1,4 +1,5 @@
 <script setup>
+import Playtest from './Playtest.vue';
 import {ref,computed,onMounted,onBeforeUnmount,watch,nextTick} from 'vue';
 import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
 import {api,fa} from '../api';
@@ -118,6 +119,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    </div>
    <div v-if="!finished||tab==='progress'" v-show="!started||tab==='progress'" class="game-view-content">
    <div v-if="finished" class="release-history-header"><button type="button" class="btn subtle" @click="tab='mission'"><ArrowRight :size="18"/> بازگشت به صفحه بازی</button><h2>سوابق و گزارش‌های مالی</h2></div>
+   <Playtest v-if="project.journey?.member_access&&started" :key="project.id" :project="project.id"/>
    <ProductionReports v-if="sections.reports" id="production-report-section" :force-open="reportRequest" :key="'reports-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('reports:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectClub v-if="!finished&&sections.club" :key="'club-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('club:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectFinance :key="'finance-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>

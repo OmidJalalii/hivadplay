@@ -1,4 +1,5 @@
 <script setup>
+import Playtest from './Playtest.vue';
 import {ref,computed,onMounted} from 'vue';
 import {CalendarDays,FileText,RefreshCw,Image,Upload,CheckCircle2} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
@@ -25,6 +26,7 @@ onMounted(init);
  <section class="academy-banner"><div><div class="eyebrow"><CalendarDays :size="18"/> مدیریت تولید</div><h2>گزارش ساخت <span>هر بازی</span></h2><p>گزارش هفتگی، مستندات تصویری و برنامه آینده تیم؛ حتی در هفته بدون درآمد.</p></div><div class="hp-prize" data-prize="launch" aria-hidden="true"></div></section>
  <div v-if="error" class="error-box" role="alert">{{error}}</div><p v-if="notice" class="academy-success" role="status">{{notice}}</p>
  <section class="panel"><div class="panel-head"><label>انتخاب بازی<select v-model="project" :disabled="busy" @change="chooseProject"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label><button class="icon-btn" aria-label="تازه‌سازی" @click="load"><RefreshCw :size="18"/></button></div><p v-if="data" class="hint">{{fa(data.coverage.missing_count)}} هفته کامل بدون گزارش منتشرشده<span v-if="data.coverage.missing_weeks.length"> · اولین هفته‌های جامانده: {{data.coverage.missing_weeks.join('، ')}}</span></p></section>
+ <Playtest v-if="project" :key="project" :project="Number(project)" staff/>
  <AdminGameRelease v-if="project" :key="'release-'+project" :project-id="Number(project)" @auth-error="e=>emit('auth-error',e)"/>
  <template v-if="data">
   <section v-if="form" class="panel"><div class="panel-head"><h3>{{editing?'ویرایش پیش‌نویس':'گزارش جدید / نسخه اصلاحی'}}</h3><button class="btn subtle" :disabled="busy" @click="close">بستن</button></div>
