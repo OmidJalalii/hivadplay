@@ -232,3 +232,6 @@ The approved academy card still referenced /play-art/merit.webp after the shared
 
 ## Responsive login card (cinematic)
 صفحه /login: فاصله داخلی واقعی قاب Cinematic، عرض منعطف ستون‌ها و فرم، لوگوی وسط در موبایل، حاشیه امن نمایشگر، ورودی و دکمه‌های لمسی و OTP متناسب، امکان اسکرول طبیعی در نمایشگر کوتاه؛ حساب‌های تست در موبایل (تا ۷۶۰px) جمع‌شده و در دسکتاپ مانند قبل باز، انتخاب شماره حفظ شد. آزمون Playwright برای عرض ۳۲۰/۳۶۰/۳۹۰/۷۶۸/۱۴۴۰ و هر دو مرحله موبایل و OTP اضافه شد: npx playwright test interface.spec.mjs -g "login card keeps comfortable". CI/بررسی دیداری هنوز تأیید نشده است. منطق احراز هویت، فایل‌های Easy و دیتابیس دست‌نخورده‌اند.
+
+## Game route blank-screen resilience
+Cinematic: /login#/portfolio → stages now resets scroll on route change, renders immediate async-component loading, bounded retry/error recovery with back link, and a retry button for failed /stages data loads. Original URL selection and authorization unchanged. Intermittent blank screenshot not reproduced directly; missing route loading/error UI and scroll reset confirmed in source. Test: npx playwright test interface.spec.mjs -g "game navigation resets scroll". CI/device verification pending. Easy untouched.

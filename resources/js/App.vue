@@ -1,7 +1,7 @@
 <script setup>
 import Experience from './components/Experience.vue';
 import ProfileAvatar from './components/ProfileAvatar.vue';
-import {ref,computed,onMounted,onBeforeUnmount,defineAsyncComponent} from 'vue';
+import {ref,computed,onMounted,onBeforeUnmount,defineAsyncComponent,h,nextTick} from 'vue';
 import {ArrowLeft,ShieldCheck,Smartphone,KeyRound,LayoutDashboard,Users,GraduationCap,Store,Gamepad2,Vote,MessagesSquare,Wallet,ChartPie,Trophy,FileText,Rocket,LogOut,Menu,X,LockKeyhole,ChevronLeft,Search,Plus,Pencil,CheckCircle2,CircleAlert,Activity,UserRound,Sparkles,Target,BookOpen,Clock3,Layers3,RefreshCw,Shield,Info} from 'lucide-vue-next';
 import Brand from './components/Brand.vue';
 import GameFeedback from './components/GameFeedback.vue';
@@ -23,7 +23,15 @@ const AdminOperations=defineAsyncComponent(()=>import('./components/AdminOperati
 const MemberNotices=defineAsyncComponent(()=>import('./components/MemberNotices.vue'));
 const AdminMemberDetail=defineAsyncComponent(()=>import('./components/AdminMemberDetail.vue'));
 const MemberHome=defineAsyncComponent(()=>import('./components/MemberHome.vue'));
-const MemberJourney=defineAsyncComponent(()=>import('./components/MemberJourney.vue'));
+const journeyAttempt=ref(0);
+function journeyComponent(){return defineAsyncComponent({
+ loader:()=>import('./components/MemberJourney.vue'),delay:0,timeout:20000,
+ loadingComponent:{render:()=>h('div',{class:'panel empty-state',role:'status'},'در حال آماده‌سازی مسیر بازی…')},
+ errorComponent:{render:()=>h('section',{class:'panel empty-state',role:'alert'},[h('p','بارگذاری مسیر بازی کامل نشد.'),h('button',{class:'btn primary',onClick:()=>{journeyView.value=journeyComponent();journeyAttempt.value++;}},'تلاش دوباره'),h('a',{href:'#/portfolio',class:'btn subtle'},'بازگشت به بازی‌های من')])},
+ onError(error,retry,fail,attempts){if(attempts<2)setTimeout(retry,300);else fail();}
+});}
+import {shallowRef} from 'vue';
+const journeyView=shallowRef(journeyComponent());
 import {api,fa,dateFa,roleNames} from './api';
 
 const user=ref(null),booting=ref(true),demo=ref(false),page=ref('dashboard'),mobileMenu=ref(false);
@@ -60,7 +68,9 @@ function syncPage(){
  if(!user.value){page.value='login';return;}
  const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-stages','admin-chat','finance','production','admin-club','admin-member']:[]),...(isProduction.value?['production','production-options']:[]),...(isFinance.value?['finance']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages','club']:[])];
  const next=allowed.includes(requested)?requested:'dashboard';
+ const changed=page.value!==next;
  page.value=next;mobileMenu.value=false;
+ if(changed){document.body.classList.remove('game-focus-open');window.scrollTo({top:0,left:0,behavior:'instant'});nextTick(()=>{if(page.value===next)window.scrollTo({top:0,left:0,behavior:'instant'});});}
  if(requested!==next)window.history.replaceState(null,'','#/'+next);
  if(next==='users')loadUsers();
  
@@ -177,7 +187,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <Market v-else-if="page==='market'&&isMember" @auth-error="handleAuthError"/>
     <Portfolio v-else-if="page==='portfolio'&&isMember" @auth-error="handleAuthError"/>
     <AdminMarket v-else-if="page==='admin-market'&&isAdmin" @auth-error="handleAuthError"/>
-    <MemberJourney v-else-if="page==='stages'&&isMember" :member-id="user.id" @auth-error="handleAuthError"/>
+    <component :is="journeyView" v-else-if="page==='stages'&&isMember" :key="journeyAttempt" :member-id="user.id" @auth-error="handleAuthError"/>
     <StageWorkspace v-else-if="page==='admin-stages'&&isAdmin" :admin="true" @auth-error="handleAuthError"/><StageWorkspace v-else-if="page==='production-options'&&isProduction" production @auth-error="handleAuthError"/>
     <AdminChat v-else-if="page==='admin-chat'&&isAdmin" @auth-error="handleAuthError"/>
     <AdminFinance v-else-if="page==='finance'&&(isAdmin||isFinance)" @auth-error="handleAuthError"/>

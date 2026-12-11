@@ -659,3 +659,15 @@ test('login card keeps comfortable interior spacing and usable OTP at narrow mob
   await card.getByRole('button',{name:'ویرایش شماره'}).click();await expect(field).toBeVisible();
  }
 });
+
+test('game navigation resets scroll and exposes loading or retry instead of a blank page',async({page})=>{
+ await mock(page,{verified:true});await page.setViewportSize({width:390,height:500});await page.goto('/login#/portfolio');
+ const card=page.locator('.hp-game-tile').last();await card.getByRole('button',{name:'ورود به مسیر بازی'}).scrollIntoViewIfNeeded();
+ await page.route('**/api/v1/stages',async r=>{await new Promise(resolve=>setTimeout(resolve,550));await r.fulfill({status:503,json:{message:'دریافت اطلاعات موقتاً ممکن نیست'}});});
+ await card.getByRole('button',{name:'ورود به مسیر بازی'}).click();
+ await expect(page.getByRole('status').filter({hasText:'در حال آماده‌سازی مسیر بازی'}).or(page.getByText('در حال دریافت مسیر بازی…',{exact:true}))).toBeVisible();
+ await expect(page.getByRole('button',{name:'تلاش دوباره'})).toBeVisible();
+ await page.unroute('**/api/v1/stages');await page.getByRole('button',{name:'تلاش دوباره'}).click();
+ await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(5);
+});
