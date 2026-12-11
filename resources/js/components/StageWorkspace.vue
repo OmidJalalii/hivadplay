@@ -1,25 +1,59 @@
 <script setup>
-import {ref,computed,onMounted,onBeforeUnmount} from 'vue';
-import {Layers3,Clock3,LockKeyhole,CheckCircle2,Users,Plus,Pencil,ShieldCheck,ArrowLeft,RefreshCw,Gamepad2,Eye,Wallet} from 'lucide-vue-next';
+import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue';
+import {Layers3,Clock3,LockKeyhole,CheckCircle2,Users,Plus,Pencil,ShieldCheck,ArrowLeft,RefreshCw,Gamepad2,Eye,Wallet,Trash2} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
 import CouncilPanel from './CouncilPanel.vue';
 import OptionMedia from './OptionMedia.vue';
-const props=defineProps({admin:{type:Boolean,default:false},production:Boolean,projectScope:Number}),emit=defineEmits(['auth-error']);
+const props=defineProps({admin:{type:Boolean,default:false},production:Boolean,projectScope:Number}),emit=defineEmits(['auth-error','edit-plan']);
 const projects=ref([]),projectId=ref(null),stageId=ref(null),busy=ref(false),error=ref(''),notice=ref(''),editing=ref(false),form=ref({}),ack=ref(false),report=ref(''),clock=ref(Date.now()),loaded=ref(false);
+const confirmRemoval=ref(null), activeMedia=ref(null), optionEditor=ref(null);
+const canEditOptions=computed(()=>(props.admin||props.production)&&!project.value?.paused&&stage.value?.rules?.decision&&['scheduled','preparation'].includes(stage.value.status));
+const canEditOption=option=>canEditOptions.value&&(props.admin||!option.approved);
 let timer,key=requestKey();let initialSelection=true;
 const project=computed(()=>projects.value.find(p=>p.id===projectId.value));
 const stage=computed(()=>project.value?.stages.find(s=>s.id===stageId.value));
 const labels={scheduled:'در آینده',preparation:'استراحت و تدوین گزینه‌ها',admission:'دروازه ورود',awaiting_vote:'آماده موتور رأی‌گیری',awaiting_delivery:'در انتظار گزارش تولید',blocked:'متوقف؛ تعداد اعضا یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد',completed:'نتیجه تثبیت‌شده',voting:'شورای تصمیم‌گیری'};
 const defaults=()=>({title:'',description:'',image_url:'',video_url:'',cost:0,approved:false});
-function pick(p){projectId.value=p.id;stageId.value=p.stages.find(s=>!['scheduled','completed'].includes(s.status))?.id||p.stages[0]?.id||null;editing.value=false;ack.value=false;report.value='';key=requestKey();}
-function select(s){stageId.value=s.id;editing.value=false;ack.value=false;report.value='';key=requestKey();}
-async function load(){try{const r=await api(props.admin?'/admin/stages':props.production?'/production/stages':'/stages');projects.value=props.projectScope?r.projects.filter(p=>p.id===props.projectScope):r.projects;loaded.value=true;if(initialSelection&&props.admin){initialSelection=false;const q=new URLSearchParams(location.hash.split('?')[1]||'');const pid=q.get('project'),sid=q.get('stage');if(pid&&(!props.projectScope||String(props.projectScope)===pid)){const p=projects.value.find(x=>String(x.id)===pid);if(!p){error.value='پروژه در دسترس نیست.';return;}pick(p);if(sid){const s=p.stages.find(x=>String(x.id)===sid);if(!s){stageId.value=null;error.value='مرحله در این پروژه یافت نشد.';return;}select(s);}return;}}if(!project.value&&projects.value.length)pick(projects.value[0]);else if(project.value&&!stage.value)pick(project.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
+function pick(p){projectId.value=p.id;stageId.value=p.stages.find(s=>!['scheduled','completed'].includes(s.status))?.id||p.stages[0]?.id||null;editing.value=false;confirmRemoval.value=null;activeMedia.value=null;ack.value=false;report.value='';key=requestKey();}
+function select(s){stageId.value=s.id;editing.value=false;confirmRemoval.value=null;activeMedia.value=null;ack.value=false;report.value='';key=requestKey();}
+async function load(){try{const r=await api((props.admin?'/admin/stages':props.production?'/production/stages':'/stages')+(props.projectScope?'?project_id='+props.projectScope:''));projects.value=props.projectScope?r.projects.filter(p=>p.id===props.projectScope):r.projects;loaded.value=true;if(initialSelection&&props.admin){initialSelection=false;const q=new URLSearchParams(location.hash.split('?')[1]||'');const pid=q.get('project'),sid=q.get('stage');if(pid&&(!props.projectScope||String(props.projectScope)===pid)){const p=projects.value.find(x=>String(x.id)===pid);if(!p){error.value='پروژه در دسترس نیست.';return;}pick(p);if(sid){const s=p.stages.find(x=>String(x.id)===sid);if(!s){stageId.value=null;error.value='مرحله در این پروژه یافت نشد.';return;}select(s);}return;}}if(!project.value&&projects.value.length)pick(projects.value[0]);else if(project.value&&!stage.value)pick(project.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
 async function perform(fn,msg){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn();notice.value=msg;editing.value=false;ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 function action(name){const s=stage.value;const path='/admin/stages/'+s.id+'/'+name;return perform(()=>api(path,'POST',name==='deliver'?{report:report.value}:{}),'وضعیت مرحله ذخیره شد.');}
 function init(){return perform(()=>api('/admin/stages/projects/'+projectId.value+'/initialize','POST',{}),'مراحل مطابق نقشه راه ایجاد شدند.');}
-function edit(o=null){form.value=o?{...o}:defaults();editing.value=true;}
-function save(){const s=stage.value,v=form.value;return perform(()=>api((props.production?'/production':'/admin')+'/stages/'+s.id+'/options'+(v.id?'/'+v.id:''),v.id?'PUT':'POST',{title:v.title,advantages:v.advantages,drawbacks:v.drawbacks,difficulty:v.difficulty||null,estimate_days:v.estimate_days||null,description:v.description,image_url:v.image_url||null,video_url:v.video_url||null,cost:Number(v.cost),approved:props.production?false:v.approved}),'گزینه ثبت شد.');}
+async function edit(o=null){
+ form.value=o?{...o}:defaults();
+ editing.value=true;
+ await nextTick();
+ optionEditor.value?.querySelector('input')?.focus();
+}
+async function save(){
+ if(!canEditOptions.value)return;
+ const s=stage.value,v=form.value;
+ const endpoint=(props.production?'/production':'/admin')+'/stages/'+s.id+'/options'+(v.id?'/'+v.id:'');
+ await perform(async()=>{
+  const result=await api(endpoint,v.id?'PUT':'POST',{
+   title:v.title,advantages:v.advantages,drawbacks:v.drawbacks,difficulty:v.difficulty||null,
+   estimate_days:v.estimate_days||null,description:v.description,image_url:v.image_url||null,
+   video_url:v.video_url||null,cost:Number(v.cost),approved:props.production?false:v.approved,
+  });
+  activeMedia.value=result.option.id;
+ },'گزینه ذخیره شد. می‌توانید رسانهٔ آن را اضافه کنید.');
+ if(!error.value&&activeMedia.value){
+  await nextTick();
+  document.getElementById('stage-option-'+activeMedia.value)?.scrollIntoView({block:'nearest'});
+ }
+}
+function removeOption(option){
+ if(!canEditOption(option))return;
+ const id=stage.value.id;
+ return perform(async()=>{
+  await api('/stages/'+id+'/options/'+option.id,'DELETE');
+  confirmRemoval.value=null;
+  if(activeMedia.value===option.id)activeMedia.value=null;
+ },'گزینه حذف شد.');
+}
+
 function join(){return perform(()=>api('/stages/'+stageId.value+'/join','POST',{amount:stage.value.quote.required,request_key:key,confirm:ack.value}),'ورود شما به مرحله ثبت شد.');}
 function remaining(v){const n=Math.max(0,Math.floor((new Date(v).getTime()-clock.value)/1000));return fa(Math.floor(n/3600))+' ساعت · '+fa(Math.floor(n%3600/60))+' دقیقه · '+fa(n%60)+' ثانیه';}
 const restDone=computed(()=>stage.value?.rest_until&&new Date(stage.value.rest_until).getTime()<=clock.value);
@@ -27,23 +61,46 @@ const gateDone=computed(()=>stage.value?.gate_close_at&&new Date(stage.value.gat
 onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>clearInterval(timer));
 </script>
 <template>
- <section class="academy-banner"><div><div class="eyebrow"><Layers3 :size="18"/> HIVAD PLAY / PROJECT JOURNEY</div><h2>{{admin?'مدیریت مسیر':'مسیر خلق'}} <span>بازی‌ها</span></h2><p class="justify">{{admin?'گزینه‌ها را در زمان آماده‌سازی تدوین و تأیید کنید؛ نقشه راه و قواعد اعلام‌شده قفل می‌مانند.':'به‌صورت مرحله‌ای در خلق بازی خود مشارکت کنید؛ حتی اگر مشاهده‌گر شوید، حقوق اقتصادی پیشین باقی می‌ماند.'}}</p></div><div class="hp-prize" data-prize="target" aria-hidden="true"></div></section>
+ <section v-if="!projectScope" class="academy-banner"><div><div class="eyebrow"><Layers3 :size="18"/> HIVAD PLAY / PROJECT JOURNEY</div><h2>{{admin?'مدیریت مسیر':'مسیر خلق'}} <span>بازی‌ها</span></h2><p class="justify">{{admin?'گزینه‌ها را در زمان آماده‌سازی تدوین و تأیید کنید؛ نقشه راه و قواعد اعلام‌شده قفل می‌مانند.':'به‌صورت مرحله‌ای در خلق بازی خود مشارکت کنید؛ حتی اگر مشاهده‌گر شوید، حقوق اقتصادی پیشین باقی می‌ماند.'}}</p></div><div class="hp-prize" data-prize="target" aria-hidden="true"></div></section>
  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success"><CheckCircle2 :size="18"/>{{notice}}</div>
  <section v-if="!projectScope" class="panel"><div class="panel-head"><div><h3>انتخاب پروژه</h3><p>هر بازی مسیر اختصاصی دارد.</p></div><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="19"/></button></div><div class="stage-projects"><button v-for="p in projects" :key="p.id" class="btn subtle" :class="{'stage-selected':p.id===projectId}" @click="pick(p)"><Gamepad2 :size="18"/>{{p.title}}</button></div><div v-if="!projects.length" class="empty-state">{{loaded?'هنوز پروژه‌ای در دسترس نیست.':'در حال دریافت پروژه‌ها...'}}</div></section>
- <template v-if="project"><section class="panel"><div class="panel-head"><div><h3>{{project.title}} · نقشه راه</h3><p>مراحل از سطح سوم آغاز می‌شوند.</p></div></div><div class="stage-rail"><button v-for="(s,i) in (project.stages.length?project.stages:project.roadmap)" :key="s.id||i" class="stage-node" :class="{'stage-selected':s.id===stageId}" :disabled="!s.id" @click="select(s)"><span class="stage-number">{{fa(i+3)}}</span><b>{{s.title}}</b><small>{{labels[s.status]||'مسیر اعلام‌شده'}}</small></button></div>
+ <p v-if="projectScope&&!project&&!error" class="panel empty-state" role="status">{{loaded?'مراحل این بازی در دسترس نیست.':'در حال دریافت مراحل…'}}</p>
+ <template v-if="project"><section class="panel"><div class="panel-head"><div><h3>{{project.title}} · نقشه راه</h3><p>برای دیدن جزئیات و گزینه‌ها، یک مرحله را انتخاب کنید.</p></div><button v-if="admin&&projectScope" type="button" class="btn subtle" @click="emit('edit-plan')">ویرایش نقشه راه</button></div><div class="stage-rail"><button v-for="(s,i) in (project.stages.length?project.stages:project.roadmap)" :key="s.id||i" class="stage-node" :class="{'stage-selected':s.id===stageId}" :disabled="!s.id" :aria-pressed="s.id===stageId" @click="select(s)"><span class="stage-number">{{fa(i+3)}}</span><b>{{s.title}}</b><small>{{labels[s.status]||'مسیر اعلام‌شده'}}</small></button></div>
  <div v-if="!project.stages.length" class="hint"><LockKeyhole :size="18"/> برای شروع ساخت، مهلت مشارکت باید تمام شود یا ظرفیت پر شود؛ حداقل بودجه و هفت عضو تأییدشده لازم است و مبلغ هر عضو نباید از سقف مجاز بیشتر باشد.<button v-if="admin" class="btn primary" :disabled="busy" @click="init">ایجاد مراحل و شروع آماده‌سازی</button></div></section>
  <section v-if="stage" class="panel stage-detail"><div class="panel-head"><div><h3>سطح {{fa(stage.position)}} · {{stage.title}}</h3><p>{{labels[stage.status]}}</p></div><span class="status-tag gold">{{labels[stage.status]}}</span></div><p class="justify">{{stage.description}}</p>
  <div class="academy-metrics"><div><small>استراحت</small><strong>{{fa(stage.rules.rest_hours)}} ساعت</strong></div><div><small>دروازه ورود</small><strong>{{fa(stage.rules.gate_hours)}} ساعت</strong></div><div><small>زمان شورا</small><strong>{{fa(stage.rules.council_hours)}} ساعت</strong></div><div><small>حداقل ورود</small><strong>{{fa(stage.rules.entry_min)}} تومان</strong></div><div><small>سقف هزینه گزینه</small><strong>{{fa(stage.rules.option_budget)}} تومان</strong></div></div>
  <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{remaining(stage.rest_until)}}</small></div></div>
  <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{remaining(stage.gate_close_at)}}</small></div></div>
  <div v-if="admin" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>
- <div class="panel-head"><div><h3>گزینه‌های مرحله</h3><p>فقط گزینه‌های تأییدشده پس از انتشار نمایش داده می‌شوند.</p></div><button v-if="(admin||production)&&stage.status==='preparation'&&stage.rules.decision" class="btn subtle" @click="edit()"><Plus :size="18"/> افزودن گزینه</button></div>
+ <div class="panel-head"><div><h3>گزینه‌های مرحله</h3><p>{{canEditOptions?'گزینه‌ها و فایل‌هایشان را تا پیش از باز شدن مرحله آماده کنید.':'نمایش گزینه‌های ثبت‌شدهٔ این مرحله.'}}</p></div><button v-if="canEditOptions" class="btn subtle" @click="edit()"><Plus :size="18"/> افزودن گزینه</button></div>
  <div v-if="!stage.options.length" class="empty-state">هنوز گزینه‌ای برای نمایش وجود ندارد.</div>
- <div class="stage-options"><article v-for="o in stage.options" :key="o.id" class="module-card"><img v-if="o.image_url" :src="o.image_url" :alt="o.title"><b>{{o.title}}</b><p class="justify">{{o.description}}</p><small>هزینه برآوردی: {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer" class="text-btn">ویدئو</a><span v-if="admin" class="status-tag" :class="o.approved?'success':'inactive'">{{o.approved?'تأیید شده':'پیش‌نویس'}}</span><OptionMedia :option="o" :stage-id="stage.id" :editable="stage.status==='preparation'&&(admin||production&&!o.approved)" @updated="load" @auth-error="e=>emit('auth-error',e)"/><button v-if="(admin||production&&!o.approved)&&stage.status==='preparation'" class="btn subtle" @click="edit(o)"><Pencil :size="16"/> ویرایش</button></article></div>
- <form v-if="editing&&(admin||production)" class="form-stack stage-form" @submit.prevent="save"><label>عنوان<input v-model="form.title" required maxlength="150"></label><label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label><label>مزیت<textarea v-model="form.advantages" maxlength="600"/></label>
+ <form v-if="editing&&canEditOptions" ref="optionEditor" class="form-stack stage-form" @submit.prevent="save"><h4>{{form.id?'ویرایش گزینه':'گزینهٔ جدید'}}</h4><label>عنوان<input v-model="form.title" required maxlength="150"></label><label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label><label>مزیت<textarea v-model="form.advantages" maxlength="600"/></label>
  <label>چالش یا محدودیت<textarea v-model="form.drawbacks" maxlength="600"/></label>
  <label>زمان اجرا (روز)<input type="number" v-model.number="form.estimate_days" min="1" max="3650"></label>
  <label>پیچیدگی<select v-model="form.difficulty"><option value="">مشخص نشده</option><option value="low">کم</option><option value="medium">متوسط</option><option value="high">زیاد</option></select></label><label>هزینه (تومان)<input v-model.number="form.cost" type="number" min="0" step="1" required></label><label>تصویر HTTPS<input v-model="form.image_url" type="url" dir="ltr"></label><label>ویدئو HTTPS<input v-model="form.video_url" type="url" dir="ltr"></label><label v-if="admin" class="toggle-row"><input v-model="form.approved" type="checkbox"> تأیید امکان‌سنجی فنی و مالی</label><div class="modal-actions"><button type="button" class="btn subtle" @click="editing=false">انصراف</button><button class="btn primary" :disabled="busy">ذخیره گزینه</button></div></form>
+ <div class="stage-options">
+  <article v-for="o in stage.options" :key="o.id" :id="'stage-option-'+o.id" class="module-card">
+   <img v-if="o.image_url" :src="o.image_url" :alt="o.title">
+   <b>{{o.title}}</b><p class="justify">{{o.description}}</p>
+   <small>هزینه برآوردی: {{fa(o.cost)}} تومان</small>
+   <a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer" class="text-btn">ویدئو</a>
+   <span v-if="admin" class="status-tag" :class="o.approved?'success':'inactive'">{{o.approved?'تأیید شده':'پیش‌نویس'}}</span>
+   <div v-if="canEditOption(o)" class="inline-actions">
+    <button type="button" class="btn subtle" :disabled="busy" @click="edit(o)"><Pencil :size="16"/> ویرایش</button>
+    <button type="button" class="btn subtle" :aria-expanded="activeMedia===o.id" @click="activeMedia=activeMedia===o.id?null:o.id">عکس، ویدئو و فایل</button>
+    <button type="button" class="btn subtle" :disabled="busy" @click="confirmRemoval=o.id"><Trash2 :size="16"/> حذف گزینه</button>
+   </div>
+   <div v-if="confirmRemoval===o.id&&canEditOption(o)" class="hint">
+    <p>«{{o.title}}» و فایل‌هایش حذف شوند؟</p>
+    <div class="inline-actions">
+     <button type="button" class="btn subtle" :disabled="busy" @click="confirmRemoval=null">انصراف</button>
+     <button type="button" class="btn primary" :disabled="busy" @click="removeOption(o)">تأیید حذف گزینه</button>
+    </div>
+   </div>
+   <OptionMedia v-if="o.media?.length||activeMedia===o.id" :option="o" :stage-id="stage.id"
+    :editable="activeMedia===o.id&&canEditOption(o)" @updated="load" @auth-error="e=>emit('auth-error',e)"/>
+  </article>
+ </div>
  <template v-if="admin"><button v-if="stage.status==='preparation'" class="btn primary" :disabled="busy||!restDone" @click="action('open')">انتشار و باز کردن دروازه</button><button v-if="stage.status==='admission'" class="btn primary" :disabled="busy||!gateDone" @click="action('close')">بستن ورود و بررسی تعداد اعضای لازم</button><form v-if="stage.status==='awaiting_delivery'" class="form-stack" @submit.prevent="action('deliver')"><label>گزارش خروجی مرحله<textarea required v-model="report" rows="4"></textarea></label><button class="btn primary" :disabled="busy">ثبت خروجی و شروع مرحله بعد</button></form></template>
  <template v-else-if="!production"><div v-if="stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> شما عضو فعال این مرحله هستید.</div><div v-else-if="stage.quote&&stage.status==='admission'&&!gateDone" class="stage-form"><div class="academy-metrics"><div><small>اعتبار افزایش مرحله قبل</small><strong>{{fa(stage.quote.previous_credit)}} تومان</strong></div><div><small>مراحل غیبت</small><strong>{{fa(stage.quote.missed)}}</strong></div><div><small>مشارکت لازم برای ورود</small><strong>{{fa(stage.quote.required)}} تومان</strong></div></div><p v-if="!stage.quote.allowed" class="hint">ورود دیرهنگام در این مرحله مجاز نیست.</p><template v-else><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و ثبت مشارکت آزمایشی را تأیید می‌کنم.</label><button class="btn primary" :disabled="!ack||busy" @click="join">ورود به مرحله <ArrowLeft :size="17"/></button></template></div><div v-else-if="stage.membership" class="hint"><Eye :size="18"/> مشاهده‌گر؛ مشارکت مالی قبلی شما محفوظ است.</div></template>
  <CouncilPanel v-if="!production&&['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" :key="stage.id" :stage="stage" :admin="admin" @updated="load" @auth-error="e=>emit('auth-error',e)"/><div v-if="stage.status==='blocked'" class="hint">تعداد اعضای فعال یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد. نتیجه‌ای ثبت نمی‌شود و مبالغ قبلی باقی می‌مانند. برای ادامه، مدیریت باید تصمیم بگیرد.</div><div v-if="stage.result?.report" class="hint justify">{{stage.result.report}}</div>

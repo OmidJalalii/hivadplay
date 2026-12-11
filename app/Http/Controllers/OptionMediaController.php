@@ -13,7 +13,7 @@ class OptionMediaController {
   return DB::transaction(function()use($r,$stage,$option,$fn){
    $initial=ProjectStage::findOrFail($stage);$p=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();
    $s=ProjectStage::whereKey($stage)->lockForUpdate()->firstOrFail();$o=$s->options()->whereKey($option)->firstOrFail();
-   abort_unless($s->status==='preparation'&&!$p->paused&&($r->user()->isAdmin()||!$o->approved),409,'رسانه فقط برای گزینه قابل ویرایش در مرحله آماده‌سازی تغییر می‌کند.');
+   abort_unless(in_array($s->status,['scheduled','preparation'],true)&&$s->rules['decision']&&!$p->paused&&($r->user()->isAdmin()||!$o->approved),409,'رسانهٔ گزینه پیش از باز شدن دروازهٔ مرحله قابل تغییر است.');
    return $fn($o,$s);
   });
  }
@@ -45,6 +45,20 @@ class OptionMediaController {
    AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'stage.option_media_deleted','metadata'=>['stage_id'=>$s->id,'option_id'=>$o->id,'media_id'=>$media]]);
    return $m->path;
   });Storage::disk('local')->delete($path);return response()->json(['ok'=>true]);
+ }
+ public function destroyOption(Request $r,int $stage,int $option){
+  $paths=$this->edit($r,$stage,$option,function($o,$s)use($r){
+   $media=DB::table('stage_option_media')->where('stage_option_id',$o->id);
+   $paths=$media->pluck('path')->all();
+   $media->delete();
+   $o->delete();
+   AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'stage.option_deleted','metadata'=>[
+    'stage_id'=>$s->id,'project_id'=>$s->game_project_id,'option_id'=>$o->id,
+   ]]);
+   return $paths;
+  });
+  if($paths)Storage::disk('local')->delete($paths);
+  return response()->json(['ok'=>true]);
  }
  public function show(Request $r,int $stage,int $option,int $media){
   $s=ProjectStage::findOrFail($stage);$o=$s->options()->whereKey($option)->firstOrFail();

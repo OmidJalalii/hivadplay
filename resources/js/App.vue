@@ -57,7 +57,7 @@ const adminModules=[];
 const demoAccountsInitiallyOpen=window.matchMedia('(min-width: 761px)').matches;
 const demoAccounts=[{mobile:'09120000001',label:'مدیر کل'},{mobile:'09120000002',label:'مدیر تولید'},{mobile:'09120000003',label:'مدیر مالی'},{mobile:'09120000004',label:'فراگیر'},{mobile:'09120000005',label:'عضو تأییدشده'},{mobile:'09120000006',label:'حساب غیرفعال'}];
 const journey=[{n:1,title:'آغاز مسیر',desc:'آموزش و شناخت صنعت',icon:BookOpen},{n:2,title:'ورود به بازار',desc:'تأیید صلاحیت',icon:ShieldCheck},{n:3,title:'خلق یک بازی',desc:'انتخاب و تصمیم‌گیری',icon:Gamepad2},{n:4,title:'صاحب مشارکت',desc:'انتشار و درآمد',icon:Trophy}];
-const title=computed(()=>page.value==='admin-member'?'پرونده عضو':page.value==='club'?'تالار دستاوردهای من':page.value==='admin-club'?'باشگاه سازندگان':page.value==='production-options'?'گزینه‌سازی بازی':page.value==='production'?'تولید و گزارش‌ها':page.value==='finance'?'امور مالی بازی‌ها':page.value==='admin-chat'?'مدیریت گفتگوها':page.value==='stages'?'مسیر خلق بازی':page.value==='admin-stages'?'مدیریت سطح‌ساز':page.value==='market'?'بازار فصلی بازی‌ها':page.value==='portfolio'?'بازی‌های من':page.value==='admin-market'?'مدیریت فصل‌ها و بازی‌ها':page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
+const title=computed(()=>page.value==='admin-member'?'پرونده عضو':page.value==='club'?'تالار دستاوردهای من':page.value==='admin-club'?'باشگاه سازندگان':page.value==='production-options'?'گزینه‌سازی بازی':page.value==='production'?'تولید و گزارش‌ها':page.value==='finance'?'امور مالی بازی‌ها':page.value==='admin-chat'?'مدیریت گفتگوها':page.value==='stages'?'مسیر خلق بازی':page.value==='admin-stages'?'مدیریت سطح‌ساز':page.value==='market'?'بازار فصلی بازی‌ها':page.value==='portfolio'?'بازی‌های من':page.value==='admin-game'?'مدیریت بازی':page.value==='admin-market'?'مدیریت فصل‌ها و بازی‌ها':page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
 const stats=[{label:'کل کاربران',key:'total',icon:Users,kind:'gold'},{label:'حساب فعال',key:'active',icon:CheckCircle2,kind:'green'},{label:'فراگیران',key:'learners',icon:GraduationCap,kind:'blue'},{label:'اعضای تأییدشده',key:'approved',icon:ShieldCheck,kind:'gold'}];
 function toast(text){notice.value=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.value='',4000);}
 function go(p){window.location.hash='/'+p;syncPage();}
@@ -68,11 +68,11 @@ function syncPage(){
  if((isAdmin.value&&Object.hasOwn(legacyTools,requested))||(isProduction.value&&requested==='production-options')){
   const query=new URLSearchParams(location.hash.split('?')[1]||'');
   query.set('tool',isAdmin.value?legacyTools[requested]:'options');
-  requested=isAdmin.value?'admin-market':'production';
+  requested=isAdmin.value?(query.has('project')?'admin-game':'admin-market'):'production';
   history.replaceState(null,'','#/'+requested+'?'+query);
  }
- if(['admin-market','production','finance'].includes(requested))marketplaceRoute.value=location.hash;
- const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-club','admin-member']:[]),...(isProduction.value?['production']:[]),...(isFinance.value?['finance']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages','club']:[])];
+ if(['admin-market','admin-game','production','finance'].includes(requested))marketplaceRoute.value=location.hash;
+ const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-game','admin-club','admin-member']:[]),...(isProduction.value?['production']:[]),...(isFinance.value?['finance']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages','club']:[])];
  const next=allowed.includes(requested)?requested:'dashboard';
  const changed=page.value!==next;
  page.value=next;mobileMenu.value=false;
@@ -192,7 +192,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <WalletPage v-else-if="page==='wallet'&&isMember" @auth-error="handleAuthError"/>
     <Market v-else-if="page==='market'&&isMember" @auth-error="handleAuthError"/>
     <Portfolio v-else-if="page==='portfolio'&&isMember" @auth-error="handleAuthError"/>
-    <AdminMarket v-else-if="page==='admin-market'&&isAdmin" :key="marketplaceRoute" @auth-error="handleAuthError"/>
+    <AdminMarket v-else-if="['admin-market','admin-game'].includes(page)&&isAdmin" :focused="page==='admin-game'" :key="marketplaceRoute" @auth-error="handleAuthError"/>
     <component :is="journeyView" v-else-if="page==='stages'&&isMember" :key="journeyAttempt" :member-id="user.id" @auth-error="handleAuthError"/>
     <StaffGameWorkspace v-else-if="(page==='finance'&&isFinance)||(page==='production'&&isProduction)" :key="marketplaceRoute" :finance="isFinance" @auth-error="handleAuthError"/>
     <MemberClub :member-id="user.id" v-else-if="page==='club'&&isMember" @auth-error="handleAuthError"/>

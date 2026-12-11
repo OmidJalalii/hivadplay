@@ -12,7 +12,8 @@ const AdminProduction=defineAsyncComponent(()=>import('./AdminProduction.vue'));
 const coverFile=ref(null),videoFile=ref(null);
 const isUploaded=url=>Boolean(url?.startsWith('/api/v1/market/media/'));
 function setMediaLink(field,value){form.value[field]=value.trim();}
-const workspaceId=ref(null), workspaceSection=ref('details'), workspaceEl=ref(null);
+const props=defineProps({focused:Boolean});
+const workspaceId=ref(null), workspaceSection=ref('details');
 const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspaceId.value));
 const workspaceTabs=[
  {id:'details',label:'مشخصات، مبالغ و رسانه'},
@@ -25,12 +26,19 @@ const workspaceTabs=[
 async function openWorkspace(game,section='details'){
  workspaceId.value=game.id;
  await selectWorkspace(section);
- workspaceEl.value?.scrollIntoView({block:'start'});
+
 }
 async function selectWorkspace(section){
  workspaceSection.value=section;
  editor.value=null;
  if(section==='details'&&workspace.value)await edit(workspace.value,false);
+}
+function navigateToGame(game){
+ location.hash='/admin-game?project='+game.id;
+}
+async function showRoadmap(){
+ await selectWorkspace('details');
+ document.getElementById('game-roadmap-editor')?.scrollIntoView({block:'start'});
 }
 function closeWorkspace(){workspaceId.value=null;editor.value=null;}
 const emit=defineEmits(['auth-error']);
@@ -45,7 +53,15 @@ function defaultRules(){return {flow_mode:'compact',rest_hours:12,gate_hours:12,
 function step(){return {title:'',days:4,description:'',rules:defaultRules()};}
 function templateRoadmap(hours=48){return [['انتخاب ایده و داستان',true,2],['طراحی بازی',true,3],['تولید و آزمایش',false,30],['انتشار و درآمد',false,3]].map(([title,decision,days],i)=>({title,days,description:decision?(i===0?'انتخاب ایده و داستان از گزینه‌های تأییدشده':'انتخاب بسته طراحی شامل ظاهر و مکانیک'):(i===2?'تولید، تست و گزارش تیم':'آماده‌سازی و انتشار نسخه بازی'),rules:{...defaultRules(),rest_hours:i===0?0:12,council_hours:hours,decision}}));}
 function chooseTiming(hours){if(locked.value)return;for(const s of form.value.roadmap){if(s.rules?.decision){s.rules.flow_mode='compact';s.rules.council_hours=hours;}}}
-async function load(){try{data.value=await api('/admin/market?page='+page.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
+async function load(){try{
+ const id=new URLSearchParams(location.hash.split('?')[1]||'').get('project');
+ if(props.focused&&!/^\d+$/.test(id||'')){
+  error.value='بازی موردنظر پیدا نشد.';
+  return;
+ }
+ const query=props.focused?'project_id='+id:'page='+page.value;
+ data.value=await api('/admin/market?'+query);
+}catch(e){error.value=e.message;emit('auth-error',e);}}
 function changeTab(t){closeWorkspace();tab.value=t;error.value='';}
 async function edit(row=null,scroll=true){
  if(tab.value==='investments')return;editor.value=tab.value;error.value='';coverFile.value=null;videoFile.value=null;
@@ -72,29 +88,40 @@ async function save(){
   if(videoFile.value)payload.append('video_file',videoFile.value);
   method='POST';
  }
- try{const saved=await api('/admin/market/'+editor.value+(v.id?'/'+v.id:''),method,payload);notice.value='اطلاعات ذخیره شد.';editor.value=null;await load();if(workspace.value)await edit(workspace.value,false);else if(v.id==null&&saved?.project)await openWorkspace(saved.project);}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}
+ try{const saved=await api('/admin/market/'+editor.value+(v.id?'/'+v.id:''),method,payload);notice.value='اطلاعات ذخیره شد.';editor.value=null;await load();if(workspace.value)await edit(workspace.value,false);else if(v.id==null&&saved?.project&&tab.value==='projects')navigateToGame(saved.project);}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}
 }
 onMounted(async ()=>{
  await load();
  const params=new URLSearchParams(location.hash.split('?')[1]||'');
+ if(!props.focused){
+  if(params.has('project'))location.replace('#/admin-game?'+params);
+  return;
+ }
  const game=data.value?.projects.find(project=>String(project.id)===params.get('project'));
  const section=workspaceTabs.find(item=>item.id===params.get('tool'));
  if(game)await openWorkspace(game,section?.id);
+ else if(!error.value)error.value='بازی موردنظر پیدا نشد.';
 });
 </script>
 <template>
- <section class="academy-banner"><div><div class="eyebrow"><Store :size="18"/> HIVAD PLAY / MARKET CONTROL</div><h2>مدیریت <span>بازار بازی‌ها</span></h2><p class="justify">فصل‌ها، شناسنامه پروژه، ظرفیت، زمان‌بندی و مسیر از پیش اعلام‌شده بازی‌ها را مدیریت کنید.</p></div><div class="hp-prize" data-prize="game" aria-hidden="true"></div></section>
  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success"><CheckCircle2 :size="18"/>{{notice}}</div>
+ <template v-if="!focused">
+ <section class="academy-banner"><div><div class="eyebrow"><Store :size="18"/> HIVAD PLAY / MARKET CONTROL</div><h2>مدیریت <span>بازار بازی‌ها</span></h2><p class="justify">فصل‌ها، شناسنامه پروژه، ظرفیت، زمان‌بندی و مسیر از پیش اعلام‌شده بازی‌ها را مدیریت کنید.</p></div><div class="hp-prize" data-prize="game" aria-hidden="true"></div></section>
  <div class="stat-grid"><div v-for="s in stats" :key="s.label" class="stat-card"><div class="stat-icon gold"><component :is="s.icon" :size="21"/></div><div><small>{{s.label}}</small><strong class="small-stat">{{data?fa(s.value):'—'}}</strong></div></div></div>
  <section class="panel" v-if="data"><div class="panel-head"><div><h3>تأمین مالی پروژه‌ها</h3><p>جمع مبالغ ثبت‌شده نسبت به ظرفیت هر پروژه؛ صرفاً آزمایشی</p></div><ChartPie :size="22"/></div><div v-for="g in data.projects" :key="g.id" class="admin-fund-row"><div><b>{{g.title}}</b><small>{{fa(g.funded)}} از {{fa(g.capacity)}} تومان</small></div><div class="academy-progress"><i :style="{width:Math.min(100,g.funded_percent)+'%'}"></i></div><strong>{{fa(g.funded_percent)}}٪</strong></div></section>
  <section class="panel"><div class="academy-tabs"><button v-for="t in tabs" :key="t.id" class="academy-tab" :class="{selected:tab===t.id}" @click="changeTab(t.id)"><component :is="t.icon" :size="18"/>{{t.label}}</button></div>
  <div class="panel-head"><div><h3>{{tabs.find(t=>t.id===tab)?.label}}</h3><p>پس از ثبت اولین مشارکت، شرایط اصلی بازی قابل تغییر نیست. هنوز می‌توانید بازی را متوقف کنید یا تصاویر و ویدئو را تغییر دهید.</p></div><div class="inline-actions"><button class="icon-btn" aria-label="به‌روزرسانی" @click="load"><RefreshCw :size="18"/></button><button v-if="tab!=='investments'" class="btn primary" @click="closeWorkspace();edit()"><Plus :size="17"/> افزودن</button></div></div>
- <template v-if="tab==='projects'"><div class="admin-game-grid"><article v-for="g in data?.projects||[]" :key="g.id" class="admin-game"><GameCover :game="g"/><div class="game-content"><div class="game-badges"><span class="status-tag gold">{{marketStatuses[g.status]}}</span><span v-if="g.funded" class="status-tag inactive">شرایط قفل</span></div><h3>{{g.title}}</h3><p class="muted">{{g.season?.title}} · {{fa(g.capacity)}} تومان</p><small>{{dateFa(g.opens_at)}} تا {{dateFa(g.closes_at)}}</small><button class="btn subtle full" @click="openWorkspace(g)"><Pencil :size="17"/> مدیریت بازی</button></div></article></div><div v-if="!data?.projects?.length" class="empty-state">پروژه‌ای ثبت نشده است.</div></template>
+ <template v-if="tab==='projects'"><div class="admin-game-grid"><article v-for="g in data?.projects||[]" :key="g.id" class="admin-game"><GameCover :game="g"/><div class="game-content"><div class="game-badges"><span class="status-tag gold">{{marketStatuses[g.status]}}</span><span v-if="g.funded" class="status-tag inactive">شرایط قفل</span></div><h3>{{g.title}}</h3><p class="muted">{{g.season?.title}} · {{fa(g.capacity)}} تومان</p><small>{{dateFa(g.opens_at)}} تا {{dateFa(g.closes_at)}}</small><button class="btn subtle full" @click="navigateToGame(g)"><Pencil :size="17"/> مدیریت بازی</button></div></article></div><div v-if="!data?.projects?.length" class="empty-state">پروژه‌ای ثبت نشده است.</div></template>
  <template v-else-if="tab==='seasons'"><article v-for="s in data?.seasons||[]" :key="s.id" class="academy-admin-row"><div><b>{{s.title}}</b><small>{{dateFa(s.opens_at)}} تا {{dateFa(s.closes_at)}}</small></div><span class="status-tag" :class="s.published?'success':'inactive'">{{s.published?'منتشر شده':'پیش‌نویس'}}</span><button class="icon-btn edit-btn" @click="edit(s)" aria-label="ویرایش فصل"><Pencil :size="18"/></button></article></template>
  <template v-else><article v-for="i in data?.investments?.data||[]" :key="i.id" class="academy-admin-row"><div><b>{{i.name}} · {{i.project_title}}</b><small>{{i.mobile}} · {{dateFa(i.created_at)}} · هدیه {{fa(i.gift_used)}} / شارژ {{fa(i.cash_used)}}</small></div><strong>{{fa(i.amount)}} تومان</strong><span class="status-tag gold">آزمایشی</span></article><div v-if="!data?.investments?.data?.length" class="empty-state">هنوز مشارکتی ثبت نشده است.</div><div v-if="data?.investments?.last_page>1" class="pagination"><span>صفحه {{fa(page)}}</span><div><button class="btn subtle" :disabled="page<=1" @click="page--;load()">قبلی</button><button class="btn subtle" :disabled="page>=data.investments.last_page" @click="page++;load()">بعدی</button></div></div></template>
  </section>
- <section v-if="workspace" ref="workspaceEl" class="panel">
-  <div class="panel-head"><h2>{{workspace.title}}</h2><button type="button" class="btn subtle" @click="closeWorkspace">بستن مدیریت بازی</button></div>
+ </template>
+ <div v-if="focused&&!workspace" class="panel">
+  <a href="#/admin-market" class="btn subtle">بازگشت به فهرست بازی‌ها</a>
+  <p v-if="!error" role="status">در حال دریافت بازی…</p>
+ </div>
+ <section v-if="workspace" class="panel">
+  <div class="panel-head"><h2>{{workspace.title}}</h2><a href="#/admin-market" class="btn subtle">بازگشت به فهرست بازی‌ها</a></div>
   <div class="academy-tabs" aria-label="ابزارهای مدیریت بازی">
    <button v-for="item in workspaceTabs" :key="item.id" type="button" class="academy-tab"
     :class="{selected:workspaceSection===item.id}" :aria-pressed="workspaceSection===item.id"
@@ -102,7 +129,7 @@ onMounted(async ()=>{
   </div>
  </section>
  <template v-if="workspace">
-  <StageWorkspace v-if="workspaceSection==='stages'" :key="workspace.id" admin :project-scope="workspace.id" @auth-error="emit('auth-error',$event)"/>
+  <StageWorkspace v-if="workspaceSection==='stages'" :key="workspace.id" admin :project-scope="workspace.id" @edit-plan="showRoadmap" @auth-error="emit('auth-error',$event)"/>
   <AdminChat v-if="['chat','reports'].includes(workspaceSection)" :key="workspace.id+workspaceSection"
    :project-id="workspace.id" :reports-only="workspaceSection==='reports'" @auth-error="emit('auth-error',$event)"/>
   <AdminFinance v-if="workspaceSection==='finance'" :key="workspace.id" :project-id="workspace.id" @auth-error="emit('auth-error',$event)"/>
@@ -120,7 +147,7 @@ onMounted(async ()=>{
    <template v-if="editor==='projects'">
     <div class="form-grid"><label>حداقل مشارکت (تومان)<input type="number" min="10000" v-model.number="form.minimum" required></label><label>ظرفیت هدف (تومان)<input type="number" min="10000" v-model.number="form.capacity" required></label><label>کف تأمین مالی (تومان)<input type="number" min="10000" v-model.number="form.funding_floor" required></label><label>سقف عضو (% ظرفیت)<input type="number" min="1" max="100" v-model.number="form.max_percent" required></label><label>مدت تولید (روز)<input type="number" min="1" max="3650" v-model.number="form.duration_days" required></label><label>ریسک نسبی<select v-model="form.risk"><option v-for="(t,k) in riskLabels" :key="k" :value="k">{{t}}</option></select></label></div>
     <label>شناسنامه و توضیحات ریسک<textarea v-model="form.risk_notes" required rows="4"></textarea></label>
-    <div class="panel-head"><div><h3>نقشه راه بازی</h3><p>چهار مرحله پیشنهادی؛ جزئیات فنی با تیم تولید است.</p></div><button class="btn subtle" type="button" :disabled="form.roadmap.length>=30" @click="form.roadmap.push(step())"><Plus :size="17"/> مرحله</button></div>
+    <div id="game-roadmap-editor" class="panel-head"><div><h3>نقشه راه بازی</h3><p>چهار مرحله پیشنهادی؛ جزئیات فنی با تیم تولید است.</p></div><button class="btn subtle" type="button" :disabled="form.roadmap.length>=30" @click="form.roadmap.push(step())"><Plus :size="17"/> افزودن مرحله</button></div>
     <div v-if="!locked" class="form-grid"><label>قالب زمانی تصمیم‌ها<select @change="chooseTiming(Number($event.target.value))"><option value="" selected disabled>انتخاب قالب</option><option value="24">کوچک · ۲۴ ساعت</option><option value="48">متوسط · ۴۸ ساعت</option><option value="96">بزرگ · ۹۶ ساعت</option></select></label><button v-if="!form.id" type="button" class="btn subtle" @click="form.roadmap=templateRoadmap()">بازنشانی قالب چهارمرحله‌ای</button></div>
     <div v-for="(s,i) in form.roadmap" :key="i" class="roadmap-editor-row"><div class="panel-head"><b>سطح {{fa(i+3)}}</b><button class="icon-btn" type="button" :disabled="form.roadmap.length<=1" @click="form.roadmap.splice(i,1)" aria-label="حذف مرحله"><Trash2 :size="17"/></button></div><div class="form-grid"><label>عنوان مرحله<input v-model="s.title" required maxlength="150"></label><label>روز<input type="number" min="1" max="3650" v-model.number="s.days" required></label></div><label>موضوع تصمیم یا خروجی<textarea v-model="s.description" required rows="2"></textarea></label><button v-if="!s.rules" type="button" class="btn subtle" @click="s.rules=defaultRules()">تعریف قواعد اختصاصی</button><template v-if="s.rules"><label v-if="s.rules.decision">گردش تصمیم<select :value="s.rules.flow_mode||'legacy'" :disabled="locked" @change="s.rules.flow_mode=$event.target.value"><option value="compact">ساده · گفتگو و رأی نهایی</option><option value="legacy">کلاسیک · چند نوبت</option></select></label><div class="form-grid"><label>استراحت (ساعت)<input v-model.number="s.rules.rest_hours" type="number" min="0" max="720" required></label><label>دروازه (ساعت)<input v-model.number="s.rules.gate_hours" type="number" min="1" max="720" required></label><label>کل زمان تصمیم (ساعت)<input v-model.number="s.rules.council_hours" type="number" min="1" max="720" required></label><label>حداقل ورود (تومان)<input v-model.number="s.rules.entry_min" type="number" min="0" :disabled="i===0" required></label><label>سقف هزینه مرحله (تومان)<input v-model.number="s.rules.option_budget" type="number" min="0" required></label><label>مبلغ اضافه برای ورود مجدد به ازای هر مرحله از دست‌رفته (تومان)<input v-model.number="s.rules.late_fee_per_stage" type="number" min="0" required></label></div><label class="toggle-row"><input type="checkbox" v-model="s.rules.credit_previous"> کم کردن افزایش مبلغ مرحله قبل از مبلغ لازم برای ورود</label><label class="toggle-row"><input type="checkbox" v-model="s.rules.late_return"> اجازه بازگشت مشاهده‌گر</label><label class="toggle-row"><input type="checkbox" v-model="s.rules.decision"> نیاز به شورای تصمیم‌گیری (در غیر این صورت گزارش خروجی)</label></template></div>
    </template>

@@ -53,6 +53,7 @@ Route::prefix('api/v1')->group(function(){
         Route::get('/stages',[StageController::class,'index']);
         Route::get('/stages/{stage}/options/{option}/media/{media}',[OptionMediaController::class,'show'])->whereNumber('stage')->whereNumber('option')->whereNumber('media');
         Route::post('/stages/{stage}/options/{option}/media',[OptionMediaController::class,'upload'])->whereNumber('stage')->whereNumber('option')->middleware('throttle:20,1');
+        Route::delete('/stages/{stage}/options/{option}',[OptionMediaController::class,'destroyOption'])->whereNumber('stage')->whereNumber('option');
         Route::delete('/stages/{stage}/options/{option}/media/{media}',[OptionMediaController::class,'delete'])->whereNumber('stage')->whereNumber('option')->whereNumber('media');
         Route::post('/stages/{stage}/join',[StageController::class,'join'])->whereNumber('stage');
         Route::get('/stages/{stage}/council',[CouncilController::class,'show'])->whereNumber('stage');

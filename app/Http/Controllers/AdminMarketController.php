@@ -9,7 +9,15 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Carbon;
 
 class AdminMarketController {
-    public function index(MarketService $s){
+    public function index(Request $request, MarketService $s){
+        $filter=$request->validate(['project_id'=>'nullable|integer|min:1']);
+        if (!empty($filter['project_id'])) {
+            $game=GameProject::with('season')->findOrFail($filter['project_id']);
+            return response()->json([
+                'projects'=>[$s->data($game)],
+                'seasons'=>MarketSeason::latest('id')->get(),
+            ]);
+        }
         $games=GameProject::with('season')->withSum(['investments as funded_total'=>fn($q)=>$q->where('status','committed')],'amount')->latest('id')->get();
         $rows=GameInvestment::query()->join('users','users.id','=','game_investments.user_id')->join('game_projects','game_projects.id','=','game_investments.game_project_id')
             ->select('game_investments.id','game_investments.amount','game_investments.gift_used','game_investments.cash_used','game_investments.status','game_investments.created_at','users.name','users.mobile','game_projects.title as project_title')->latest('game_investments.id')->paginate(20);

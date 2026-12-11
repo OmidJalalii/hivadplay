@@ -686,10 +686,25 @@ test('game route recovers the same project from malformed data without reload',a
 test('admin opens project tools from the game and requests only that game reports',async({page})=>{
  const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
  const projects=sampleGames;
- let chatUrl;
+ const futureOption={id:42,title:'طراحی آزمایشی',description:'نمونه',cost:0,approved:false};
+ const stages=[
+  {id:31,position:3,title:'مرحلهٔ جاری',status:'preparation',rules:{decision:true},options:[]},
+  {id:32,position:4,title:'مرحلهٔ آینده',status:'scheduled',rules:{decision:true},options:[futureOption]},
+ ];
+ let removed=false;
+ let chatUrl, scopedMarketUrl;
  await page.route('**/api/v1/**',route=>{
   const url=new URL(route.request().url());
   const path=url.pathname.replace('/api/v1','');
+  if(path==='/stages/32/options/42'&&route.request().method()==='DELETE'){
+   removed=true;
+   stages[1].options=[];
+   return route.fulfill({json:{ok:true}});
+  }
+  if(path==='/admin/market'&&url.searchParams.has('project_id')){
+   scopedMarketUrl=url;
+   return route.fulfill({json:{projects:[projects[1]],seasons:[]}});
+  }
   if(path==='/admin/chat'){
    chatUrl=url;
    return route.fulfill({json:{pending_reports:1,stages:[],messages:paginate([])}});
@@ -697,13 +712,19 @@ test('admin opens project tools from the game and requests only that game report
   const responses={
    '/me':{user},'/config':{demo:true},
    '/admin/market':{projects,seasons:[],stats:{},investments:paginate([])},
-   '/admin/stages':{projects:projects.map(project=>({...project,stages:[]}))},
+   '/admin/stages':{projects:projects.map(project=>({...project,stages:project.id===102?stages:[]}))},
   };
   return route.fulfill({json:responses[path]||{}});
  });
  await page.goto('/login#/admin-market');
  const card=page.locator('.admin-game').filter({hasText:'بازی نمونه دوم'});
  await card.getByRole('button',{name:'مدیریت بازی'}).click();
+ await expect(page).toHaveURL(/admin-game\?project=102/);
+ await expect(page.locator('.admin-game-grid')).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ expect(scopedMarketUrl.searchParams.get('project_id')).toBe('102');
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
  await expect(page.getByLabel('آپلود و برش تصویر کاور')).toBeVisible();
  await expect(page.getByLabel('آپلود ویدئو MP4 یا WebM')).toBeVisible();
  await page.getByRole('button',{name:'گزارش تخلف',exact:true}).click();
@@ -712,5 +733,19 @@ test('admin opens project tools from the game and requests only that game report
  expect(chatUrl.searchParams.get('reported')).toBe('1');
  await expect(page.getByRole('navigation',{name:'منوی اصلی'}).getByText('مدیریت گفتگوها')).toHaveCount(0);
  await page.getByRole('button',{name:'سطح‌سازی و مراحل'}).click();
- await expect(page.getByRole('heading',{name:'انتخاب پروژه',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:/مرحلهٔ آینده/}).click();
+ await expect(page.getByRole('button',{name:'افزودن گزینه'})).toBeVisible();
+ await page.getByRole('button',{name:'ویرایش',exact:true}).click();
+ await expect(page.locator('.stage-form input').first()).toHaveValue('طراحی آزمایشی');
+ await page.getByRole('button',{name:'انصراف',exact:true}).click();
+ await page.getByRole('button',{name:'عکس، ویدئو و فایل'}).click();
+ await expect(page.getByLabel('افزودن عکس، ویدئو یا PDF')).toBeVisible();
+ await page.getByRole('button',{name:'حذف گزینه',exact:true}).click();
+ expect(removed).toBe(false);
+ await page.getByRole('button',{name:'تأیید حذف گزینه',exact:true}).click();
+ await expect(page.getByText('گزینه حذف شد.')).toBeVisible();
+ await expect(page.getByText('طراحی آزمایشی')).toHaveCount(0);
+ expect(removed).toBe(true);
+ await page.getByRole('link',{name:'بازگشت به فهرست بازی‌ها'}).click();
+ await expect(page.locator('.admin-game-grid')).toBeVisible();
 });
