@@ -15,6 +15,11 @@ class MarketController {
         return response()->json(['market_access'=>true,'demo'=>$s->demo(),'server_time'=>now()->toIso8601String(),'balances'=>$s->balances($u),
             'seasons'=>MarketSeason::where('published',true)->latest('opens_at')->get(),'projects'=>$q->paginate(24)->through(fn($p)=>$s->data($p,$u))]);
     }
+    public function readiness(Request $r,int $project,MarketService $market,\App\Services\StageService $stages){
+        $market->requireAccess($r->user());
+        $game=GameProject::where('published',true)->whereHas('season',fn($q)=>$q->where('published',true))->findOrFail($project);
+        return $stages->launchReadiness($game);
+    }
     public function invest(Request $r,int $project,MarketService $s){
         $d=$r->validate(['amount'=>'required|integer|min:1|max:1000000000','request_key'=>'required|uuid','terms_version'=>'required|string|size:64','confirm'=>'accepted']);
         $i=$s->invest($r->user(),$project,(int)$d['amount'],$d['request_key'],$d['terms_version']);

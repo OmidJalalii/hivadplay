@@ -168,3 +168,7 @@
 .hp-side dt{color:#ffda65;font-size:12px}
 .hp-side dd{margin:2px 0 12px}
 .hp-side a{color:#6beadf}
+.launch-gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px;font-size:13px}
+.launch-gates span{border-radius:9px;background:#ffffff09;padding:9px;color:#ffd16c}
+.launch-gates .met{color:#7ce5ca}
+.gm-brief p{font-size:13px;margin:4px 0;color:#c9cdda}

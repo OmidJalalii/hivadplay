@@ -43,6 +43,7 @@ Route::prefix('api/v1')->group(function(){
         Route::get('/wallet',[AcademyController::class,'wallet']);
         Route::post('/wallet/topup',[MarketController::class,'topup']);
         Route::get('/market',[MarketController::class,'index']);
+        Route::get('/market/projects/{project}/readiness',[MarketController::class,'readiness'])->whereNumber('project');
         Route::post('/market/projects/{project}/invest',[MarketController::class,'invest'])->whereNumber('project');
         Route::get('/portfolio',[MarketController::class,'portfolio']);
         Route::get('/stages',[StageController::class,'index']);

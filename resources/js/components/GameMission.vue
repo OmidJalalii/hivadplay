@@ -38,7 +38,7 @@ const done=computed(()=>checks.value.filter(([,v])=>v).length);
    <template v-if="meter(k)"><div class="gm-check-values"><b>{{fa(meter(k).value)}}</b><small>از {{fa(meter(k).target)}} {{meter(k).unit}}</small></div><div class="gm-mini-progress" role="progressbar" :aria-label="labels[k]" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="Math.round(percent(meter(k)))"><i :style="{width:percent(meter(k))+'%'}"></i></div></template>
   </article></div>
  </section>
- <div v-if="compact" class="gm-brief"><b>{{mission.you}}</b><ContextHelp :tip-key="'mission-'+mission.title" title="بعدش چه می‌شود؟" :scope="helpScope" :signals="['tab-change']" :auto="mission.tone==='blocked'">{{mission.waiting}} {{mission.next}}</ContextHelp></div>
+ <div v-if="compact" class="gm-brief"><div><b>{{mission.you}}</b><p v-if="mission.waiting!==mission.you">{{mission.waiting}}</p><small class="gold-text">بعدی · {{mission.next}}</small></div><ContextHelp :tip-key="'mission-'+mission.title" title="بعدش چه می‌شود؟" :scope="helpScope" :signals="['tab-change']" :auto="mission.tone==='blocked'">{{mission.waiting}} {{mission.next}}</ContextHelp></div>
  <div v-else class="gm-info"><div><small>منتظر چه هستیم؟</small><b>{{mission.waiting}}</b></div><div><small>من چه کار کنم؟</small><b>{{mission.you}}</b></div></div>
  <button v-if="mission.cta" class="btn primary gm-cta" @click="emit('proceed',mission.target)">{{mission.cta}} <ArrowLeft :size="18"/></button>
  <div v-if="!compact" class="gm-next"><small>بعد از این چه اتفاقی می‌افتد؟</small><b>{{mission.next}}</b></div>

@@ -184,3 +184,6 @@
 
 ## Compare approved options with production estimates and media
 مدیریت مراحل ← فرم گزینه برای زمان، پیچیدگی، مزیت و محدودیت. شورای بازی ← مقایسه گزینه‌ها. php -l و npm run build و npx playwright test interface.spec.mjs -g "member vote|active game" با تنظیمات محلی و API شبیه‌سازی‌شده، دو تست موفق شامل مقایسه در ۳۹۰ پیکسل.
+
+## Show launch checks and next steps and suppress reminders after voting
+بازار ← جزئیات بازی برای شرایط شروع، مأموریت برای انتظار و گام بعدی، شورا برای تعریف درصدها و اعتبار انتخاب قبلی. php -l و npm run build و npx playwright test interface.spec.mjs -g "market|mission|member vote|active game" با تنظیمات محلی و API نمایشی، چهار تست موفق. یادآوری دورهای مجزا به رأی همان دور وابسته شد.

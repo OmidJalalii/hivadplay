@@ -31,8 +31,13 @@ class MemberNoticeService {
    if($c->status==='completed'&&Carbon::parse($c->updated_at)->gte(Carbon::parse($c->joined_at)))$rows[]=$this->notice($uid,'council:'.$c->id.':result','project','نتیجه شورا ثبت شد',$c->game.'؛ نتیجه ثبت‌شده را مشاهده کنید.',$link,$c->updated_at);
    if(!$eligible||$c->paused||$c->stage_status!=='voting'||!in_array((int)$c->id,$seats,true))continue;
    $phase=$this->council->phase($c);if(!in_array($phase,['final_vote','runoff'],true))continue;
+   $key='council:'.$c->id.':'.$phase.':reminder';
+   if(DB::table('council_ballots')->where(['council_id'=>$c->id,'user_id'=>$uid,'round'=>$phase==='runoff'?2:1])->exists()){
+    DB::table('member_notices')->where(['user_id'=>$uid,'event_key'=>$key])->delete();
+    continue;
+   }
    $end=Carbon::parse($phase==='runoff'?$c->runoff_ends_at:$c->ends_at);
-   if($end->gt(now())&&$end->lte(now()->addHours(12)))$rows[]=$this->notice($uid,'council:'.$c->id.':'.$phase.':reminder','reminder','مهلت رأی‌گیری نزدیک است',$c->game.'؛ در صورت تمایل وضعیت رأی خود را بررسی کنید. افزایش سرمایه لازم نیست.',$link,now(),$end);
+   if($end->gt(now())&&$end->lte(now()->addHours(12)))$rows[]=$this->notice($uid,$key,'reminder','مهلت رأی‌گیری نزدیک است',$c->game.'؛ هنوز در این دور رأی نداده‌اید. افزایش سرمایه لازم نیست.',$link,now(),$end);
   }
   if($p['reports']){
    $reports=DB::table('project_weekly_reports as r')->joinSub(clone $positions,'own',fn($j)=>$j->on('own.game_project_id','=','r.game_project_id'))->join('game_projects as g','g.id','=','r.game_project_id')->where('r.state','published')->where('r.published_at','>=',$cutoff)->whereColumn('r.published_at','>=','own.joined_at')->orderByDesc('r.published_at')->limit(50)->get(['r.id','r.game_project_id','r.published_at','r.revision','g.title as game']);
