@@ -159,3 +159,7 @@
 - تست هدر خانه در عرض ۳۲۰، ۳۹۰، ۷۶۸ و ۱۴۴۰، انتخاب نشان در تالار، پنجرهٔ جشن، آزمون و معرفی با دادهٔ آزمایشی Chromium. بیلد npm run build و ۱۲ تست منتخب موفق. فرمان برای محیط محلی با Playwright
   npx playwright test landing.spec.mjs interface.spec.mjs -g 'merit reveal|member hero|mock exam|map and membership|landing respects|public landing|interest form|each world|mock learner|demo concept|mock market|real public entrance'
 - php scripts/test-academy-draw.php با ۵۰۰ نوبت و بانک‌های کوچک موفق. php -l برای کدهای تغییر یافته موفق. تست اتصال Laravel/MySQL اجرا نشده است. بازآزمایی در hivadplay_v2_test با php artisan test --filter=PhaseTwoTest.
+
+## کیفیت تصویر هدر
+- در / منظرهٔ مستقل ۱۵۳۶×۱۰۲۴ در محدودهٔ تصویر قرار گرفت. در /login و /login#/dashboard نسخهٔ ۱۵۳۶×۱۰۲۴ تصویر شخصیت جایگزین نسخهٔ کوچک شد. فایل‌ها محلی‌اند.
+- npm run build و ۱۲ تست منتخب Chromium با همان فرمان بخش ارزیابی موفق بودند. کنترل عرض لندینگ و خانه با دادهٔ نمونه در ۳۹۰، ۱۴۴۰ و ۱۹۲۰ انجام شد.

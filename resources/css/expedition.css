@@ -59,7 +59,12 @@ body.landing{--sun:#ffda22;background:#0d0e11}
 @keyframes lift{from{translate:0 15%;opacity:0}50%{opacity:.8}to{translate:4% -14%;opacity:0}}
 
 /* Studio mascot and the skyline behind the stage */
-.lp-hero{background:radial-gradient(ellipse 45% 80% at 28% 50%,#ffc21923,transparent),linear-gradient(90deg,#0d0e1144,#0d0e11 64%),linear-gradient(0deg,#0d0e11,transparent 48%,#0d0e11ba),url('/play-art/city.webp') center/cover}
+.lp-hero{background:#0d0e11}
+.lp-hero:before{
+ content:"";position:absolute;inset:0 auto 0 0;width:min(65%,1536px);z-index:-1;
+ background:linear-gradient(90deg,#0d0e1120,transparent 35%,#0d0e11 100%),
+ linear-gradient(0deg,#0d0e11,transparent 36%,#0d0e1133 70%,#0d0e1199),url('/play-art/skyline.webp') center/cover no-repeat;
+}
 .lp-hero .lp-hero-art{width:55%;mask-image:none}
 .lp-hero .lp-art-main img{object-fit:contain;object-position:center;mask-image:none;padding:4% 0;filter:drop-shadow(0 20px 18px #0007)}
 .lp-hero .lp-hero-art:before{display:block;inset:6%;background:radial-gradient(circle,#ffce0030,transparent 65%)}
@@ -106,7 +111,7 @@ body.landing{--sun:#ffda22;background:#0d0e11}
 .lp-footer .studio-link{display:flex;align-items:center;gap:12px;font-size:21px;color:white;font-weight:800}
 .lp-footer .to-top{color:#eee}
 @media(max-width:900px){
- .lp-hero{background:linear-gradient(transparent,#0d0e11 49%),linear-gradient(90deg,#0d0e1144,#0d0e1155),url('/play-art/city.webp') center top/auto 55% no-repeat}
+ .lp-hero:before{width:100%;height:clamp(290px,75vw,435px);background:linear-gradient(transparent 36%,#0d0e11),url('/play-art/skyline.webp') center 54%/cover no-repeat}
  .lp-hero .lp-hero-art{width:100%;height:clamp(280px,70vw,380px)}
  .lp-hero-copy{margin-top:0}
  .lp-contact,.path-picker{grid-template-columns:1fr;gap:0}
