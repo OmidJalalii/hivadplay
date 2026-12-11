@@ -152,3 +152,10 @@
 - npm run build موفق. ۹ تست منتخب Chromium با قالب بیلدشده و API آزمایشی قبول شد. فرمان تست روی سرور محلی
   npx playwright test landing.spec.mjs interface.spec.mjs -g 'map and membership|landing respects|public landing|interest form|each world|mock learner|demo concept|mock market|real public entrance'
 - کنترل عرض ۳۲۰، ۳۹۰، ۷۶۸، ۹۱۲، ۱۰۲۴ و ۱۴۴۰ برای لندینگ، ورود، خانه عضو و مدیریت. تصاویر لندینگ کامل در docs/preview.
+
+## ارزیابی و دستاوردها
+- در اجرای محلی پس از easy-update.bat، بانک پیش‌فرض آکادمی ۴۰ سؤال در هشت موضوع دارد. سؤال‌های ویرایش‌شدهٔ مدیر حفظ می‌شوند. هر نوبت ۸ سؤال منتشرشده (در بانک کوچک حداقل ۳) با اولویت سؤال‌های غایب در نوبت قبل دارد. کلید و ترتیب در سرور برای همان نوبت ثابت است. حد نصاب، تأیید و قواعد مالی تغییری نکرده‌اند.
+- در آکادمی بعد از ثبت نمرهٔ کافی، تأیید مدیر را از پنل مدیریت یا در محیط تک‌نفره با شبیه‌سازی انجام دهید. صفحهٔ فعال در وضعیت انتظار هر ۱۵ ثانیه نتیجه را می‌گیرد. در خانه یا آکادمی بعد از تأیید، جشن براساس شناسهٔ سفارش و آزمون نمایش داده می‌شود. پس از بستن، بازپخش از آکادمی ممکن است. نمایش نشان منتخب در خانه و وضعیت دیده شدن در مرورگر محلی نگهداری می‌شود. نشان‌ها از اطلاعات واقعی باشگاه می‌آیند.
+- تست هدر خانه در عرض ۳۲۰، ۳۹۰، ۷۶۸ و ۱۴۴۰، انتخاب نشان در تالار، پنجرهٔ جشن، آزمون و معرفی با دادهٔ آزمایشی Chromium. بیلد npm run build و ۱۲ تست منتخب موفق. فرمان برای محیط محلی با Playwright
+  npx playwright test landing.spec.mjs interface.spec.mjs -g 'merit reveal|member hero|mock exam|map and membership|landing respects|public landing|interest form|each world|mock learner|demo concept|mock market|real public entrance'
+- php scripts/test-academy-draw.php با ۵۰۰ نوبت و بانک‌های کوچک موفق. php -l برای کدهای تغییر یافته موفق. تست اتصال Laravel/MySQL اجرا نشده است. بازآزمایی در hivadplay_v2_test با php artisan test --filter=PhaseTwoTest.

@@ -23,7 +23,7 @@ class AcademyDemoSeeder extends Seeder {
             ['money','کیف پول، شفافیت و خروج',12,"اعتبار هدیه با وجه نقد قابل برداشت یکسان نیست. مبلغ پرداختی، سهم اقتصادی و درآمد قابل تسویه مفاهیم جداگانه‌اند. هزینه‌ها و درآمد هر پروژه باید مستقل ثبت شوند.\n\nهیواد گزارش هفتگی حتی در صورت درآمد صفر منتشر می‌کند. خروج یا بازخرید تضمین‌شده نیست؛ شرایط آن به قرارداد، هزینه انجام‌شده و پشتوانه مالی وابسته است. پرداخت و اعتبار این محیط صرفاً آزمایشی‌اند."],
         ];
         foreach($lessons as $i=>[$code,$title,$minutes,$body])AcademyLesson::firstOrCreate(['code'=>$code],['title'=>$title,'minutes'=>$minutes,'body'=>$body,'position'=>$i+1,'published'=>true]);
-        $questions=[
+        $legacy=[
             ['q1','کدام پکیج به‌تنهایی دسترسی بازار نمی‌دهد؟',['آموزش + بازار','آموزش صرف','عضویت مستقیم با تأیید','همه موارد'],1],
             ['q2','آیا موفقیت یک بازی مشابه، درآمد بازی جدید را تضمین می‌کند؟',['بله همیشه','فقط با رأی اکثریت','خیر؛ بازار و اجرای واقعی تعیین‌کننده‌اند','فقط با گرافیک سه‌بعدی'],2],
             ['q3','چه زمانی حق ۵ درصدی هیواد در مدل پیشنهادی فعال می‌شود؟',['در همه رأی‌ها','هنگام تساوی مطابق قواعد','هر بار خرید پکیج','در صورت کمبود اعتبار کاربر'],1],
@@ -33,7 +33,25 @@ class AcademyDemoSeeder extends Seeder {
             ['q7','اعتبار هدیه چه معنایی دارد؟',['وجه نقد تضمین‌شده قابل برداشت','سود محقق‌شده','اعتبار محدود به قواعد اعلام‌شده','وام بدون ریسک'],2],
             ['q8','اگر بازی درآمد نداشته باشد، بازخرید چگونه است؟',['همیشه تمام پول بازمی‌گردد','از پول بازی دیگر پرداخت می‌شود','به‌صورت خودکار پس از دو ماه','طبق شرایط قراردادی و منابع موجود، بدون تضمین'],3],
         ];
-        foreach($questions as [$code,$prompt,$options,$correct_index])AcademyQuestion::firstOrCreate(['code'=>$code],compact('prompt','options','correct_index')+['published'=>true]);
+        $bank = require __DIR__.'/academy-bank.php';
+        $existing = AcademyQuestion::all()->keyBy('code');
+        foreach (array_values($bank) as $index => $rows) {
+            $topic = array_keys($bank)[$index];
+            foreach ($rows as $n => [$prompt, $right, $second, $third, $fourth]) {
+                $code = $n ? "$topic-$n" : $legacy[$index][0];
+                $fields = ['prompt'=>$prompt, 'options'=>[$right,$second,$third,$fourth], 'correct_index'=>0];
+                $old = $existing->get($code);
+                if (!$old) {
+                    AcademyQuestion::firstOrCreate(['code'=>$code], $fields + ['published'=>true]);
+                } elseif (!$n) {
+                    // Upgrade only the exact untouched demo wording. Never republish hidden rows.
+                    [, $text, $options, $key] = $legacy[$index];
+                    if ($old->prompt === $text && $old->options === $options && $old->correct_index === $key) {
+                        $old->update($fields);
+                    }
+                }
+            }
+        }
         // Keep pre-existing demo level-2 accounts usable. Never overwrite an existing order or approval.
         $pack=MembershipPackage::where('code','complete')->firstOrFail();
         $reviewer=User::where('mobile','09120000001')->where('role','admin')->first();
@@ -44,7 +62,7 @@ class AcademyDemoSeeder extends Seeder {
                 if(!$u||MembershipOrder::where('user_id',$u->id)->exists())return;
                 $order=MembershipOrder::create(['user_id'=>$u->id,'package_id'=>$pack->id,'reference'=>(string)Str::uuid(),'snapshot'=>['code'=>'complete','title'=>'آموزش + عضویت بازار','price'=>5000000,'gift'=>5000000,'training'=>true,'market'=>true],'payment_mode'=>'demo','paid_at'=>now()]);
                 foreach(AcademyLesson::where('published',true)->get() as $l)AcademyProgress::firstOrCreate(['user_id'=>$u->id,'lesson_id'=>$l->id],['completed_at'=>now()]);
-                $snapshot=AcademyQuestion::where('published',true)->get()->map(fn($q)=>$q->only(['id','prompt','options','correct_index']))->all();
+                $snapshot=\App\Services\AcademyDraw::make(AcademyQuestion::where('published',true)->get()->map(fn($q)=>$q->only(['id','code','prompt','options','correct_index']))->all());
                 $answers=[];foreach($snapshot as $q)$answers[$q['id']]=$q['correct_index'];
                 AcademyAttempt::create(['user_id'=>$u->id,'order_id'=>$order->id,'status'=>'approved','snapshot'=>$snapshot,'answers'=>$answers,'score'=>100,'pass_mark'=>70,'expires_at'=>now(),'submitted_at'=>now(),'reviewed_at'=>now(),'reviewer_id'=>$reviewer->id,'review_note'=>'داده آزمایشی از پیش تأیید شده']);
                 WalletEntry::firstOrCreate(['reference'=>'membership-gift:'.$order->id],['user_id'=>$u->id,'order_id'=>$order->id,'kind'=>'gift','amount'=>5000000,'metadata'=>['demo'=>true]]);

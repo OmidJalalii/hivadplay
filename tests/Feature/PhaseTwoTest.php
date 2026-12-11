@@ -24,6 +24,10 @@ class PhaseTwoTest extends TestCase {
     }
     private function exam(User $u,array $answers):int{
         $id=$this->actingAs($u)->postJson('/api/v1/academy/exam/start',['acknowledged'=>true])->assertOk()->json('attempt.id');
+        foreach (AcademyAttempt::findOrFail($id)->snapshot as $q) {
+            $source = AcademyQuestion::findOrFail($q['id']);
+            $answers[$q['id']] = array_search($source->options[$answers[$q['id']]], $q['options'], true);
+        }
         $this->postJson('/api/v1/academy/exam/'.$id.'/submit',['answers'=>$answers])->assertOk();
         return $id;
     }
@@ -99,12 +103,33 @@ class PhaseTwoTest extends TestCase {
         $this->postJson('/api/v1/academy/purchase',['package_id'=>$p->id,'expected_price'=>$p->price,'confirm'=>true])->assertForbidden();
         $this->assertDatabaseCount('membership_orders',0);
     }
+    public function test_draw_resumes_and_retry_prefers_fresh_published_questions():void{
+        $this->material();
+        for($i=4;$i<18;$i++)AcademyQuestion::create([
+            'code'=>'custom-'.$i,'prompt'=>'نمونه '.$i,'options'=>['الف','ب','ج','د'],
+            'correct_index'=>2,'published'=>$i<16,
+        ]);
+        $u=$this->member();$this->buy($u,$this->package(false,true));
+        $start=fn()=>$this->actingAs($u)->postJson('/api/v1/academy/exam/start',['acknowledged'=>true])->assertOk()->json('attempt');
+        $first=$start();
+        $this->assertCount(8,$first['questions']);
+        $this->assertSame($first['questions'],$start()['questions']);
+        $wrong=[];
+        foreach(AcademyAttempt::findOrFail($first['id'])->snapshot as $q){
+            $wrong[$q['id']]=($q['correct_index']+1)%4;
+        }
+        $this->postJson('/api/v1/academy/exam/'.$first['id'].'/submit',['answers'=>$wrong])->assertJsonPath('attempt.score',0);
+        $next=$start();
+        $ids=array_column(array_merge($first['questions'],$next['questions']),'id');
+        $this->assertCount(16,array_unique($ids));
+        $this->assertSame(16,AcademyQuestion::whereIn('id',$ids)->where('published',true)->count());
+    }
     public function test_question_snapshot_and_answer_secrecy():void{
         $this->material();$u=$this->member();$this->buy($u,$this->package(false,true));
         $a=$this->postJson('/api/v1/academy/exam/start',['acknowledged'=>true])->assertOk()->json('attempt');
         $this->assertArrayNotHasKey('correct_index',$a['questions'][0]);
         $this->assertArrayNotHasKey('snapshot',$a);
-        $original=$this->correctAnswers();$q=AcademyQuestion::first();$q->update(['correct_index'=>3]);
+        $original=array_column(AcademyAttempt::findOrFail($a['id'])->snapshot,'correct_index','id');$q=AcademyQuestion::first();$q->update(['correct_index'=>3]);
         $this->postJson('/api/v1/academy/exam/'.$a['id'].'/submit',['answers'=>$original])->assertJsonPath('attempt.score',100);
     }
     public function test_foreign_attempt_access_and_admin_guard():void{

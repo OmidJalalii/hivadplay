@@ -56,9 +56,13 @@ final class AcademyService {
                 $progress=$this->progress($u);
                 if(!$progress['total']||$progress['completed']!==$progress['total'])$this->fail('ابتدا همه درس‌های منتشرشده را تکمیل کنید.');
             }
-            $questions=AcademyQuestion::where('published',true)->orderBy('id')->limit(100)->get();
+            $questions=AcademyQuestion::where('published',true)->get();
             if($questions->count()<3)$this->fail('آزمون هنوز آماده نیست.');
-            $snapshot=$questions->map(fn($q)=>['id'=>$q->id,'prompt'=>$q->prompt,'options'=>$q->options,'correct_index'=>$q->correct_index])->values()->all();
+            $last = AcademyAttempt::where('user_id',$u->id)->latest('id')->first();
+            $snapshot = AcademyDraw::make(
+                $questions->map(fn($q) => $q->only(['id','code','prompt','options','correct_index']))->all(),
+                $last?->snapshot ?? []
+            );
             return AcademyAttempt::create(['user_id'=>$u->id,'order_id'=>$order->id,'status'=>'in_progress','snapshot'=>$snapshot,'pass_mark'=>70,'expires_at'=>now()->addMinutes(30)]);
         });
     }

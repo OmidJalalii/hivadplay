@@ -363,3 +363,53 @@ test('compact council timeflow exposes two windows and stops at settlement',asyn
  c.phase='settle1';expect(councilTimeline(c,at(35)).percent).toBe(50);
  c.phase='final_vote';expect(councilTimeline(c,at(36)).percent).toBe(75);
 });
+
+test('merit reveal waits for approval, replays, and a real badge can be featured', async({page})=>{
+ const err=errors(page);
+ await mock(page,{verified:true});
+ let approved=false;
+ await page.route('**/api/v1/academy',r=>r.fulfill({json:{
+  lessons:[],completed_ids:[],progress:{completed:2,total:2,percent:100},
+  order:{id:41,snapshot:packages[1]},approved,market_access:approved,
+  attempt:{id:91,status:approved?'approved':'pending',score:87,pass_mark:70},gift_balance:5000000
+ }}));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/login#/academy');
+ await expect(page.getByText(/حد نصاب را کسب کردی/)).toBeVisible();
+ await expect(page.locator('dialog[open]')).toHaveCount(0);
+ approved=true;
+ await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ const win=page.locator('.merit-reveal[open]');
+ await expect(win).toContainText('۸۷ از ۱۰۰');
+ await expect(win).toContainText('سطح ۲');
+ await fit(page);
+ await page.keyboard.press('Escape');
+ await page.reload();
+ await expect(page.locator('.merit-replay')).toBeVisible();
+ await expect(win).toHaveCount(0);
+ await page.locator('.merit-replay').click();
+ await win.getByRole('button',{name:'متوجه شدم'}).click();
+ await page.goto('/login#/club');
+ await page.getByRole('button',{name:'نمایش در خانه'}).click();
+ await page.goto('/login#/dashboard');
+ await expect(page.locator('.featured-rank')).toContainText('شایستگی');
+ await expect(win).toHaveCount(0);
+ await fit(page);expect(err).toEqual([]);
+});
+test('member hero stays full bleed during entrance and after animations',async({page})=>{
+ await mock(page);
+ for(const width of [1440,768,390,320]){
+  await page.setViewportSize({width,height:860});
+  await page.goto('/login#/dashboard');
+  const hero=page.locator('.club-hero');
+  await expect(hero).toBeVisible();
+  await page.evaluate(()=>document.getAnimations().forEach(a=>{if(a.effect.getTiming().iterations===1)a.finish()}));
+  const result=await hero.evaluate(el=>{
+   const art=el.querySelector('.hp-home-art'),img=art.querySelector('img');
+   return [Math.abs(art.getBoundingClientRect().left-el.getBoundingClientRect().left),getComputedStyle(img).animationName,getComputedStyle(el,'::after').animationName];
+  });
+  expect(result[0]).toBeLessThan(4);
+  expect(result.slice(1)).toEqual(['none','none']);
+  await fit(page);
+ }
+});

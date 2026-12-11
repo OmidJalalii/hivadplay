@@ -11,7 +11,8 @@
 .login-visual:after{background:linear-gradient(90deg,#10111555,#101115e6 85%),linear-gradient(transparent,#1011159c),url('/play-art/player.webp') 55% center/cover}
 .login-visual :is(.orb,.art-grid){display:none}
 .club-hero{background:#141519;border-color:#ffda2233}
-.club-hero .hp-home-art{position:absolute;inset:0 auto 0 0;width:58%;mask-image:linear-gradient(90deg,black 42%,transparent)}
+.club-hero .hp-home-art{position:absolute;inset:0 auto 0 0;width:58%;overflow:hidden}
+.club-hero .hp-home-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 30%,#141519 100%)}
 .club-hero .hp-home-art img{width:100%;height:100%;max-height:none;object-fit:cover;mask-image:none;animation:none;position:absolute;inset:0}
 .content{--scene:url('/play-art/light.webp')}
 .content[data-screen=market],.content[data-screen=portfolio]{--scene:url('/play-art/island.webp')}
@@ -22,7 +23,8 @@
 }
 @media(max-width:760px){
  .club-hero{display:flex;flex-direction:column-reverse}
- .club-hero .hp-home-art{position:relative;width:calc(100% + 40px);height:190px;align-self:center;margin:-26px 0 -22px;mask-image:linear-gradient(black 55%,transparent)}
+ .club-hero .hp-home-art{position:relative;width:calc(100% + 40px);height:190px;align-self:center;margin:-26px 0 -22px}
+ .club-hero .hp-home-art:after{background:linear-gradient(transparent 46%,#141519)}
  .club-hero .hp-home-art img{object-position:50% 42%}
  .content :is(.page-intro,.academy-entry-head,.production-intro,.hp-hero.compact,.academy-banner,.ops-heading,.hero){background:linear-gradient(#111216ae,#141519fa),var(--scene) center/cover}
 }
@@ -30,7 +32,7 @@
  .app-shell :is(.nav-item,.play-header a,.btn,.game-card,.hp-game-tile,.module-card,.package-card,.hp-quick-grid a){transition:border-color .22s,box-shadow .22s,translate .22s}
  .app-shell :is(.nav-item,.play-header a,.play-bottom-nav a) svg{transition:transform .2s}
  .app-shell :is(.nav-item,.play-header a,.play-bottom-nav a):hover svg{transform:scale(1.12) rotate(-6deg)}
- .login-card,.visual-inner,.content>.member-experience{animation:hp-reveal-in .42s ease-out}
+ .login-card,.visual-inner,.content>.member-experience:not(.member-home){animation:hp-reveal-in .42s ease-out}
  @media(hover:hover){
   .app-shell :is(.btn.primary,.game-card,.hp-game-tile,.module-card,.package-card,.hp-quick-grid a):hover{translate:0 -3px;border-color:#ffda2277;box-shadow:0 9px 26px #ffcc0014}
  }
