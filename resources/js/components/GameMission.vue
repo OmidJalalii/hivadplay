@@ -3,7 +3,7 @@ import {computed} from 'vue';
 import {Flag,CheckCircle2,Clock3,LockKeyhole,ArrowLeft,Compass} from 'lucide-vue-next';
 import {fa,dateFa} from '../api';
 import {missionTimer} from '../memberJourney';
-const props=defineProps({mission:{type:Object,required:true},journey:Object,clock:Number,compact:Boolean});
+const props=defineProps({mission:{type:Object,required:true},journey:Object,clock:Number,compact:Boolean,hideTimer:Boolean});
 const emit=defineEmits(['proceed']);
 const labels={published:'معرفی بازی',market_finished:'پایان ثبت مشارکت',funding:'بودجه لازم برای ساخت',members:'تعداد اعضای لازم',distribution:'رعایت سقف مشارکت هر عضو',roadmap:'برنامه ساخت بازی'};
 const hints={published:'بازی در فهرست بازی‌ها قرار گرفته است.',market_finished:'مهلت ثبت مشارکت تمام شود یا ظرفیت بازی پر شود.',funding:'حداقل بودجه تعیین‌شده برای شروع ساخت فراهم شود.',members:'تعداد اعضای تأییدشده به حداقل لازم برسد.',distribution:'مبلغ هیچ عضو از سقف مجاز مشارکت در بازی بیشتر نباشد.',roadmap:'مراحل ساخت بازی مشخص شده باشند.'};
@@ -24,12 +24,12 @@ const done=computed(()=>checks.value.filter(([,v])=>v).length);
 <section class="panel game-mission" :data-tone="mission.tone" aria-label="مأموریت فعلی بازی">
  <div class="gm-top"><span class="gm-symbol"><component :is="mission.tone==='success'?CheckCircle2:mission.tone==='blocked'?LockKeyhole:mission.tone==='action'?Flag:Compass" :size="30" :stroke-width="1.5"/></span><div><small class="hp-kicker">مأموریت فعلی شما</small><h2>{{mission.title}}</h2></div><span class="gm-state"><span></span>{{mission.tone==='action'?'نوبت شماست':mission.tone==='blocked'?'در انتظار بررسی':mission.tone==='success'?'ثبت شده':'منتظر هستیم'}}</span></div>
  <p class="gm-doing">{{mission.doing}}</p>
- <section v-if="timer" class="gm-deadline gm-countdown" aria-label="زمان پایان مهلت فعلی">
+ <section v-if="timer&&!hideTimer" class="gm-deadline gm-countdown" aria-label="زمان پایان مهلت فعلی">
   <header class="gm-count-head"><Clock3 :size="21"/><div><h3>{{timer.title}}</h3><p>{{timer.meaning}}</p></div></header>
   <div class="gm-count-grid" role="timer" aria-live="off"><div v-for="[label,value] in units" :key="label" class="gm-count-unit"><b>{{digits(value)}}</b><small>{{label}}</small></div></div>
   <div class="gm-count-end"><span>پایان مهلت: <b>{{dateFa(mission.deadline)}}</b> <small>(به وقت ایران)</small></span><p>{{timer.returnHint}}</p></div>
  </section>
- <div v-else-if="!compact" class="gm-no-deadline"><Clock3 :size="19"/><div><b>زمان بعدی هنوز مشخص نشده است</b><small>به محض تعیین مهلت جدید، زمان آن در همین صفحه نمایش داده می‌شود. برای دیدن وضعیت جدید، بعداً به بازی سر بزنید.</small></div></div>
+ <div v-else-if="!compact&&!hideTimer" class="gm-no-deadline"><Clock3 :size="19"/><div><b>زمان بعدی هنوز مشخص نشده است</b><small>به محض تعیین مهلت جدید، زمان آن در همین صفحه نمایش داده می‌شود. برای دیدن وضعیت جدید، بعداً به بازی سر بزنید.</small></div></div>
  <section v-if="checks.length" class="gm-checks" aria-label="شرایط شروع ساخت">
   <div class="hp-subnav"><div><h3>برای شروع ساخت چه چیزهایی لازم است؟</h3><small>با آماده شدن هر مورد، علامت تیک آن روشن می‌شود.</small></div><b class="gm-check-score">{{fa(done)}} از {{fa(checks.length)}} آماده</b></div>
   <div class="gm-check-progress hp-progress" role="progressbar" aria-label="شرایط آماده شروع ساخت" :aria-valuemin="0" :aria-valuemax="checks.length" :aria-valuenow="done"><i :style="{width:100*done/checks.length+'%'}"></i></div>

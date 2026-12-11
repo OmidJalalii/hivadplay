@@ -231,7 +231,8 @@ test('member vote is saved with one click and public support is not shown during
  await mock(page,{verified:true});const err=errors(page);
  const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0;
  const stage={id:300,position:3,title:'انتخاب داستان',description:'نمونه',status:'voting',rules:{decision:true},membership:{status:'active'},options:[{id:1,title:'داستان اول',description:'مسیر اول',approved:true,cost:1000000},{id:2,title:'داستان دوم',description:'مسیر دوم',approved:true,cost:1000000}]};
- const data=()=>({phase,status:'running',windows:Array(6).fill(deadline),own_stake:2000000,own_vote:own,own_weight:12,own_requests:[],public_support:phase==='final_vote'?{}:own===2?{1:40,2:60}:{1:60,2:40},runoff_options:[],seat_count:8,paused:false,demo:true,result:null});
+ const start='2098-12-28T00:00:00Z';const windows=[24,36,48,60,84,96].map(h=>new Date(Date.parse(start)+h*3600000).toISOString());
+ const data=()=>({phase,status:'running',starts_at:start,windows,own_stake:2000000,own_vote:own,own_weight:12,own_requests:[],public_support:phase==='final_vote'?{}:own===2?{1:40,2:60}:{1:60,2:40},runoff_options:[],seat_count:8,paused:false,demo:true,result:null});
  await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[{id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب داستان'}],stages:[stage],journey:{member_access:true,demo:true,own_amount:2000000,council:{phase,deadline,has_seat:true,voted:!!own}}}]}}));
  await page.route('**/api/v1/stages/300/council',route=>route.fulfill({json:{council:data()}}));
  await page.route('**/api/v1/stages/300/council/vote',route=>{posts++;own=route.request().postDataJSON().option_id;return route.fulfill({json:{council:data()}})});
@@ -247,6 +248,11 @@ test('member vote is saved with one click and public support is not shown during
  await option.getByRole('button',{name:'انتخاب این گزینه'}).click();
  await expect(option.getByRole('button',{name:'انتخاب شما'})).toHaveAttribute('aria-pressed','true');
  await expect(option.locator('.vote-support strong')).toHaveText('۶۰٪');expect(posts).toBe(1);
+ await expect(page.locator('.council-timeflow')).toBeVisible();
+ await expect(page.locator('.ct-permission')).toHaveText('تغییر انتخاب باز است');
+ const first=page.locator('.council-option').filter({hasText:'داستان اول'});
+ await first.getByRole('button',{name:'انتخاب این گزینه'}).click();
+ await expect(first.getByRole('button',{name:'انتخاب شما'})).toBeVisible();expect(posts).toBe(2);
  phase='final_vote';await page.locator('.hp-subnav button[aria-label="به‌روزرسانی"]').first().click();
  await expect(page.locator('.vote-support')).toHaveCount(0);
  await expect(page.locator('.chat-vote-choice').first()).toHaveText('رأی محرمانه');
@@ -267,4 +273,19 @@ test('roadmap folds after five seconds, manual expansion stays and preparation s
  await toggle.click();await page.clock.runFor(6000);await expect(toggle).toHaveAttribute('aria-expanded','true');
  stage.status='preparation';await page.reload();await expect(toggle).toHaveAttribute('aria-expanded','true');
  await page.clock.runFor(6000);await expect(toggle).toHaveAttribute('aria-expanded','true');
+});
+
+test('council timeflow respects real window lengths and settlement barriers',async()=>{
+ const {councilTimeline}=await import('../../resources/js/councilTimeline.js');
+ const start=Date.parse('2026-01-01T00:00:00Z');
+ const c={starts_at:new Date(start).toISOString(),windows:[24,36,48,60,84,96].map(h=>new Date(start+h*3600000).toISOString()),phase:'discussion1'};
+ const at=h=>start+h*3600000;
+ expect(councilTimeline(c,at(12)).percent).toBe(12.5);
+ expect(councilTimeline(c,at(40)).percent).toBe(25);
+ c.phase='settle1';expect(councilTimeline(c,at(80)).percent).toBe(37.5);
+ expect(councilTimeline(c,at(80)).steps[2].state).toBe('future');
+ c.phase='discussion2';expect(councilTimeline(c,at(42)).percent).toBe(43.75);
+ c.phase='final_due';expect(councilTimeline(c,at(100)).percent).toBe(100);
+ c.phase='blocked';expect(councilTimeline(c,at(100)).percent).toBeNull();
+ expect(councilTimeline({...c,starts_at:null},at(100))).toBeNull();
 });

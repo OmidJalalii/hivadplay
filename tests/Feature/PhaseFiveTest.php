@@ -36,4 +36,18 @@ class PhaseFiveTest extends TestCase {
  public function test_low_vote_turnout_blocks_result():void {
   [$a,$p,$s,$users,$options]=$this->setupCouncil();$this->postAs($users[0],$s,'vote',['option_id'=>$options[0]])->assertOk();$this->travel(97)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->postAs($a,$s,'settle')->assertOk();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.phase','blocked');$this->assertSame('blocked',$s->fresh()->status);
  }
+ public function test_member_can_revise_choice_repeatedly_in_open_windows_only():void{
+  [$a,$p,$s,$users,$options]=$this->setupCouncil();$u=$users[0];
+  foreach([0,1,2,0] as $i)$this->postAs($u,$s,'vote',['option_id'=>$options[$i]])->assertOk()->assertJsonPath('council.own_vote',$options[$i]);
+  $this->assertDatabaseCount('council_ballots',1);
+  $this->travel(25)->hours();$this->postAs($u,$s,'vote',['option_id'=>$options[1]])->assertOk();
+  $this->travel(12)->hours();$this->postAs($u,$s,'vote',['option_id'=>$options[2]])->assertUnprocessable();
+  $this->postAs($a,$s,'settle')->assertOk();$this->postAs($u,$s,'vote',['option_id'=>$options[2]])->assertOk();
+  $this->travel(24)->hours();$this->postAs($a,$s,'settle')->assertOk();
+  $this->travel(24)->hours();$this->postAs($u,$s,'vote',['option_id'=>$options[0]])->assertOk()->assertJsonPath('council.phase','final_vote');
+  $this->postAs($u,$s,'vote',['option_id'=>$options[1]])->assertOk()->assertJsonPath('council.own_vote',$options[1]);
+  $this->travel(12)->hours();$this->postAs($u,$s,'vote',['option_id'=>$options[2]])->assertUnprocessable();
+  $this->assertDatabaseHas('council_ballots',['user_id'=>$u->id,'stage_option_id'=>$options[1],'round'=>1]);
+ }
+
 }

@@ -57,7 +57,7 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
    </nav>
    <div v-show="!started||tab!=='progress'" class="game-social-layout" :class="{'with-chat':chatStage&&tab==='mission'}">
    <div v-show="!started||tab==='mission'" class="game-view-content">
-   <GameMission :mission="mission" :journey="project.journey" :clock="clock" :compact="started" @proceed="proceed"/>
+   <GameMission :mission="mission" :journey="project.journey" :clock="clock" :compact="started" :hide-timer="stage?.status==='voting'&&!!project.journey?.council&&project.journey?.member_access" @proceed="proceed"/>
    <button v-if="chatStage&&stage?.rules?.decision" type="button" class="game-chat-link" @click="tab='chat'"><MessagesSquare :size="23"/><span><b>گفتگو با اعضای بازی</b><small>نظرها را بخوانید و در زمان مجاز گفتگو کنید.</small></span><ArrowLeft :size="18"/></button>
    <p v-else-if="started&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
    <template v-if="stage">
