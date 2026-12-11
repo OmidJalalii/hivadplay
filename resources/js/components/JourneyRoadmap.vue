@@ -16,7 +16,7 @@ function cancelCollapse(){if(collapseTimer!==null)clearTimeout(collapseTimer);co
 function scheduleCollapse(){
  cancelCollapse();
  if(manual.value)return;
- expanded.value=true;
+ expanded.value=!window.matchMedia('(max-width: 760px)').matches;
  if(autoCollapse.value&&!props.hidden)collapseTimer=setTimeout(()=>{collapseTimer=null;if(!manual.value&&autoCollapse.value&&!props.hidden)expanded.value=false;},5000);
 }
 function toggle(){cancelCollapse();manual.value=true;expanded.value=!expanded.value;}
@@ -36,7 +36,7 @@ onBeforeUnmount(cancelCollapse);
   </li>
  </ol>
  </div></div>
- <div v-if="focus" class="jr-focus" :data-state="focus.state"><Flag :size="22"/><div><small>{{focus.state==='current'?'شما اینجا هستید':'گام بعدی، هنوز باز نشده است'}} · سطح {{fa(focus.position)}}</small><h4>{{focus.title}}</h4><p v-if="expanded&&focus.description">{{focus.description}}</p><p v-else-if="expanded&&focus.state==='next'">بعد از آماده شدن شرایط، مدیر این مرحله را باز می‌کند.</p></div></div>
+ <div v-if="focus" class="jr-focus" :data-state="focus.state"><Flag :size="22"/><div><small>{{focus.state==='current'?'شما اینجا هستید':'گام بعدی، هنوز باز نشده است'}} · سطح {{fa(focus.position)}}</small><h4>{{focus.title}}</h4><p v-if="expanded&&focus.description">{{focus.description}}</p><p v-else-if="expanded&&focus.state==='next'">پس از آماده شدن شرایط، مرحله باز می‌شود.</p></div></div>
  <div v-else-if="build.length&&done===build.length" class="jr-focus"><Trophy :size="22"/><div><b>همه مراحل ساخت ثبت‌شده تمام شده‌اند.</b></div></div>
  <div class="jr-progress"><span>پیشرفت ساخت (از سطح ۳)</span><b>{{fa(Math.round(100*done/Math.max(1,build.length)))}}٪</b></div>
  <div class="hp-progress" role="progressbar" aria-label="پیشرفت مراحل ساخت" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="Math.round(100*done/Math.max(1,build.length))"><i :style="{width:100*done/Math.max(1,build.length)+'%'}"></i></div>

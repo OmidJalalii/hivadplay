@@ -4,7 +4,7 @@ import {MessageCircle,Send,Reply,ThumbsUp,ThumbsDown,Flag,X,Users,ChevronDown,Re
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
 import {openStageChatSocket} from '../stageChatSocket';
-const props=defineProps({stage:{type:Object,required:true},embedded:Boolean,active:Boolean,refreshToken:String,focused:Boolean});const emit=defineEmits(['auth-error']);
+const props=defineProps({stage:{type:Object,required:true},embedded:Boolean,active:Boolean,refreshToken:String,focused:Boolean,title:{type:String,default:'گفتگوی اعضا'}});const emit=defineEmits(['auth-error']);
 const opened=ref(false),data=ref(null),messages=ref([]),draft=ref(''),reply=ref(null),error=ref(''),busy=ref(false),live=ref(false),older=ref(false),reporting=ref(null),reason=ref(''),notice=ref(''),list=ref(null),historyBefore=ref(null);
 let stopSocket=null,poller=null,refreshTimer=null,disposed=false,sequence=0,key=requestKey(),socketKey='';
 const base=computed(()=>'/stages/'+props.stage.id+'/chat');
@@ -58,10 +58,10 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
 <template>
  <section class="stage-chat" :class="{'social-chat':embedded,'chat-fullscreen':focused}">
   <button v-if="!embedded" type="button" class="stage-chat-toggle" :aria-expanded="opened" @click="toggle"><span class="stage-chat-symbol"><MessageCircle :size="23"/></span><span><b>اتاق هم‌فکری</b><small>گفت‌وگو درباره همین مرحله</small></span><ChevronDown :size="20" :class="{rotated:opened}"/></button>
-  <header v-else class="game-chat-header"><span class="social-chat-emblem"><MessageCircle :size="25"/></span><div><h3>گفتگوی اعضا</h3><small>درباره {{stage.title}}</small></div><span class="social-chat-live" :data-live="live"><i></i>{{live?'زنده':'فعال'}}</span></header>
+  <header v-else class="game-chat-header"><span class="social-chat-emblem"><MessageCircle :size="25"/></span><div><h3>{{title}}</h3><small>درباره {{stage.title}}</small></div><span class="social-chat-live" :data-live="live"><i></i>{{live?'زنده':'فعال'}}</span></header>
   <div v-if="opened" class="stage-chat-body">
    <div class="stage-chat-status"><span>{{phaseLabel}}</span><small><Wifi :size="13"/> {{live?'اتصال زنده':'به‌روزرسانی خودکار'}}</small><button type="button" class="icon-btn" aria-label="به‌روزرسانی گفتگو" @click="load()"><RefreshCw :size="17"/></button></div>
-   <p v-if="data&&!data.can_write" class="hp-note">در حال حاضر فقط خواندن پیام‌ها ممکن است. ارسال پیام در نوبت گفت‌وگو برای اعضای مجاز باز می‌شود.</p>
+   <p v-if="data&&!data.can_write" class="hp-note">ارسال پیام در نوبت گفتگو باز می‌شود.</p>
    <div v-if="error" class="error-box" role="alert">{{error}}</div><p v-if="notice" class="hp-note" role="status">{{notice}}</p>
    <div ref="list" class="chat-stream" aria-label="پیام‌های اتاق">
     <div class="chat-history-actions"><button v-if="historyBefore" class="text-btn chat-older" @click="load(null)">بازگشت به تازه‌ترین پیام‌ها</button><button v-if="older" class="text-btn chat-older" @click="load(messages[0]?.id)">پیام‌های قدیمی‌تر</button></div>
@@ -81,7 +81,7 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
     </article>
    </div>
    <form v-if="reporting" class="chat-report" @submit.prevent="submitReport"><label>دلیل گزارش<textarea v-model="reason" maxlength="500" required rows="2"/></label><div class="chat-form-actions"><button type="button" class="btn subtle" @click="reporting=null">انصراف</button><button class="btn primary" :disabled="busy||!reason.trim()">ارسال گزارش</button></div></form>
-   <form v-if="data?.can_write" class="chat-compose" @submit.prevent="send"><div v-if="reply" class="chat-reply chat-reply-select"><span>پاسخ به {{reply.author||'پیام'}}: {{reply.body?.slice(0,70)}}</span><button type="button" class="icon-btn" aria-label="لغو پاسخ" @click="reply=null;key=requestKey()"><X :size="17"/></button></div><div class="chat-compose-row"><textarea v-model="draft" @input="onDraft" rows="2" maxlength="2000" placeholder="نظرت را درباره این مرحله بنویس..." aria-label="متن پیام"/><button class="btn primary" :disabled="busy||!draft.trim()" aria-label="ارسال پیام"><Send :size="20"/></button></div></form>
+   <form v-if="data?.can_write" class="chat-compose" @submit.prevent="send"><div v-if="reply" class="chat-reply chat-reply-select"><span>پاسخ به {{reply.author||'پیام'}}: {{reply.body?.slice(0,70)}}</span><button type="button" class="icon-btn" aria-label="لغو پاسخ" @click="reply=null;key=requestKey()"><X :size="17"/></button></div><div class="chat-compose-row"><textarea v-model="draft" @input="onDraft" rows="2" dir="auto" maxlength="2000" placeholder="نظرت را بنویس…" aria-label="متن پیام"/><button class="btn primary" :disabled="busy||!draft.trim()" aria-label="ارسال پیام"><Send :size="20"/></button></div></form>
    <details v-if="data?.circles?.length" class="chat-circles"><summary><Users :size="17"/> گروه‌های هم‌فکری اختیاری</summary><p class="hp-note">این گروه‌ها فقط برای گفت‌وگو درباره گزینه‌ها هستند. عضویت در گروه شما را مجبور به رأی دادن یا پرداخت پول نمی‌کند و قدرت رأی را تغییر نمی‌دهد.</p><div v-for="c in data.circles" :key="c.id" class="chat-circle-row"><div><b>{{c.title}}</b><small>{{fa(c.members)}} عضو</small></div><button v-if="data.can_circle" type="button" class="btn subtle" :disabled="busy" @click="circle(c.id)">{{data.my_circle===c.id?'خروج از گروه':'هم‌فکری'}}</button></div></details>
    <p v-if="data?.helpful_received" class="hp-note chat-credit"><ThumbsUp :size="12"/> {{fa(data.helpful_received)}} پسند دریافت‌شده · بدون اثر مالی یا رأی</p>
   </div>

@@ -215,8 +215,12 @@ test('active game has a focused mission and opens chat directly without council 
  await page.goto('/login#/stages?project=102');
  await expect(page.locator('.game-view-tabs button')).toHaveCount(3);
  await expect(page.locator('.game-mission')).toBeVisible();await expect(page.locator('.project-finance')).toBeHidden();
- await expect(page.locator('.stage-chat-body')).toBeVisible();
- const chat=page.getByRole('button',{name:'گفتگوی اعضا',exact:true});await expect(chat).toBeEnabled();await chat.click();
+ await expect(page.locator('.stage-chat-body')).toHaveCount(0);
+ await expect(page.locator('.journey-roadmap .jr-toggle')).toHaveAttribute('aria-expanded','false');
+ await page.getByRole('button',{name:'راهنما: درصد مشارکت یعنی چه؟'}).click();
+ await expect(page.locator('.context-help-bubble')).toContainText('نه درصد مالکیت');
+ await page.getByRole('button',{name:'متوجه شدم'}).click();
+ const chat=page.getByRole('button',{name:'معارفه',exact:true});await expect(chat).toBeEnabled();await chat.click();
  await expect(page.locator('.stage-chat-body')).toBeVisible();await expect(page.locator('.chat-empty')).toBeVisible();
  await expect(page.locator('.chat-compose')).toHaveCount(0);await expect(page.locator('.game-mission')).toBeHidden();
  await expect(page.locator('.game-chat-focus')).toBeVisible();

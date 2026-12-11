@@ -107,6 +107,7 @@ final class StageService {
  public function close(User $admin,int $id):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){
    if($s->status!=='admission'||$s->gate_close_at?->isFuture()||$p->paused)$this->fail('مهلت ورود هنوز پایان نیافته یا پروژه متوقف است.');
+   $this->enrollFirst($admin,$p,$s);
    $owners=$this->owners($this->positions($p));$active=$s->memberships()->where('status','active')->pluck('user_id');$qualified=$this->activeOwners($owners)->intersect($active);$amounts=$owners->only($qualified->all());
    if($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent){$s->update(['status'=>'blocked']);$this->audit($admin,'gate_blocked',$s,['active'=>$qualified->count()]);return $s;}
    $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']);$this->audit($admin,'gate_closed',$s,['active'=>$qualified->count()]);return $s;

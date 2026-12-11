@@ -3,8 +3,9 @@ import {ref,onMounted,onBeforeUnmount} from 'vue';
 import {Bell,X,Check,Settings2,RefreshCw,ArrowLeft} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 const emit=defineEmits(['auth-error']);const open=ref(false),data=ref(null),count=ref(0),error=ref(''),busy=ref(false),settings=ref(false),preferences=ref({reminders:true,reports:true}),page=ref(1);
-let timer,stopped=false;
-async function load(sync=false){if(busy.value||stopped)return;busy.value=true;try{if(sync){const s=await api('/notifications/sync','POST',{});if(!stopped)count.value=s.unread;}if(open.value){const r=await api('/notifications?page='+page.value);if(!stopped){data.value=r;count.value=r.unread;if(!settings.value)preferences.value={...r.preferences};}}error.value='';}catch(e){if(!stopped){error.value=e.message;emit('auth-error',e);}}finally{busy.value=false;}}
+let timer,stopped=false,nextSync=0;
+async function syncNotices(){if(Date.now()<nextSync)return;nextSync=Date.now()+30000;try{const s=await api('/notifications/sync','POST',{});if(!stopped)count.value=s.unread;}catch(e){if(e.status!==429)throw e;nextSync=Date.now()+Math.max(60,e.retryAfter||60)*1000;}}
+async function load(sync=false){if(busy.value||stopped)return;busy.value=true;try{if(sync)await syncNotices();if(open.value){const r=await api('/notifications?page='+page.value);if(!stopped){data.value=r;count.value=r.unread;if(!settings.value)preferences.value={...r.preferences};}}error.value='';}catch(e){if(!stopped){error.value=e.message;emit('auth-error',e);}}finally{busy.value=false;}}
 function toggle(){open.value=!open.value;if(open.value){page.value=1;load(true);}else settings.value=false;}
 function refresh(){if(!document.hidden)load(true);}
 async function mark(id){if(busy.value)return;try{await api(id?'/notifications/'+id+'/read':'/notifications/read-all','POST',{});await load(false);}catch(e){error.value=e.message;emit('auth-error',e);}}

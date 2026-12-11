@@ -47,10 +47,11 @@ export function gameMission(project,stage,now=Date.now()){
  const name='مرحله '+stage.position+' · '+stage.title,active=stage.membership?.status==='active';
  const allowed=j.member_access&&j.demo;
  switch(stage.status){
-  case 'preparation':return out('در حال آماده‌سازی مرحله',name+'؛ تیم در حال آماده‌کردن مسیر است.',future(stage.rest_until)?'تیم باید آماده‌سازی را تمام کند و مدیر گزینه‌ها را تأیید کند.':'مدیر باید گزینه‌ها را تأیید کند و اجازه ورود اعضا را بدهد.','فعلاً کاری لازم نیست انجام دهید.','باز شدن ورود به مرحله',{deadline:future(stage.rest_until)?stage.rest_until:null,deadlineKind:'preparation'});
+  case 'preparation':return out('در حال آماده‌سازی مرحله',name+'؛ تیم در حال آماده‌کردن مسیر است.',future(stage.rest_until)?'تیم باید آماده‌سازی را تمام کند و مدیر گزینه‌ها را تأیید کند.':'پس از تأیید گزینه‌ها، ورود در زمان مقرر باز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن ورود به مرحله',{deadline:future(stage.rest_until)?stage.rest_until:null,deadlineKind:'preparation'});
   case 'admission':
-   if(!future(stage.gate_close_at))return out('مهلت ورود تمام شده است',name,'مدیر بررسی می‌کند که تعداد اعضای واردشده و مبالغ مشارکت آن‌ها شرایط لازم را دارد یا نه.','فعلاً کاری لازم نیست انجام دهید.','آغاز شورا یا اعلام وضعیت مرحله');
+   if(!future(stage.gate_close_at))return out('مهلت ورود تمام شده است',name,'شرایط اعضا و مبالغ مشارکت بررسی می‌شود.','فعلاً کاری لازم نیست انجام دهید.','آغاز شورا یا اعلام وضعیت مرحله');
    if(active)return out('ورود شما تأیید شد',name,'پس از پایان مهلت، شرایط اعضا خودکار بررسی می‌شود.','ورود شما ثبت شده؛ اقدامی لازم نیست.','آغاز شورا یا اجرای مرحله',{deadline:stage.gate_close_at,deadlineKind:'admission',tone:'success'});
+   if(Number(stage.position)===3&&Number(stage.rules?.entry_min)===0)return out('ورود خودکار',name,'شرایط عضویت در حال بررسی است.','نیازی به تأیید شما نیست.','آغاز شورا',{deadline:stage.gate_close_at,deadlineKind:'admission'});
    if(allowed&&stage.quote?.allowed)return out('ورود به مرحله باز است',name,'اعضا تا پایان مهلت تصمیم می‌گیرند وارد این مرحله شوند یا نه.','در صورت تمایل شرایط ورود را بررسی و تأیید کنید.','بررسی ورود شما',{deadline:stage.gate_close_at,deadlineKind:'admission',tone:'action',target:'entry',cta:'بررسی شرایط ورود'});
    return out('در حال مشاهده مرحله',name,'پایان ورود و بررسی شرایط.','ورود برای حساب شما در شرایط فعلی فعال نیست.','مشاهده وضعیت بعدی',{deadline:stage.gate_close_at,deadlineKind:'admission'});
   case 'awaiting_vote':return out('رأی‌گیری هنوز شروع نشده است',name,'با آماده بودن شرایط، رأی‌گیری خودکار آغاز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن رأی‌گیری');
@@ -58,7 +59,7 @@ export function gameMission(project,stage,now=Date.now()){
    const c=j.council;if(!c)return out('شورای بازی در جریان است',name,'دریافت وضعیت شورای ثبت‌شده.','اگر دسترسی شورا ندارید، مسیر بازی را دنبال کنید.','اعلام نتیجه شورا');
    const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'بررسی و رأی · پنجره اول',discussion2:'گفت‌وگو و بررسی دوباره',capital2:'بررسی و رأی · پنجره دوم',locked_discussion:'گفت‌وگوی نهایی',final_vote:'رأی نهایی محرمانه',runoff:'دور دوم رأی‌گیری'};
    const live=!!labels[c.phase]&&future(c.deadline);
-   if(!live){const wait={settle1:'بررسی درخواست‌های افزایش مشارکت اول',settle2:'بررسی درخواست‌های افزایش مشارکت دوم',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff_due:'در انتظار اعلام نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ منتظر تصمیم نهایی هستیم'}[c.phase]||'اعلام وضعیت بعدی شورا';return out(wait,name,'اقدام و ثبت نتیجه توسط مدیریت.','فعلاً کاری لازم نیست انجام دهید.','به‌روزرسانی وضعیت شورا');}
+   if(!live){const wait={settle1:'بررسی درخواست‌های افزایش مشارکت اول',settle2:'بررسی درخواست‌های افزایش مشارکت دوم',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff_due:'در انتظار اعلام نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ منتظر تصمیم نهایی هستیم'}[c.phase]||'اعلام وضعیت بعدی شورا';return out(wait,name,'بررسی شرایط و ثبت نتیجه؛ موارد استثنایی با مدیریت.','فعلاً کاری لازم نیست انجام دهید.','به‌روزرسانی وضعیت شورا');}
    const can=allowed&&c.has_seat;
    return out(labels[c.phase],name,'این نوبت رأی‌گیری باید تمام شود تا مرحله بعد مشخص شود.',
     can?(c.voted?'انتخاب شما ثبت شده؛ تا پایان فرصت مجاز می‌توانید آن را تغییر دهید.':'در صورت تمایل گزینه‌ها را بررسی و رأی خود را ثبت کنید.'):'شما در حال مشاهده شورا هستید؛ ثبت رأی برای حساب شما فعال نیست.',
