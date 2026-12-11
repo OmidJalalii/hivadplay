@@ -261,7 +261,15 @@ test('member vote is saved with one click and public support is not shown during
  await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو دوم',exact:true}).click();await expect(page.locator('.chat-vote-choice')).toHaveText('انتخاب نکرده');await page.getByRole('button',{name:'بستن راهنما'}).click();
  await expect(page.locator('.chat-actions').first()).not.toContainText('مفید');
  await expect(option.locator('.vote-support strong')).toHaveText('۴۰٪');
- await option.getByRole('button',{name:'انتخاب این گزینه'}).click();
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('.game-view-tabs button').nth(1).click();
+ const ballot=page.locator('.stage-chat-body details').filter({hasText:'رأی من'});
+ await ballot.locator('summary').click();
+ await ballot.getByRole('button',{name:'داستان دوم'}).click();
+ await expect(ballot.locator('summary')).toContainText('داستان دوم');
+ await fit(page);
+ await page.getByRole('button',{name:'بازگشت به مأموریت'}).click();
+ await page.setViewportSize({width:1440,height:900});
  await expect(option.getByRole('button',{name:'انتخاب شما'})).toHaveAttribute('aria-pressed','true');
  await expect(option.locator('.vote-support strong')).toHaveText('۶۰٪');expect(posts).toBe(1);
  await expect(page.locator('.council-timeflow')).toBeVisible();
@@ -515,5 +523,22 @@ test('playtest submits feedback and tracks a reply on mobile',async({page})=>{
  await page.locator('.lab-box textarea').fill('خطای ذخیره بازی');
  await page.getByRole('button',{name:'ارسال بازخورد'}).click();
  await expect(page.locator('.lab-box')).toContainText('بررسی و اصلاح شد');
+ await fit(page);
+});
+
+test('experience frames and seasonal ranking use server values',async({page})=>{
+ await mock(page,{verified:true});await page.setViewportSize({width:360,height:820});
+ const xp={grade:2,total:60,frame:1,thresholds:[0,40,100,180,300,450,650,900],weights:{lesson:10,exam:50,vote:30,peer:15,test:40},counts:{lesson:1,exam:1,vote:0,peer:0,test:0},market:true};
+ await page.route('**/experience',r=>r.fulfill({json:xp}));
+ await page.route('**/experience/frame',r=>{expect(r.request().postDataJSON()).toEqual({frame:2});return r.fulfill({json:{...xp,frame:2}})});
+ await page.route('**/experience/season',r=>r.fulfill({json:{rows:[{alias:'سازنده برتر',total:90}]}}));
+ await page.goto('/login#/club');
+ const frames=page.locator('.xp-frames button');
+ await expect(frames).toHaveCount(8);
+ await expect(frames.nth(2)).toBeDisabled();
+ await frames.nth(1).click();
+ await expect(frames.nth(1)).toHaveAttribute('aria-pressed','true');
+ await page.getByText('لیگ تجربهٔ این فصل').click();
+ await expect(page.locator('.xp-card')).toContainText('سازنده برتر');
  await fit(page);
 });

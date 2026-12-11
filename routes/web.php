@@ -102,6 +102,9 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/projects/{project}/reports/{report}/media',[ProductionReportController::class,'upload'])->whereNumber('project')->whereNumber('report')->middleware('throttle:20,1');
             Route::delete('/projects/{project}/reports/{report}/media/{media}',[ProductionReportController::class,'deleteMedia'])->whereNumber('project')->whereNumber('report')->whereNumber('media');
         });
+        Route::get('/experience',[\App\Http\Controllers\ExperienceController::class,'show']);
+        Route::put('/experience/frame',[\App\Http\Controllers\ExperienceController::class,'frame']);
+        Route::get('/experience/season',[\App\Http\Controllers\ExperienceController::class,'season'])->middleware('throttle:20,1');
         Route::get('/club',[ClubController::class,'personal']);
         Route::get('/club/leaderboard',[ClubController::class,'leaderboard'])->middleware('throttle:30,1');
         Route::put('/club/visibility',[ClubController::class,'visibility'])->middleware('throttle:10,1');
@@ -112,13 +115,14 @@ Route::prefix('api/v1')->group(function(){
         Route::post('/notifications/{id}/read',[MemberNoticeController::class,'mark'])->whereNumber('id');
         Route::put('/notifications/preferences',[MemberNoticeController::class,'preferences']);
         Route::middleware('admin')->prefix('admin')->group(function(){
+            Route::match(['GET','PUT'],'/experience',[\App\Http\Controllers\ExperienceController::class,'settings']);
             Route::get('/club',[ClubController::class,'overview']);
             Route::get('/announcements',[MemberNoticeController::class,'targets'])->middleware('throttle:30,1');
             Route::post('/announcements/preview',[MemberNoticeController::class,'preview'])->middleware('throttle:20,1');
             Route::post('/announcements',[MemberNoticeController::class,'send'])->middleware('throttle:5,1');
             Route::get('/chat',[StageChatController::class,'adminIndex']);
             Route::post('/chat/{stage}/{message}/pin',[StageChatController::class,'pin'])->whereNumber('stage')->whereNumber('message');
-        Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
+            Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
             Route::get('/dashboard',[DashboardController::class,'admin']);
             Route::get('/operations',[AdminOperationsController::class,'index'])->middleware('throttle:30,1');
             Route::post('/demo-lab/reset',[DemoLabController::class,'reset'])->middleware('throttle:2,1');

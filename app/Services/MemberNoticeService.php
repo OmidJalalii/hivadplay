@@ -33,7 +33,7 @@ class MemberNoticeService {
    $phase=$this->council->phase($c);if(!in_array($phase,['final_vote','runoff'],true))continue;
    $key='council:'.$c->id.':'.$phase.':reminder';
    if(DB::table('council_ballots')->where(['council_id'=>$c->id,'user_id'=>$uid,'round'=>$phase==='runoff'?2:1])->exists()){
-    DB::table('member_notices')->where(['user_id'=>$uid,'event_key'=>$key])->delete();
+    DB::table('member_notices')->where(['user_id'=>$uid,'event_key'=>$key])->where('expires_at','>',now())->update(['expires_at'=>now()]);
     continue;
    }
    $end=Carbon::parse($phase==='runoff'?$c->runoff_ends_at:$c->ends_at);

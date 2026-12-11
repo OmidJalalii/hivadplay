@@ -8,7 +8,7 @@ class ClubService {
  public function __construct(private AcademyService $academy,private ProjectFinanceService $finance){}
  // Only visible messages from completed stages and distinct eligible peers count.
  // No financial amounts, vote choices, number of investments or spending enter rankings.
- private function peers(){
+ public function peers(){
   return DB::table('stage_message_reactions as r')
    ->join('stage_messages as m','m.id','=','r.stage_message_id')
    ->join('project_stages as s','s.id','=','m.project_stage_id')

@@ -1,4 +1,5 @@
 <script setup>
+import Experience from './Experience.vue';
 import MeritReveal from './MeritReveal.vue';
 import {ref,computed,onMounted} from 'vue';
 import {ArrowLeft,Gamepad2,ShieldCheck,GraduationCap,Wallet,Clock3,Compass,CheckCircle2,RefreshCw,Flag,Trophy} from 'lucide-vue-next';
@@ -38,6 +39,7 @@ onMounted(()=>{load();loadFeatured();});
   <section v-if="next" class="hp-mission club-mission"><span class="hp-prize" data-prize="target" aria-hidden="true"></span><div class="hp-mission-body"><span class="hp-kicker">قدم بعدی شما</span><h2>{{next.title}}</h2><p>{{next.desc}}</p><button class="btn primary" @click="proceed">{{next.cta}} <ArrowLeft :size="18"/></button></div></section>
   <div v-if="verified" class="hp-quick-grid"><a href="#/portfolio" class="hp-quick"><span class="hp-prize" data-prize="game" aria-hidden="true"></span><div><small>بازی‌های من</small><strong>{{portfolio?fa(portfolio.projects.length):'—'}}</strong></div><ArrowLeft :size="17"/></a><a href="#/wallet" class="hp-quick"><span class="hp-prize" data-prize="chest" aria-hidden="true"></span><div><small>هدیه باقی‌مانده</small><strong>{{fa(academy.gift_balance)}} تومان</strong></div><ArrowLeft :size="17"/></a></div>
   <details v-if="academy&&!academy.order" class="panel demo-intro"><summary>هیواد پلی چطور کار می‌کند؟</summary><div class="demo-steps"><div><span>۱</span><div><b>آموزش و ارزیابی</b><small>با قواعد ساخت و ریسک‌ها آشنا شو.</small></div></div><div><span>۲</span><div><b>کشف و انتخاب بازی</b><small>پس از تأیید، فرصت‌ها و شرایط هر بازی را ببین.</small></div></div><div><span>۳</span><div><b>همراهی در ساخت</b><small>در مراحل مجاز نظر بده و گزارش تیم را دنبال کن.</small></div></div></div><p class="hp-note">مشارکت اختیاری است؛ نتیجه اقتصادی تضمین نمی‌شود.</p></details>
+  <Experience compact :member-id="memberId"/>
   <a href="#/club" class="club-home-link"><span class="hp-prize" data-prize="cup" aria-hidden="true"></span><div><b>تالار دستاوردهای من</b>
    <small v-if="fresh.length" class="new-trophy">نشان تازه · {{fresh.map(b=>b.title).join('، ')}}</small>
    <small v-else-if="wall.length">{{fa(collected.length)}} از {{fa(wall.length)}} نشان · {{collected.length?'نشان خانه‌ات را انتخاب کن':'شرایط دریافت نشان‌ها را ببین'}}</small>
