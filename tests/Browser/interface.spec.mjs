@@ -245,7 +245,11 @@ test('member vote is saved with one click and public support is not shown during
  await page.route('**/api/v1/stages/300/council',route=>route.fulfill({json:{council:data()}}));
  await page.route('**/api/v1/stages/300/council/vote',route=>{posts++;own=route.request().postDataJSON().option_id;return route.fulfill({json:{council:data()}})});
  await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[{id:1,author:'عضو نمونه',body:'نظر من',created_at:'2026-01-01T10:00:00Z',helpful:1,disagree:0,vote_profile:{status:phase==='final_vote'?'private':'selected',option:phase==='final_vote'?null:'داستان اول',influence:11.88}},{id:2,author:'عضو دوم',body:'هنوز تصمیم نگرفتم',created_at:'2026-01-01T10:01:00Z',helpful:0,disagree:0,vote_profile:{status:phase==='final_vote'?'private':'unselected',option:null,influence:11.88}}],has_more:false,can_write:phase!=='final_vote',can_circle:false,circles:[],helpful_received:0,socket:null}}));
- await page.setViewportSize({width:1440,height:900});await page.goto('/login#/stages?project=102');
+ await page.setViewportSize({width:390,height:844});await page.goto('/login#/stages?project=102');
+ const intro=page.locator('dialog.stage-option-show');await expect(intro).toBeVisible();await expect(intro.getByRole('heading',{name:'داستان اول'})).toBeVisible();await expect(intro).toContainText('مسیر اول');
+ await intro.getByRole('button',{name:'گزینه بعدی'}).click();await expect(intro.getByRole('heading',{name:'داستان دوم'})).toBeVisible();await expect(intro).toContainText('مسیر دوم');await expect(intro).toContainText('هزینه برآوردی');expect(posts).toBe(0);
+ await intro.getByRole('button',{name:'پایان معرفی و بررسی گزینه‌ها'}).click();await expect(intro).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'مرور معرفی گزینه‌ها'})).toBeVisible();await expect(intro).toHaveCount(0);
+ await page.getByRole('button',{name:'مرور معرفی گزینه‌ها'}).click();await expect(intro).toBeVisible();await intro.getByRole('button',{name:'فعلاً رد کردن معرفی'}).click();await expect(intro).toHaveCount(0);await fit(page);await page.setViewportSize({width:1440,height:900});
  await expect(page.locator('.stage-chat-body')).toBeVisible();
  const option=page.locator('.council-option').filter({hasText:'داستان دوم'});
  await expect(page.locator('.chat-vote-choice')).toHaveCount(0);

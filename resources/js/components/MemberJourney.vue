@@ -5,6 +5,7 @@ import {api,fa} from '../api';
 import {requestKey} from '../market';
 import {takeRequestedProject,gameMission,journeySections,journeyLevels} from '../memberJourney';
 import CouncilPanel from './CouncilPanel.vue';
+import StageOptionPresentation from './StageOptionPresentation.vue';
 import GameMission from './GameMission.vue';
 import JourneyRoadmap from './JourneyRoadmap.vue';
 import StageChat from './StageChat.vue';
@@ -14,10 +15,17 @@ import ProjectClub from './ProjectClub.vue';
 import GameSoundToggle from './GameSoundToggle.vue';
 import ContextHelp from './ContextHelp.vue';
 import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
-const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),tab=ref('mission'),chatRevision=ref(0),clock=ref(Date.now());let key=requestKey(),timer,seq=0;const attemptedBegin=new Set();const reportRequest=ref(0);
+const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),tab=ref('mission'),chatRevision=ref(0),clock=ref(Date.now());let key=requestKey(),timer,seq=0;const attemptedBegin=new Set();const reportRequest=ref(0);
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!(Number(stage.value?.position)===3&&Number(stage.value?.rules?.entry_min)===0));
 const started=computed(()=>!!project.value?.stages?.length);const chatStage=computed(()=>{if(!project.value?.journey?.member_access)return null;const s=stage.value;if(s?.rules?.decision&&['admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(s.status))return s;return [...(project.value?.stages||[])].reverse().find(x=>x.status==='completed'&&x.rules?.decision)||null;});
 const chatFocus=computed(()=>tab.value==='chat'&&!!chatStage.value);
+const presentation=ref(null),seenPresentations=new Set();
+const approvedOptions=computed(()=>(stage.value?.options||[]).filter(o=>o.approved));
+const presentationKey=computed(()=>project.value?.journey?.member_access&&!project.value.journey.paused&&stage.value?.rules?.decision&&['admission','awaiting_vote','voting'].includes(stage.value.status)&&approvedOptions.value.length?['hivadplay.options.v1',props.memberId??'member',project.value.id,stage.value.id,stage.value.created_at||''].join(':'):null);
+function hasSeen(key){try{return seenPresentations.has(key)||localStorage.getItem(key)==='seen';}catch{return seenPresentations.has(key);}}
+function openPresentation(){if(!presentationKey.value||presentation.value)return;presentation.value={key:presentationKey.value,stage:{id:stage.value.id,title:stage.value.title},options:approvedOptions.value.map(o=>({...o})),gameTitle:project.value.title};}
+function closePresentation(){const key=presentation.value?.key;if(key){seenPresentations.add(key);try{localStorage.setItem(key,'seen');}catch{}}presentation.value=null;}
+watch([presentationKey,tab],([key,t])=>{if(presentation.value&&presentation.value.key!==key)presentation.value=null;if(key&&t==='mission'&&!hasSeen(key))openPresentation();},{immediate:true,flush:'post'});
 const mobileQuery=window.matchMedia('(max-width: 1000px)'),mobile=ref(mobileQuery.matches);
 function syncMobile(){mobile.value=mobileQuery.matches;}
 const chatVisible=computed(()=>chatFocus.value||(!mobile.value&&tab.value==='mission'));
@@ -80,6 +88,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <div v-show="!started||tab!=='progress'" class="game-social-layout" :class="{'with-chat':chatStage&&tab==='mission'}">
    <div v-show="!started||tab==='mission'" class="game-view-content">
    <GameMission :mission="mission" :help-scope="'mission-'+project.id" :journey="project.journey" :clock="clock" :compact="started" :hide-timer="stage?.status==='voting'&&!!project.journey?.council&&project.journey?.member_access" @proceed="proceed"/>
+   <button v-if="presentationKey" type="button" class="btn subtle option-show-replay" @click="openPresentation">مرور معرفی گزینه‌ها <Gamepad2 :size="18"/></button>
    <button v-if="sections.reports&&mission.target!=='reports'" type="button" class="btn subtle report-shortcut" @click="openReports">مشاهده گزارش تولید <ArrowLeft :size="18"/></button>
    <button v-if="chatStage&&stage?.rules?.decision&&!mobile" type="button" class="game-chat-link" @click="tab='chat'"><MessagesSquare :size="23"/><span><b>{{chatTitle}}</b></span><ArrowLeft :size="18"/></button>
    <p v-else-if="started&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
@@ -103,6 +112,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <ProjectFinance :key="'finance-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>
    <section v-if="!sections.reports||!sections.club" class="jr-unlocks" aria-label="بخش‌هایی که بعداً باز می‌شوند"><span v-if="!sections.reports"><LockKeyhole :size="15"/> دفترچه ساخت بازی پس از انتشار اولین گزارش یا رسیدن موعد گزارش هفتگی باز می‌شود.</span><span v-if="!sections.club"><LockKeyhole :size="15"/> دستاوردهای این بازی پس از پایان اولین مرحله ساخت باز می‌شوند.</span></section>
    </div>
+   <StageOptionPresentation v-if="presentation" :key="presentation.key" :stage="presentation.stage" :options="presentation.options" :game-title="presentation.gameTitle" @finish="closePresentation"/>
   </template>
  </div>
 </template>

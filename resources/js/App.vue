@@ -173,7 +173,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <Market v-else-if="page==='market'&&isMember" @auth-error="handleAuthError"/>
     <Portfolio v-else-if="page==='portfolio'&&isMember" @auth-error="handleAuthError"/>
     <AdminMarket v-else-if="page==='admin-market'&&isAdmin" @auth-error="handleAuthError"/>
-    <MemberJourney v-else-if="page==='stages'&&isMember" @auth-error="handleAuthError"/>
+    <MemberJourney v-else-if="page==='stages'&&isMember" :member-id="user.id" @auth-error="handleAuthError"/>
     <StageWorkspace v-else-if="page==='admin-stages'&&isAdmin" :admin="true" @auth-error="handleAuthError"/><StageWorkspace v-else-if="page==='production-options'&&isProduction" production @auth-error="handleAuthError"/>
     <AdminChat v-else-if="page==='admin-chat'&&isAdmin" @auth-error="handleAuthError"/>
     <AdminFinance v-else-if="page==='finance'&&(isAdmin||isFinance)" @auth-error="handleAuthError"/>
