@@ -47,6 +47,11 @@ jobs:
       - name: Check Windows launcher syntax and simulated ownership
         shell: powershell
         run: .\scripts\test-service-control.ps1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check fast restart cache without downloads
+        run: node scripts/test-local-state.mjs
 
   browser-ui:
     runs-on: ubuntu-24.04

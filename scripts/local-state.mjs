@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-const root=path.resolve(import.meta.dirname??path.dirname(new URL(import.meta.url).pathname), '..');
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const at=p=>path.join(root,p);
 const read=p=>JSON.parse(fs.readFileSync(at(p),'utf8'));
 const equal=(a,b)=>JSON.stringify(Object.entries(a??{}).sort())===JSON.stringify(Object.entries(b??{}).sort());
