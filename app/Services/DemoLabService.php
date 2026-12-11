@@ -56,6 +56,32 @@ final class DemoLabService {
   $id=$reports->save($admin,$p->id,null,['week_start'=>$week,'progress'=>(int)min(100,20*($s->position-2)),'completed_work'=>'گزارش فرضی: مرحله '.$s->title.' تکمیل شد.','blockers'=>'این گزارش فقط برای آزمایش است.','next_plan'=>'پیگیری مرحله بعد در نقشه راه.','downloads'=>0,'sales_units'=>0,'metrics_source'=>'داده شبیه‌سازی‌شده','revision_reason'=>$latest?'نمایش نتیجه مرحله جدید':null]);
   $reports->publish($admin,$p->id,$id);
  }
+ // Explicitly synthetic release history, only through the guarded solo-lab transaction.
+ private function releaseDemo(User $admin,GameProject $p):string{
+  self::assertDatabase(true);abort_unless($p->code===self::GAME&&$admin->isAdmin(),403);
+  $p->refresh();$stages=ProjectStage::where('game_project_id',$p->id);
+  if($p->paused||!(clone $stages)->exists()||(clone $stages)->where('status','!=','completed')->exists())$this->fail('ابتدا تمام مراحل را تکمیل کنید.');
+  if($p->released_at)return 'صفحه انتشار آزمایشی آماده است.';
+  if($p->release_draft||$p->release_profile)$this->fail('پیش‌نویس انتشار توسط تیم ثبت شده است؛ مدیر باید آن را بررسی کند.');
+  $reports=app(ProductionReportService::class);$finance=app(ProjectFinanceService::class);$last=$reports->lastCompleteWeek();
+  foreach([[2,340,280,24,1200000],[1,780,650,51,2550000],[0,1260,1080,84,4200000]] as [$offset,$downloads,$installs,$sales,$revenue]){
+   $week=$last->copy()->subWeeks($offset)->toDateString();
+   $latest=DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('week_start',$week)->orderByDesc('revision')->first();
+   // Never revise manually entered reports or pending drafts.
+   if($latest&&($latest->state!=='published'||$latest->metrics_source!=='داده شبیه‌سازی‌شده'))continue;
+   $ref='solo-release-revenue-'.$week;
+   if(!DB::table('project_finance_entries')->where('game_project_id',$p->id)->where('reference',$ref)->exists()){
+    $id=$finance->draft($admin,$p->id,['kind'=>'revenue','category'=>'game_sales','amount'=>$revenue,'occurred_on'=>$week,'reference'=>$ref,'description'=>'درآمد فرضی انتشار برای نمایش نمودار آزمایشی','request_key'=>(string)Str::uuid()]);
+    $finance->review($admin,$p->id,$id,'post','ثبت صوری آزمایشگاه؛ بدون پرداخت واقعی');
+   }
+   $id=$reports->save($admin,$p->id,null,['week_start'=>$week,'progress'=>100,'completed_work'=>'نمونه گزارش عملکرد پس از انتشار فرضی بازی','blockers'=>'داده نمایشی؛ آمار واقعی مارکت نیست.','next_plan'=>'پیگیری نمونه آمار نصب و فروش','downloads'=>$downloads,'installs'=>$installs,'sales_units'=>$sales,'metrics_source'=>'شبیه‌سازی انتشار تک‌نفره (غیرواقعی)','revision_reason'=>$latest?'افزودن نمونه عملکرد پس از انتشار فرضی':null]);
+   $reports->publish($admin,$p->id,$id);
+  }
+  $profile=['title'=>$p->title,'description'=>'این صفحه نمونه انتشار بازی در آزمایشگاه تک‌نفره است. آمار و درآمد فرضی هستند و بازی واقعی برای دانلود منتشر نشده است.','version'=>'1.0-demo','links'=>[],'media'=>[],'simulation'=>true];
+  $p->update(['release_draft'=>$profile,'release_profile'=>$profile,'released_at'=>$last->copy()->subWeeks(2)]);
+  $this->audit($admin,'release_simulated',$p->id);
+  return 'صفحه انتشار آزمایشی و نمودارها آماده شدند؛ هیچ بازی یا درآمد واقعی منتشر نشده است.';
+ }
  // Clearly labeled synthetic conversation in the isolated solo game only.
  private function sampleConversation(ProjectStage $stage,$bots):void{
   $chat=app(StageChatService::class);$stage=$stage->fresh();
@@ -124,7 +150,7 @@ final class DemoLabService {
    if($beginProject!==null&&ProjectStage::where('game_project_id',$p->id)->exists())return 'مسیر ساخت قبلاً آماده شده است.';
    $s=ProjectStage::where('game_project_id',$p->id)->whereNotIn('status',['scheduled','completed'])->orderBy('position')->lockForUpdate()->first();
    if(!$s){
-    if(ProjectStage::where('game_project_id',$p->id)->exists())$this->fail('تمام مراحل تمام شده‌اند. برای شروع دوباره از بازنشانی استفاده کنید.');
+    if(ProjectStage::where('game_project_id',$p->id)->exists())return $this->releaseDemo($admin,$p);
     if($own>6000000)$this->fail('برای آزمایش کامل، مبلغ مشارکت اولیه بین ۲ تا ۶ میلیون تومان باشد. با بازنشانی می‌توانید دوباره شروع کنید.');
     if($market->status($p,$market->committed($p))!=='open')$this->fail('مهلت بازی تست بسته است؛ برای شروع از بازنشانی استفاده کنید.');
     foreach($bots as $b){if($market->personal($p,$b)>0)continue;$this->credit($b,$own,$market);$market->invest($b,$p->id,$own,(string)Str::uuid(),$market->data($p)['terms_version']);}
@@ -157,7 +183,7 @@ final class DemoLabService {
       $s->update(['council_close_at'=>$end]);$message='ربات‌ها رأی دادند و زمان نوبت فعلی جلو رفت. وضعیت جدید را بررسی کنید.';if($council->compact($c)){$fresh=DB::table('stage_councils')->where('id',$c->id)->first();$next=$council->phase($fresh);if($next==='settle1')$council->settle($admin,$s->id,true);elseif(in_array($next,['final_due','runoff_due'],true))$council->finalize($admin,$s->id,true);}
      }
      $event='council_'.$phase;break;
-    case 'awaiting_delivery':$stages->deliver($admin,$s->id,'گزارش فرضی پایان مرحله برای آزمایش تک‌نفره.');$this->report($admin,$p,$s);$event='delivered';$message='مرحله تکمیل شد؛ گزارش ساخت و هزینه آزمایشی ثبت شدند.';break;
+    case 'awaiting_delivery':$stages->deliver($admin,$s->id,'گزارش فرضی پایان مرحله برای آزمایش تک‌نفره.');$this->report($admin,$p,$s);$event='delivered';$message='مرحله تکمیل شد؛ گزارش ساخت و هزینه آزمایشی ثبت شدند.';if(!ProjectStage::where('game_project_id',$p->id)->where('status','!=','completed')->exists()&&!$p->release_draft&&!$p->release_profile)$message=$this->releaseDemo($admin,$p);break;
     default:$this->fail('این مرحله متوقف شده است؛ برای شروع مجدد از بازنشانی استفاده کنید.');
    }
    $this->audit($u,$event,$p->id);return $message;

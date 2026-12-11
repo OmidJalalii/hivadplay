@@ -61,9 +61,16 @@ class SoloDemoTest extends TestCase {
   $this->assertSame(4,DB::table('stage_messages')->whereIn('project_stage_id',ProjectStage::where('game_project_id',$p->id)->select('id'))->where('body','like','[پیام آزمایشی ربات]%')->count());
   $this->assertDatabaseMissing('stage_messages',['user_id'=>$u->id]);
   $this->assertSame(4,ProjectStage::where('game_project_id',$p->id)->where('status','completed')->count());
-  $this->assertSame(2,DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('state','published')->count());
-  $this->assertSame(2,DB::table('project_finance_entries')->where('game_project_id',$p->id)->where('state','posted')->count());
+  $this->assertSame(5,DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('state','published')->count());
+  $this->assertSame(5,DB::table('project_finance_entries')->where('game_project_id',$p->id)->where('state','posted')->count());
   $this->assertSame($otherAmount,$existing->investments()->sum('amount'));
+  $this->assertNotNull($p->fresh()->released_at);
+  $this->actingAs($u)->getJson('/api/v1/projects/'.$p->id.'/release')->assertOk()->assertJsonPath('released',true)->assertJsonPath('profile.simulation',true)->assertJsonPath('metrics.weeks',3)->assertJsonPath('metrics.downloads',2380)->assertJsonPath('metrics.installs',2010)->assertJsonPath('totals.revenue',7950000);
+  $lab->advance($u);$this->assertSame(5,DB::table('project_finance_entries')->where('game_project_id',$p->id)->where('state','posted')->count());
+  // Old completed solo projects missing the release marker also recover on advance.
+  $p->update(['released_at'=>null,'release_draft'=>null,'release_profile'=>null]);$lab->advance($u);
+  $this->assertNotNull($p->fresh()->released_at);$this->assertSame(5,DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('state','published')->count());
+  $this->assertSame(5,DB::table('project_finance_entries')->where('game_project_id',$p->id)->where('state','posted')->count());
   $this->actingAs($u)->postJson('/api/v1/admin/demo-lab/reset',['confirmation'=>'RESET'])->assertForbidden();
   // CI uses a separate DB; even an admin cannot invoke the destructive reset there.
   $this->actingAs($admin)->postJson('/api/v1/admin/demo-lab/reset',['confirmation'=>'RESET'])->assertForbidden();
