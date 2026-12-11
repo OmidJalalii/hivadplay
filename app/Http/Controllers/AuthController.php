@@ -1,83 +1,51 @@
 <?php
-
 namespace App\Http\Controllers;
-
-use App\Models\InvestorProfile;
-use App\Models\Studio;
+use App\Models\AuditLog;
 use App\Models\User;
-use Illuminate\Http\RedirectResponse;
+use App\Services\OtpSender;
+use App\Support\IranianMobile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
-class AuthController extends Controller
-{
-    public function showLogin(): View
-    {
-        return view('auth.login');
+class AuthController {
+    public function requestCode(Request $r,OtpSender $sender){
+        $r->validate(['mobile'=>'required|string|max:32']);
+        $mobile=IranianMobile::normalize($r->input('mobile'));
+        if(!preg_match('/^09[0-9]{9}$/D',$mobile))return response()->json(['message'=>'شماره موبایل معتبر نیست.'],422);
+        if($r->user())return response()->json(['message'=>'ابتدا از حساب فعلی خارج شوید.'],409);
+        $ip='otp-send-ip:'.$r->ip();$key='otp-send-mobile:'.$mobile;
+        if(RateLimiter::tooManyAttempts($ip,15)||RateLimiter::tooManyAttempts($key,1))return response()->json(['message'=>'لطفاً کمی صبر کنید.'],429);
+        RateLimiter::hit($ip,60);RateLimiter::hit($key,60);
+        $u=User::where('mobile',$mobile)->where('active',true)->first();
+        if(!$u)return response()->json(['message'=>'ارسال کد برای این شماره امکان‌پذیر نیست. با مدیریت تماس بگیرید.'],422);
+        try{$code=$sender->issue($mobile);}catch(\RuntimeException){return response()->json(['message'=>'سرویس پیامک در دسترس نیست.'],503);}
+        $r->session()->put('hivad_otp',['user_id'=>$u->id,'mobile'=>$mobile,'hash'=>Hash::make($code),'expires_at'=>now()->timestamp+180,'attempts'=>0]);
+        return response()->json(['mobile'=>$mobile,'expires_in'=>180,'resend_in'=>60,'demo'=>$sender->demo()]);
     }
-
-    public function login(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            'login' => ['required', 'string', 'max:190'],
-            'password' => ['required', 'string'],
-            'remember' => ['nullable', 'boolean'],
-        ]);
-        $field = filter_var($data['login'], FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
-
-        if (! Auth::attempt([$field => $data['login'], 'password' => $data['password'], 'is_active' => true], (bool) ($data['remember'] ?? false))) {
-            throw ValidationException::withMessages(['login' => __('ui.invalid_credentials')]);
+    public function verify(Request $r){
+        $r->validate(['code'=>'required|string|max:12']);
+        if($r->user())return response()->json(['message'=>'قبلاً وارد شده‌اید.'],409);
+        $otp=$r->session()->get('hivad_otp');$code=IranianMobile::digits(trim($r->input('code')));
+        $ip='otp-verify-ip:'.$r->ip();
+        if(RateLimiter::tooManyAttempts($ip,30))return response()->json(['message'=>'تعداد تلاش‌ها بیش از حد مجاز است.'],429);
+        RateLimiter::hit($ip,300);
+        if(!$otp||$otp['expires_at']<=now()->timestamp||$otp['attempts']>=5){$r->session()->forget('hivad_otp');return response()->json(['message'=>'کد منقضی شده است؛ کد جدید درخواست کنید.'],422);}
+        $key='otp-verify-mobile:'.$otp['mobile'];
+        if(RateLimiter::tooManyAttempts($key,10))return response()->json(['message'=>'تعداد تلاش‌ها بیش از حد مجاز است.'],429);
+        RateLimiter::hit($key,300);$otp['attempts']++;$r->session()->put('hivad_otp',$otp);
+        if(!preg_match('/^[0-9]{5}$/D',$code)||!Hash::check($code,$otp['hash'])){
+            if($otp['attempts']>=5)$r->session()->forget('hivad_otp');
+            return response()->json(['message'=>'کد تأیید صحیح نیست.'],422);
         }
-
-        $request->session()->regenerate();
-        return redirect()->intended(route('dashboard', ['locale' => app()->getLocale()]));
+        $u=User::whereKey($otp['user_id'])->where('mobile',$otp['mobile'])->where('active',true)->first();
+        $r->session()->forget('hivad_otp');
+        if(!$u)return response()->json(['message'=>'دسترسی حساب تأیید نشد.'],403);
+        Auth::login($u);$r->session()->regenerate();$u->update(['last_login_at'=>now()]);RateLimiter::clear($key);
+        AuditLog::create(['actor_id'=>$u->id,'subject_id'=>$u->id,'action'=>'auth.login']);
+        return response()->json(['user'=>$u->fresh()->publicData(),'csrf_token'=>csrf_token()]);
     }
-
-    public function showRegister(): View
-    {
-        return view('auth.register');
-    }
-
-    public function register(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:24', 'unique:users,phone'],
-            'role' => ['required', 'in:owner,brand,investor'],
-            'password' => ['required', 'confirmed', 'min:8'],
-            'studio_name' => ['nullable', 'required_if:role,owner', 'string', 'max:160'],
-            'investor_type' => ['nullable', 'required_if:role,investor', 'in:individual,company,fund'],
-            'ticket_max' => ['nullable', 'required_if:role,investor', 'numeric', 'min:1'],
-        ]);
-
-        $user = DB::transaction(function () use ($data) {
-            $user = User::create([
-                'name' => $data['name'], 'email' => $data['email'], 'phone' => $data['phone'],
-                'password' => $data['password'], 'role' => $data['role'], 'locale' => app()->getLocale(),
-            ]);
-            if ($data['role'] === 'owner') {
-                Studio::create(['user_id' => $user->id, 'name' => $data['studio_name'], 'verification_status' => 'pending']);
-            }
-            if ($data['role'] === 'investor') {
-                InvestorProfile::create(['user_id' => $user->id, 'investor_type' => $data['investor_type'], 'ticket_max' => $data['ticket_max'], 'currency' => 'IRR']);
-            }
-            return $user;
-        });
-
-        Auth::login($user);
-        $request->session()->regenerate();
-        return redirect()->route('dashboard', ['locale' => app()->getLocale()])->with('success', __('ui.welcome_account'));
-    }
-
-    public function logout(Request $request): RedirectResponse
-    {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-        return redirect()->route('home', ['locale' => app()->getLocale()]);
-    }
+    public function me(Request $r){return response()->json(['user'=>$r->user()->publicData(),'csrf_token'=>csrf_token()]);}
+    public function logout(Request $r){Auth::logout();$r->session()->invalidate();$r->session()->regenerateToken();return response()->json(['csrf_token'=>csrf_token()]);}
 }

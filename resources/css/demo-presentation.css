@@ -1,0 +1,14 @@
+/* Original local concept art; no external font, CDN or image request. */
+.game-cover .cover-concept{position:absolute;inset-inline-end:10px;bottom:11px;border-radius:6px;background:#111215dc;padding:4px 8px;color:#f0e2bf;font-size:10px;line-height:1.6}
+.game-cover>img{object-position:center}
+.member-market .game-cover{height:clamp(174px,20vw,225px)}
+.member-market .market-detail>.game-cover{height:clamp(190px,34vw,400px);border-radius:16px}
+.demo-intro{padding:15px 18px}.demo-intro summary{font-size:13px;font-weight:600;color:#e9d393;cursor:pointer}
+.demo-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:14px 0}
+.demo-steps>div{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.demo-steps>div>span{flex:0 0 30px;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:#3c3220;color:#efd07b;border:1px solid #ad90584d}
+.demo-steps b,.demo-steps small{display:block}.demo-steps b{font-size:13px}.demo-steps small{margin-top:5px;color:#b8b9c3;font-size:12px;line-height:1.8}
+.club-welcome{animation:demo-welcome-enter .4s ease both}
+@keyframes demo-welcome-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:580px){.demo-steps{grid-template-columns:1fr}.member-market .market-detail>.game-cover{height:190px}.club-welcome{align-items:flex-start}.club-welcome>div:nth-child(2){min-width:0}}
+@media(prefers-reduced-motion:reduce){.club-welcome{animation:none}}

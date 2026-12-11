@@ -1,0 +1,383 @@
+import {test,expect} from '@playwright/test';
+
+// These are browser UI contract tests, not server authorization tests.
+// All member/staff responses in the mock tests are synthetic and confined to
+// Playwright's page.route; there is no application-side authentication shortcut.
+const packages=[
+ {id:1,title:'آموزش صرف',description:'آشنایی',price:3000000,gift:0,training:true,market:false},
+ {id:2,title:'آموزش + عضویت بازار',description:'مسیر کامل',price:5000000,gift:5000000,training:true,market:true,featured:true},
+ {id:3,title:'عضویت بازار',description:'ارزیابی',price:8000000,gift:5000000,training:false,market:true}
+];
+const roadmap=[{title:'انتخاب ایده',days:4,description:'مرحله نمونه'}];
+const game=(id,title)=>({id,title,description:'پروژه نمونه مرورگر',genre:'پازل',art:'puzzle',minimum:1000000,capacity:30000000,funding_floor:12000000,max_percent:15,duration_days:45,risk:'medium',risk_notes:'بدون تضمین درآمد',roadmap,status:'open',remaining:30000000,personal_amount:0,season:{title:'فصل آزمایشی'},opens_at:'2020-01-01T00:00:00Z',closes_at:'2099-01-01T00:00:00Z'});
+const sampleGames=[{...game(101,'بازی نمونه نخست'),code:'demo-light'},{...game(102,'بازی نمونه دوم'),code:'demo-ludo'}];
+const paginate=data=>({data,current_page:1,last_page:1,total:data.length});
+function errors(page){const messages=[];page.on('pageerror',e=>messages.push(e.message));return messages;}
+async function fit(page){await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBe(true);}
+async function shot(page,info,name){await info.attach(name,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});}
+async function mock(page,{verified=false,exam=false}={}){
+ const user={id:700,name:'عضو نمونه',role:'member',active:true,membership_level:verified?2:1,created_at:'2026-01-01T00:00:00Z'};
+ const order=verified||exam?{id:700,paid_at:'2026-01-01T00:00:00Z',snapshot:packages[1]}:null;
+ const academy={packages,order,lessons:[],completed_ids:[],progress:{total:exam?2:0,completed:exam?2:0,percent:exam?100:0},attempt:exam?{id:70,status:'in_progress',score:null,expires_at:'2099-01-01T00:00:00Z',questions:[{id:1,prompt:'سؤال نمونه اول',options:['الف','ب','ج','د']},{id:2,prompt:'سؤال نمونه دوم',options:['یک','دو','سه','چهار']}]}:null,approved:verified,market_access:verified,gift_balance:5000000,demo:true};
+ const projects=sampleGames.map(g=>({id:g.id,title:g.title,roadmap:g.roadmap,stages:[],journey:{paused:false,member_access:verified,demo:true,own_amount:1000000,own_ratio:8.3333,launch:{market_status:'open',ready:false,checks:{published:true,market_finished:false,funding:false,members:false,distribution:true,roadmap:true},closes_at:'2099-01-01T00:00:00Z'},council:null}}));
+ const portfolio={projects:sampleGames.map(g=>({project:g,investment:{amount:1000000,created_at:'2026-01-01T00:00:00Z'}})),total:2000000};
+ const fixtures={'/config':{demo:true},'/me':{user},'/academy':academy,'/portfolio':portfolio,'/stages':{projects},'/market':{market_access:true,demo:true,server_time:new Date().toISOString(),balances:{available_balance:5000000,gift_balance:5000000,cash_balance:0},seasons:[],projects:paginate(sampleGames)},'/club':{eligible:true,profile:{alias:null,visible:false},rank_enabled:verified,badges:[{code:'qualified',title:'نشان شایستگی',description:'ارزیابی',earned:verified}],stats:{completed_stages:0,completed_councils:0,distinct_helpful_peers:0}}};
+ await page.route('**/api/v1/**',async route=>{
+  const path=new URL(route.request().url()).pathname.replace('/api/v1','');
+  if(path==='/notifications/sync'&&route.request().method()==='POST')return route.fulfill({json:{created:0,unread:0}});
+  const response=fixtures[path];
+  if(route.request().method()!=='GET'||!response)return route.fulfill({status:403,json:{message:'Outside UI fixture scope'}});
+  return route.fulfill({json:response});
+ });
+}
+test('real public entrance renders on desktop and mobile',async({page},info)=>{
+ const err=errors(page);
+ for(const width of [1440,390,360]){
+  await page.setViewportSize({width,height:900});await page.goto('/login');
+  await expect(page.locator('#mobile')).toBeVisible();await expect(page.locator('.login-card')).toBeVisible();await fit(page);
+  await shot(page,info,'entrance-'+width);
+ }
+ expect(err).toEqual([]);
+});
+test('mock learner sees a focused entry journey, no admin sidebar',async({page},info)=>{
+ const err=errors(page);await page.setViewportSize({width:390,height:844});await mock(page);await page.goto('/login');
+ await expect(page.locator('.member-home')).toBeVisible();await expect(page.locator('.sidebar')).toHaveCount(0);await expect(page.locator('.play-bottom-nav')).toBeVisible();
+ await page.getByRole('button',{name:'شروع مسیر'}).click();
+ await expect(page.locator('.package-card')).toHaveCount(3);
+ await page.locator('.package-card').filter({hasText:'آموزش + عضویت بازار'}).getByRole('button',{name:'انتخاب پکیج'}).click();
+ await expect(page.locator('.package-card')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'ثبت پرداخت آزمایشی'})).toBeDisabled();
+ await page.locator('.checkout-panel input[type=checkbox]').check();
+ await expect(page.getByRole('button',{name:'ثبت پرداخت آزمایشی'})).toBeEnabled();
+ await fit(page);await shot(page,info,'entry-checkout-mobile');expect(err).toEqual([]);
+});
+test('mock exam shows one question at a time and preserves answer while navigating',async({page},info)=>{
+ const err=errors(page);await mock(page,{exam:true});await page.goto('/login#/academy');
+ await expect(page.locator('.question-card')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'سؤال بعدی'})).toBeDisabled();
+ await page.locator('.question-card input[type=radio]').nth(1).check();await page.getByRole('button',{name:'سؤال بعدی'}).click();
+ await expect(page.locator('.question-card legend')).toHaveText('سؤال نمونه دوم');await expect(page.getByRole('button',{name:'ثبت نهایی آزمون'})).toBeDisabled();
+ await page.getByRole('button',{name:'قبلی',exact:true}).click();await expect(page.locator('.question-card input[type=radio]').nth(1)).toBeChecked();
+ await shot(page,info,'exam-one-question');expect(err).toEqual([]);
+});
+test('mock member keeps the selected game after refresh; extra sections stay collapsed',async({page},info)=>{
+ const err=errors(page);await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});await page.goto('/login#/portfolio');
+ await page.locator('.hp-game-tile').filter({hasText:'بازی نمونه دوم'}).getByRole('button',{name:'ورود به مسیر بازی'}).click();
+ await expect(page).toHaveURL(/#\/stages\?project=102/);await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ await page.reload();await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ const mission=page.getByRole('region',{name:'مأموریت فعلی بازی'});
+ await expect(mission).toContainText('ثبت مشارکت اعضا هنوز تمام نشده است');
+ await expect(mission).toContainText('منتظر چه هستیم؟');
+ await expect(mission).toContainText('من چه کار کنم؟');
+ const header=page.getByRole('region',{name:'خلاصه بازی'});
+ await expect(header).toContainText('مشارکت شما');
+ await expect(header).toContainText('درصد مشارکت');
+ await header.getByRole('button',{name:'راهنما: درصد مشارکت یعنی چه؟'}).click();
+ await expect(page.locator('.context-help-bubble')).toContainText('نه درصد مالکیت');
+ await page.getByRole('button',{name:'متوجه شدم'}).click();
+ await expect(header).toContainText('مشارکت ثبت شده');
+ await expect(header).toContainText('هنوز باز نشده');
+ expect(await page.locator('.journey-roadmap').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('.game-mission'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+ await expect(mission.locator('.gm-registered')).toHaveCount(0);
+ await expect(mission.locator('.gm-check')).toHaveCount(6);
+ await expect(mission.getByRole('timer').locator('.gm-count-unit')).toHaveCount(4);
+ await expect(mission.locator('.gm-count-head')).toContainText('تا پایان مهلت ثبت مشارکت');
+ await mission.getByRole('button',{name:'راهنما: این زمان برای چیست؟'}).click();
+ await expect(page.locator('.context-help-bubble')).toContainText('ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود');
+ await page.getByRole('button',{name:'متوجه شدم'}).click();
+ await expect(mission.locator('.gm-count-end')).toContainText('به وقت ایران');
+ await expect(mission.locator('.gm-check[data-met="true"]')).toHaveCount(3);
+ await expect(mission.locator('.gm-cta')).toHaveCount(0);
+ await expect(page.locator('.jr-levels [data-position="1"]')).toHaveAttribute('data-state','completed');
+ await expect(page.locator('.jr-levels [data-position="2"]')).toHaveAttribute('data-state','completed');
+ await expect(page.locator('.jr-levels [data-position="3"]')).toHaveAttribute('data-state','next');
+ await expect(page.locator('.jr-levels [data-state="current"]')).toHaveCount(0);
+ await expect(page.locator('.jr-focus')).toContainText('گام بعدی، هنوز باز نشده است');
+ await expect(page.locator('.hp-path [role=progressbar]')).toHaveAttribute('aria-valuenow','0');
+ await expect(page.locator('.production-reports')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/ردپای من در این بازی/})).toHaveCount(0);
+ await expect(page.locator('.project-finance')).toBeVisible();
+ await expect(page.locator('.jr-unlocks')).toContainText('دستاوردهای این بازی پس از پایان اولین مرحله ساخت');
+ await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);
+ await shot(page,info,'game-journey-mobile');
+ await page.goto('/login#/stages?project=999');await expect(page.getByText('این بازی در مسیر شما نیست.',{exact:true})).toBeVisible();
+ await page.goto('/login#/admin-market');await expect(page.locator('.member-home')).toBeVisible();expect(err).toEqual([]);
+});
+test('mock market separates list and detail and shows risk before confirmation',async({page},info)=>{
+ const err=errors(page);await mock(page,{verified:true});await page.goto('/login#/market');
+ await expect(page.locator('.game-card')).toHaveCount(2);
+ await page.locator('.game-card').first().getByRole('button',{name:'کشف این بازی'}).click();
+ await expect(page.locator('.game-grid')).toHaveCount(0);await expect(page.locator('.market-detail')).toContainText('بدون تضمین درآمد');
+ await shot(page,info,'market-detail-desktop');
+ await page.getByRole('button',{name:'بازگشت به بازار'}).click();await expect(page.locator('.game-card')).toHaveCount(2);expect(err).toEqual([]);
+});
+
+test('demo concept artwork is served locally and labeled; welcome is dismissible',async({page},info)=>{
+ const err=errors(page);await mock(page,{verified:true});await page.goto('/login');
+ const welcome=page.getByRole('region',{name:'دستاورد جدید'});await expect(welcome).toBeVisible();
+ await expect(welcome).toContainText('غیرقابل برداشت');
+ await welcome.getByRole('button',{name:'متوجه شدم'}).click();await expect(welcome).toHaveCount(0);
+ await page.reload();await expect(page.locator('.hp-mission')).toBeVisible();await expect(welcome).toHaveCount(0);
+ await page.goto('/login#/market');await expect(page.locator('.game-card')).toHaveCount(2);
+ const img=page.locator('.game-card img').first();
+ await expect(img).toHaveAttribute('src','/demo-art/light.svg');
+ await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+ await expect(page.locator('.cover-concept').first()).toHaveText('تصویر مفهومی');
+ await shot(page,info,'demo-market-art');expect(err).toEqual([]);
+});
+
+test('roadmap labels use actual positions and never invent a current stage',async()=>{
+ const {roadmapSteps}=await import('../../resources/js/memberJourney.js');
+ const roadmap=[{title:'ایده'},{title:'هنر'},{title:'تولید'}];
+ const planned=roadmapSteps({roadmap,stages:[]},null);
+ expect(planned.map(s=>s.position)).toEqual([3,4,5]);
+ expect(planned.every(s=>!s.current&&!s.done)).toBe(true);
+ const stages=[{id:31,position:3,status:'completed'},{id:32,position:4,status:'preparation'},{id:33,position:5,status:'scheduled'}];
+ const steps=roadmapSteps({roadmap,stages},stages[1]);
+ expect(steps.map(s=>[s.position,s.done,s.current])).toEqual([[3,true,false],[4,false,true],[5,false,false]]);
+ expect(roadmapSteps({roadmap,stages},null).some(s=>s.current)).toBe(false);
+});
+
+test('mission follows readiness, access and current council phase',async()=>{
+ const {gameMission}=await import('../../resources/js/memberJourney.js');
+ const now=Date.parse('2026-01-01T00:00:00Z'),deadline='2026-01-02T00:00:00Z';
+ const p={roadmap:[{title:'ایده'}],stages:[],journey:{paused:false,demo:true,member_access:true,launch:{ready:false,market_status:'open',checks:{funding:false},closes_at:deadline}}};
+ expect(gameMission(p,null,now).title).toBe('ثبت مشارکت اعضا هنوز تمام نشده است');
+ expect(gameMission(p,null,now).cta).toBeUndefined();
+ p.journey.launch.ready=true;expect(gameMission(p,null,now).title).toBe('بازی آماده شروع ساخت است');
+ const s={id:3,position:3,title:'ایده',status:'preparation',rest_until:deadline};
+ expect(gameMission(p,s,now).deadline).toBe(deadline);
+ s.status='admission';s.gate_close_at=deadline;s.quote={allowed:true};s.membership={status:'observer'};
+ expect(gameMission(p,s,now).target).toBe('entry');
+ p.journey.paused=true;expect(gameMission(p,s,now).cta).toBeUndefined();
+ p.journey.paused=false;p.journey.member_access=false;expect(gameMission(p,s,now).cta).toBeUndefined();
+ p.journey.member_access=true;s.membership.status='active';expect(gameMission(p,s,now).title).toBe('ورود شما تأیید شد');
+ expect(gameMission(p,s,Date.parse(deadline)).title).toBe('مهلت ورود تمام شده است');
+ s.status='voting';p.journey.council={phase:'final_vote',deadline,has_seat:true,voted:false};
+ expect(gameMission(p,s,now).target).toBe('council');
+ p.journey.council.voted=true;expect(gameMission(p,s,now).cta).toBe('مشاهده یا تغییر انتخاب');
+ p.journey.council.phase='final_due';expect(gameMission(p,s,now).cta).toBeUndefined();
+ s.status='awaiting_delivery';expect(gameMission(p,s,now).title).toBe('تیم در حال اجرای مرحله است');
+ s.status='blocked';expect(gameMission(p,s,now).tone).toBe('blocked');
+});
+
+test('unlocks depend on actual reports and completed stages, not page visits',async()=>{
+ const {journeyLevels,journeySections}=await import('../../resources/js/memberJourney.js');
+ const p={roadmap:[{title:'ایده'},{title:'هنر'}],stages:[],journey:{sections:{latest_report_id:null,missing_reports:0,completed_stages:0}}};
+ expect(journeyLevels(p,null).map(s=>s.state)).toEqual(['completed','completed','next','future']);
+ expect(journeySections(p,null,{})).toMatchObject({reports:false,club:false,finance:true,auto:null,stageDetails:false});
+ p.journey.sections.missing_reports=1;expect(journeySections(p,null,{})).toMatchObject({reports:true,auto:null});
+ p.journey.sections.latest_report_id=9;expect(journeySections(p,null,{}).auto).toBe('reports:9');
+ expect(journeySections(p,null,{tone:'action'}).auto).toBeNull();
+ p.journey.sections.latest_report_id=null;p.journey.sections.completed_stages=1;
+ p.stages=[{id:3,position:3,status:'completed'},{id:4,position:4,status:'admission'}];
+ expect(journeyLevels(p,p.stages[1]).map(s=>s.state)).toEqual(['completed','completed','completed','current']);
+ expect(journeySections(p,p.stages[1],{})).toMatchObject({club:true,auto:'club:1',stageDetails:true});
+});
+
+test('published report opens at the right time and stays closed after manual dismissal',async({page})=>{
+ const err=errors(page);await mock(page,{verified:true});
+ let latest=null;
+ const project={id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب ایده',description:'مرحله نمونه'},{title:'طراحی ظاهر'}],stages:[],journey:{paused:false,member_access:true,demo:true,own_amount:1000000,launch:{ready:false,market_status:'open',checks:{funding:false}},sections:{latest_report_id:null,missing_reports:0,completed_stages:0}}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[{...project,journey:{...project.journey,sections:{...project.journey.sections,latest_report_id:latest}}}]}}));
+ await page.route('**/api/v1/projects/102/reports?*',route=>route.fulfill({json:{coverage:{missing_count:0},reports:paginate([{id:latest,week_start:'2026-01-03',week_end:'2026-01-09',revision:1,progress:20,completed_work:'نمونه گزارش',media:[],blockers:'ندارد',next_plan:'آزمون',snapshot:null,published_at:'2026-01-10T00:00:00Z'}])}}));
+ await page.goto('/login#/stages?project=102');
+ await expect(page.locator('.jr-levels li')).toHaveCount(4);await expect(page.locator('.production-reports')).toHaveCount(0);
+ const refresh=page.locator('.member-experience > .hp-subnav button');
+ latest=10;await refresh.click();
+ const reports=page.locator('.production-reports');await expect(reports.locator('.weekly-report')).toBeVisible();
+ await reports.locator('.stage-chat-toggle').click();await expect(reports.locator('.stage-chat-body')).toHaveCount(0);
+ const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/stages'));await refresh.click();await response;
+ await expect(reports.locator('.stage-chat-toggle')).toHaveAttribute('aria-expanded','false');
+ latest=11;await refresh.click();await expect(reports.locator('.weekly-report')).toBeVisible();
+ expect(err).toEqual([]);
+});
+
+test('timer splits long deadlines into days and distinguishes the timed event from game launch',async()=>{
+ const {gameMission,missionTimer}=await import('../../resources/js/memberJourney.js');
+ const now=Date.parse('2026-01-01T00:00:00Z'),deadline='2026-01-09T01:02:03Z';
+ const p={roadmap:[{title:'ایده'}],stages:[],journey:{paused:false,demo:true,member_access:true,launch:{ready:false,market_status:'open',checks:{funding:false},closes_at:deadline}}};
+ let m=gameMission(p,null,now);
+ expect(missionTimer(m,now)).toMatchObject({days:8,hours:1,minutes:2,seconds:3,title:'تا پایان مهلت ثبت مشارکت'});
+ expect(missionTimer(m,Date.parse(deadline)).total).toBe(0);
+ expect(gameMission(p,null,Date.parse(deadline)).title).toBe('مهلت ثبت مشارکت تمام شده است');
+ expect(missionTimer(gameMission(p,null,Date.parse(deadline)),Date.parse(deadline))).toBeNull();
+ const stage={position:3,title:'ایده',status:'preparation',rest_until:deadline};
+ expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان زمان آماده‌سازی این مرحله');
+ stage.status='admission';stage.gate_close_at=deadline;
+ expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان مهلت ورود به این مرحله');
+ stage.status='voting';p.journey.council={phase:'final_vote',deadline,has_seat:true,voted:false};
+ expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان مهلت رأی‌گیری نهایی');
+});
+
+test('active game has a focused mission and opens chat directly without council summary',async({page})=>{
+ const err=errors(page);await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});
+ const stage={id:300,position:3,title:'انتخاب داستان',description:'داستان نمونه',status:'admission',rules:{decision:true,rest_hours:0,gate_hours:48,entry_min:0,option_budget:1000000},membership:{status:'active'},quote:{allowed:false},options:[],gate_close_at:'2099-01-01T00:00:00Z'};
+ const p={id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب داستان'}],stages:[stage],journey:{paused:false,member_access:true,demo:true,own_amount:1000000,own_ratio:12.5,council:null,sections:{latest_report_id:null,missing_reports:0,completed_stages:0}}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[p]}}));
+ await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[],has_more:false,can_write:false,can_circle:false,circles:[],helpful_received:0,socket:null}}));
+ await page.goto('/login#/stages?project=102');
+ await expect(page.locator('.game-view-tabs button')).toHaveCount(3);
+ await expect(page.locator('.game-mission')).toBeVisible();await expect(page.locator('.project-finance')).toBeHidden();
+ await expect(page.locator('.stage-chat-body')).toHaveCount(0);
+ await expect(page.locator('.journey-roadmap .jr-toggle')).toHaveAttribute('aria-expanded','false');
+ await page.getByRole('button',{name:'راهنما: درصد مشارکت یعنی چه؟'}).click();
+ await expect(page.locator('.context-help-bubble')).toContainText('نه درصد مالکیت');
+ await page.getByRole('button',{name:'متوجه شدم'}).click();
+ const chat=page.getByRole('button',{name:'معارفه',exact:true});await expect(chat).toBeEnabled();await chat.click();
+ await expect(page.locator('.stage-chat-body')).toBeVisible();await expect(page.locator('.chat-empty')).toBeVisible();
+ await expect(page.locator('.chat-compose')).toHaveCount(0);await expect(page.locator('.game-mission')).toBeHidden();
+ await expect(page.locator('.game-chat-focus')).toBeVisible();
+ await expect(page.locator('.game-summary')).toBeHidden();await expect(page.locator('.journey-roadmap')).toBeHidden();
+ const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/stages'));await page.getByRole('button',{name:'به‌روزرسانی بازی',exact:true}).click();await response;
+ await expect(chat).toHaveAttribute('aria-pressed','true');await expect(page.locator('.stage-chat-body')).toBeVisible();
+ await page.getByRole('button',{name:'پیشرفت و مالی',exact:true}).click();await expect(page.locator('.project-finance')).toBeVisible();
+ await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);expect(err).toEqual([]);
+});
+
+test('member vote is saved with one click and public support is not shown during sealed voting',async({page})=>{
+ await mock(page,{verified:true});const err=errors(page);
+ const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0,peers=2,finished=false;
+ const stage={id:300,position:3,title:'انتخاب داستان',description:'نمونه',status:'voting',rules:{decision:true},membership:{status:'active'},options:[{id:1,title:'داستان اول',description:'مسیر اول',approved:true,cost:1000000},{id:2,title:'داستان دوم',description:'مسیر دوم',approved:true,cost:1000000}]};
+ const start='2098-12-28T00:00:00Z';const windows=[24,36,48,60,84,96].map(h=>new Date(Date.parse(start)+h*3600000).toISOString());
+ const data=()=>({phase,status:finished?'completed':'running',starts_at:start,windows,own_stake:2000000,own_vote:own,own_weight:12,own_requests:[],agreeing_peers:phase==='final_vote'?null:peers,public_support:phase==='final_vote'?{}:own===2?{1:40,2:60}:{1:60,2:40},runoff_options:[],seat_count:8,paused:false,demo:true,result:finished?{winner:1,locked_at:deadline}:null});
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[{id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب داستان'}],stages:[stage],journey:{member_access:true,demo:true,own_amount:2000000,council:{phase,deadline,has_seat:true,voted:!!own}}}]}}));
+ await page.route('**/api/v1/stages/300/council',route=>route.fulfill({json:{council:data()}}));
+ await page.route('**/api/v1/stages/300/council/vote',route=>{posts++;own=route.request().postDataJSON().option_id;return route.fulfill({json:{council:data()}})});
+ await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[{id:1,author:'عضو نمونه',body:'نظر من',created_at:'2026-01-01T10:00:00Z',helpful:1,disagree:0,vote_profile:{status:phase==='final_vote'?'private':'selected',option:phase==='final_vote'?null:'داستان اول',influence:11.88}},{id:2,author:'عضو دوم',body:'هنوز تصمیم نگرفتم',created_at:'2026-01-01T10:01:00Z',helpful:0,disagree:0,vote_profile:{status:phase==='final_vote'?'private':'unselected',option:null,influence:11.88}}],has_more:false,can_write:phase!=='final_vote',can_circle:false,circles:[],helpful_received:0,socket:null}}));
+ await page.setViewportSize({width:390,height:844});await page.goto('/login#/stages?project=102');
+ const intro=page.locator('dialog.stage-option-show');await expect(intro).toBeVisible();await expect(intro.getByRole('heading',{name:'داستان اول'})).toBeVisible();await expect(intro).toContainText('مسیر اول');
+ await intro.getByRole('button',{name:'گزینه بعدی'}).click();await expect(intro.getByRole('heading',{name:'داستان دوم'})).toBeVisible();await expect(intro).toContainText('مسیر دوم');await expect(intro).toContainText('هزینه برآوردی');expect(posts).toBe(0);
+ await intro.getByRole('button',{name:'پایان معرفی و بررسی گزینه‌ها'}).click();await expect(intro).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'مرور معرفی گزینه‌ها'})).toBeVisible();await expect(intro).toHaveCount(0);
+ await page.getByRole('button',{name:'مرور معرفی گزینه‌ها'}).click();await expect(intro).toBeVisible();await intro.getByRole('button',{name:'فعلاً رد کردن معرفی'}).click();await expect(intro).toHaveCount(0);await fit(page);await page.setViewportSize({width:1440,height:900});
+ await expect(page.locator('.stage-chat-body')).toBeVisible();
+ const option=page.locator('.council-option').filter({hasText:'داستان دوم'});
+ await expect(page.locator('.chat-vote-choice')).toHaveCount(0);
+ await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو نمونه',exact:true}).click();
+ await expect(page.locator('.chat-vote-choice')).toHaveText('داستان اول');
+ await expect(page.locator('.chat-vote-weight')).toHaveText('تأثیر ۱۱٫۸۸٪');
+ await page.getByRole('button',{name:'بستن راهنما'}).click();
+ await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو دوم',exact:true}).click();await expect(page.locator('.chat-vote-choice')).toHaveText('انتخاب نکرده');await page.getByRole('button',{name:'بستن راهنما'}).click();
+ await expect(page.locator('.chat-actions').first()).not.toContainText('مفید');
+ await expect(option.locator('.vote-support strong')).toHaveText('۴۰٪');
+ await option.getByRole('button',{name:'انتخاب این گزینه'}).click();
+ await expect(option.getByRole('button',{name:'انتخاب شما'})).toHaveAttribute('aria-pressed','true');
+ await expect(option.locator('.vote-support strong')).toHaveText('۶۰٪');expect(posts).toBe(1);
+ await expect(page.locator('.council-timeflow')).toBeVisible();
+ await expect(page.locator('.ct-permission')).toHaveText('تغییر انتخاب باز است');
+ const first=page.locator('.council-option').filter({hasText:'داستان اول'});
+ await first.getByRole('button',{name:'انتخاب این گزینه'}).click();
+ await expect(first.getByRole('button',{name:'انتخاب شما'})).toBeVisible();expect(posts).toBe(2);
+ const sound=page.getByRole('button',{name:'قطع صدای رویدادها',exact:true});await sound.click();await expect(page.getByRole('button',{name:'فعال کردن صدای رویدادها',exact:true})).toBeVisible();expect(await page.evaluate(()=>localStorage.getItem('hivadplay.sound.v1'))).toBe('off');
+ peers=3;await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();await expect(page.locator('.game-feedback')).toContainText('هم‌نظر تازه!');
+ phase='final_vote';await page.locator('.hp-subnav button[aria-label="به‌روزرسانی"]').first().click();
+ await expect(page.locator('.vote-support')).toHaveCount(0);
+ await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو نمونه',exact:true}).click();await expect(page.locator('.chat-vote-choice')).toHaveText('رأی محرمانه');await page.getByRole('button',{name:'بستن راهنما'}).click();
+ await expect(page.locator('.council-panel')).toContainText('تا پایان رأی‌گیری نهایی');await expect(page.locator('.secret-vote-banner')).toBeVisible();await expect(page.locator('.game-feedback')).toContainText('لحظه تصمیم نهایی');
+ finished=true;phase='completed';await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();
+ await expect(page.locator('.game-feedback[data-kind="win"]')).toBeVisible();
+ await expect(page.locator('.game-feedback[data-kind="win"]')).toContainText('داستان اول');
+ await page.getByRole('button',{name:'بستن اعلان'}).click();
+ await page.reload();await expect(page.locator('.council-outcome')).toBeVisible();await expect(page.locator('.game-feedback[data-kind="win"]')).toHaveCount(0);
+ await page.setViewportSize({width:390,height:844});await fit(page);expect(err).toEqual([]);
+});
+
+test('roadmap folds after five seconds, manual expansion stays and preparation stays open',async({page})=>{
+ await mock(page,{verified:true});
+ const stage={id:300,position:3,title:'انتخاب داستان',description:'نمونه',status:'admission',rules:{decision:true},membership:{status:'active'},options:[],gate_close_at:'2099-01-01T00:00:00Z'};
+ const project={id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب داستان'}],stages:[stage],journey:{member_access:true,demo:true,own_amount:2000000,council:null}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[project]}}));
+ await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[],has_more:false,can_write:false,can_circle:false,circles:[],helpful_received:0,socket:null}}));
+ await page.clock.install();await page.goto('/login#/stages?project=102');
+ const toggle=page.locator('.jr-toggle');
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await page.clock.runFor(5500);await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await toggle.click();await page.clock.runFor(6000);await expect(toggle).toHaveAttribute('aria-expanded','true');
+ stage.status='preparation';await page.reload();await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await page.clock.runFor(6000);await expect(toggle).toHaveAttribute('aria-expanded','true');
+});
+
+test('council timeflow respects real window lengths and settlement barriers',async()=>{
+ const {councilTimeline}=await import('../../resources/js/councilTimeline.js');
+ const start=Date.parse('2026-01-01T00:00:00Z');
+ const c={starts_at:new Date(start).toISOString(),windows:[24,36,48,60,84,96].map(h=>new Date(start+h*3600000).toISOString()),phase:'discussion1'};
+ const at=h=>start+h*3600000;
+ expect(councilTimeline(c,at(12)).percent).toBe(12.5);
+ expect(councilTimeline(c,at(40)).percent).toBe(25);
+ c.phase='settle1';expect(councilTimeline(c,at(80)).percent).toBe(37.5);
+ expect(councilTimeline(c,at(80)).steps[2].state).toBe('future');
+ c.phase='discussion2';expect(councilTimeline(c,at(42)).percent).toBe(43.75);
+ c.phase='final_due';expect(councilTimeline(c,at(100)).percent).toBe(100);
+ c.phase='blocked';expect(councilTimeline(c,at(100)).percent).toBeNull();
+ expect(councilTimeline({...c,starts_at:null},at(100))).toBeNull();
+});
+
+test('participation uses slider, then skippable welcome before automatic solo setup',async({page})=>{
+ const err=errors(page);await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});
+ let invested=false,begins=0,amount=0;
+ const g={...sampleGames[0],code:'demo-solo-lab',solo_demo:true,minimum:2000000,personal_limit_remaining:9000000,season:{title:'فصل آزمایشی',opens_at:'2020-01-01T00:00:00Z',closes_at:'2099-01-01T00:00:00Z'},roadmap:[{title:'انتخاب داستان',description:'مرحله اول'},{title:'طراحی گرافیک',description:'مرحله دوم'}],terms_version:'a'.repeat(64)};
+ const fixture=()=>({id:g.id,title:g.title,roadmap:g.roadmap,stages:begins?[{id:300,position:3,title:'انتخاب داستان',status:'admission',rules:{decision:true},options:[],membership:{status:'observer'},quote:{allowed:true,required:0,previous_credit:0,missed:0},gate_close_at:new Date(Date.now()+180000).toISOString()}]:[],journey:{solo_demo:true,member_access:true,demo:true,own_amount:amount,launch:{ready:false,market_status:'open'}}});
+ await page.route('**/api/v1/market?*',route=>route.fulfill({json:{market_access:true,demo:true,server_time:new Date().toISOString(),balances:{available_balance:5000000,gift_balance:5000000},seasons:[],projects:paginate([{...g,personal_amount:invested?amount:0}])}}));
+ await page.route('**/api/v1/market/projects/101/invest',route=>{amount=route.request().postDataJSON().amount;invested=true;return route.fulfill({json:{investment:{amount}}});});
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:invested?[fixture()]:[]}}));
+ await page.route('**/api/v1/demo-lab/begin',route=>{expect(route.request().postDataJSON().project_id).toBe(101);begins++;return route.fulfill({json:{message:'تیم آزمایشی آماده شد'}});});
+ await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[],has_more:false,can_write:false,can_circle:false,circles:[],helpful_received:0,socket:null}}));
+ await page.goto('/login#/market');
+ await page.getByRole('button',{name:'کشف این بازی'}).click();
+ const slider=page.getByRole('slider',{name:'مبلغ مشارکت'});await expect(slider).toBeVisible();
+ await slider.focus();await slider.press('End');
+ await expect(slider).toHaveAttribute('aria-valuetext','۵٬۰۰۰٬۰۰۰ تومان');
+ await slider.press('Home');await expect(slider).toHaveAttribute('aria-valuetext','۲٬۰۰۰٬۰۰۰ تومان');
+ await page.locator('.invest-form input[type=checkbox]').check();await page.getByRole('button',{name:'تأیید مشارکت آزمایشی'}).click();
+ const welcome=page.getByRole('dialog',{name:'مسیر خلق بازی'});await expect(welcome).toBeVisible();expect(begins).toBe(0);expect(amount).toBe(2000000);
+ await welcome.getByRole('button',{name:'ادامه',exact:true}).click();await expect(welcome).toContainText('انتخاب داستان');
+ await welcome.getByRole('button',{name:'رد کردن مرور مسیر'}).click();
+ await expect(page).toHaveURL(/#\/stages\?project=101/);
+ await expect(page.locator('.game-mission')).toContainText('ورود');expect(begins).toBe(1);
+ await expect(page.locator('.gm-count-unit')).toHaveCount(2);
+ await page.reload();await expect(page.locator('.game-mission')).toContainText('ورود');expect(begins).toBe(1);await fit(page);expect(err).toEqual([]);
+});
+
+test('long decision results scroll inside the dialog while the action stays visible',async({page})=>{
+ await mock(page,{verified:true});await page.setViewportSize({width:360,height:560});await page.goto('/login');await expect(page.locator('.member-home')).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind:'production',title:'تبریک! وارد ساخت بازی شدیم',detail:'نتایج',meta:{action:'reports',decisions:Array.from({length:6},(_,i)=>({stage_id:i+1,title:'مرحله '+(i+1),winner:'گزینه اول',own_choice:'گزینه دوم',own_weight:12,scores:[{title:'گزینه اول',votes:5,score:65},{title:'گزینه دوم',votes:3,score:30}]}))}}})));
+ const dialog=page.locator('.game-feedback.gf-cinematic'),body=dialog.locator('.gf-event-body');await expect(dialog).toBeVisible();const action=dialog.getByRole('button',{name:'مشاهده گزارش تولید'});await expect(action).toBeInViewport();
+ await expect.poll(()=>body.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true);await body.evaluate(el=>el.scrollTop=el.scrollHeight);await expect(body.locator('.gf-decisions article').last()).toBeInViewport();await expect(action).toBeInViewport();
+ await action.click();await expect(dialog).toHaveCount(0);
+});
+test('published game uses registered store links, media and nonfabricated report metrics',async({page})=>{
+ await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});
+ const stage={id:301,position:3,title:'انتشار',status:'completed',rules:{decision:false},options:[]};
+ const project={id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتشار'}],stages:[stage],journey:{member_access:true,demo:true,own_amount:2000000,released_at:'2026-12-01T00:00:00Z',sections:{completed_stages:1}}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[project]}}));
+ await page.route('**/api/v1/projects/102/release',route=>route.fulfill({json:{released:true,released_at:project.journey.released_at,profile:{title:'نسخه نهایی بازی',description:'معرفی',links:[{label:'بازی آنلاین',url:'https://example.com/game'}],media:[]},demo:true,metrics:{weeks:1,downloads:120,installs:null,install_weeks:0,sales:10,series:[{week:'2026-12-01',downloads:120,installs:null,sales:10,revenue:100,expense:50,source:'گزارش نمونه'}]},totals:{revenue:100,expense:50,operating_result:50,committed:16000000},personal:{amount:2000000,ratio:12.5}}}));
+ await page.goto('/login#/stages?project=102');const released=page.locator('.release-page');await expect(released.getByRole('heading',{name:'نسخه نهایی بازی'})).toBeVisible();await expect(released.getByRole('link',{name:'بازی آنلاین'})).toHaveAttribute('href','https://example.com/game');await expect(released.locator('.release-kpis').first()).toContainText('۱۲۰');await expect(released.getByRole('img',{name:'نمودار روند عملکرد بازی'})).toBeVisible();await expect(released.getByRole('img',{name:'نمودار مقایسه درآمد و هزینه هفتگی'})).toBeVisible();await expect(released.locator('.trend-canvas canvas').first()).toBeVisible();await released.getByRole('combobox',{name:'شاخص نمودار'}).selectOption('installs');await expect(released.locator('.trend-empty')).toContainText('برای این شاخص هنوز داده ثبت نشده است');await expect(released.locator('.trend-values').first()).toContainText('—');await released.getByRole('combobox',{name:'شاخص نمودار'}).selectOption('downloads');await expect(released.getByRole('img',{name:'نمودار روند عملکرد بازی'})).toBeVisible();await released.getByRole('button',{name:'۴ گزارش',exact:true}).click();await expect(released.getByRole('button',{name:'۴ گزارش',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.locator('.journey-roadmap,.game-summary,.game-social-chat,.game-view-tabs,.game-chat-wait,.solo-demo-fab')).toHaveCount(0);await released.getByRole('button',{name:'مشاهده گزارش‌ها و اسناد مالی'}).click();await expect(page.getByRole('heading',{name:'سوابق و گزارش‌های مالی'})).toBeVisible();await expect(released).toBeHidden();await page.getByRole('button',{name:'بازگشت به صفحه بازی'}).click();await expect(released).toBeVisible();await expect(released.getByRole('button',{name:'۴ گزارش',exact:true})).toHaveAttribute('aria-pressed','true');await fit(page);
+});
+
+test('compact council timeflow exposes two windows and stops at settlement',async()=>{
+ const {councilTimeline}=await import('../../resources/js/councilTimeline.js');
+ const start=Date.parse('2026-01-01T00:00:00Z'),at=h=>start+h*3600000,iso=h=>new Date(at(h)).toISOString();
+ const c={flow_mode:'compact',starts_at:iso(0),windows:[24,24,24,24,24,48].map(iso),phase:'discussion1'};
+ expect(councilTimeline(c,at(12)).steps.map(s=>s.key)).toEqual(['discussion1','final_vote']);
+ expect(councilTimeline(c,at(12)).percent).toBe(25);
+ c.phase='settle1';expect(councilTimeline(c,at(35)).percent).toBe(50);
+ c.phase='final_vote';expect(councilTimeline(c,at(36)).percent).toBe(75);
+});
+
+test('academy markers and cinematic result icons are transparent SVG controls',async({page})=>{
+ await mock(page,{exam:true});await page.setViewportSize({width:390,height:844});await page.goto('/login#/academy');
+ const track=page.locator('.academy-step-track');
+ await expect(track.locator('.academy-track-step')).toHaveCount(4);
+ await expect(track.locator('[aria-current="step"]')).toHaveCount(1);
+ for(const marker of await track.locator('.academy-track-marker').all()){
+  await expect(marker).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(marker).toHaveCSS('background-image','none');
+ }
+ for(const step of await track.locator('.academy-track-step').all())await expect(step).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind:'continue',title:'نتیجه انتخاب این مرحله',detail:'گزینه اول'}})));
+ const symbol=page.locator('.game-feedback.gf-cinematic .gf-line-symbol');
+ await expect(symbol.locator('svg')).toBeVisible();await expect(symbol.locator('img')).toHaveCount(0);
+ await expect(symbol).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(symbol).toHaveCSS('background-image','none');await expect(symbol).toHaveCSS('box-shadow','none');
+ await expect(page.locator('.game-feedback.gf-cinematic .gf-footer button')).toBeVisible();
+ await fit(page);
+});

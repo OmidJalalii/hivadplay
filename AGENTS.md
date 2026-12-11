@@ -1,0 +1,11 @@
+# HIVAD PLAY v2 development rules
+- Preserve the new branch; never merge/deploy or touch the legacy branch without approval.
+- Read docs/PROJECT_STATE.md before changes. Master business reference: HIVAD_PLAY_Master_Context_FA.md (provided separately by owner).
+- Implement one phase at a time; update state, list exact tests, commands and UI locations after every change.
+- Laravel 12 / Vue 3 / Tailwind / MySQL. Local assets and Vazirmatn; RTL and responsive. Hivad charcoal/yellow identity.
+- Membership level (1/2) is distinct from per-game production stages; never hardcode a global game-stage count.
+- Use server authorization, transactions and immutable financial audit history. Never expose real financial processing in demo mode.
+- Demo OTP 12345 is strictly gated to local/testing; no public signup. All credentials/config secrets stay outside Git.
+- Never run destructive migrations against old or live databases. Test only hivadplay_v2_test. Preserve demo edits on normal seed.
+- Financial rules that are not approved must remain explicit demo configuration, not hidden assumptions.
+- Keep token usage focused: inspect relevant files only, avoid broad rewrites, update project state, and test the changed module.

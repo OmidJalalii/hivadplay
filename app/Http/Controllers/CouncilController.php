@@ -1,0 +1,13 @@
+<?php
+namespace App\Http\Controllers;
+use App\Services\CouncilService;
+use Illuminate\Http\Request;
+class CouncilController {
+ public function show(Request $r,int $stage,CouncilService $s){return response()->json($s->view($r->user(),$stage));}
+ public function start(Request $r,int $stage,CouncilService $s){$s->start($r->user(),$stage);return $this->show($r,$stage,$s);}
+ public function vote(Request $r,int $stage,CouncilService $s){$d=$r->validate(['option_id'=>'required|integer|min:1']);$s->vote($r->user(),$stage,(int)$d['option_id']);$result=$s->view($r->user(),$stage);if(in_array($result['council']['phase']??null,['discussion1','capital1','discussion2','capital2','locked_discussion'],true))app(\App\Services\StageChatService::class)->notify($stage);return response()->json($result);}
+ public function capital(Request $r,int $stage,CouncilService $s){$d=$r->validate(['amount'=>'required|integer|min:1|max:1000000000','request_key'=>'required|uuid','confirm'=>'accepted']);$s->request($r->user(),$stage,(int)$d['amount'],$d['request_key']);return $this->show($r,$stage,$s);}
+ public function settle(Request $r,int $stage,CouncilService $s){$s->settle($r->user(),$stage);return $this->show($r,$stage,$s);}
+ public function finalize(Request $r,int $stage,CouncilService $s){$s->finalize($r->user(),$stage);return $this->show($r,$stage,$s);}
+ public function tie(Request $r,int $stage,CouncilService $s){$d=$r->validate(['option_id'=>'required|integer|min:1','reason'=>'required|string|max:3000']);$s->tie($r->user(),$stage,(int)$d['option_id'],$d['reason']);return $this->show($r,$stage,$s);}
+}

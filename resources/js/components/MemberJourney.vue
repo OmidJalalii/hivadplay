@@ -1,0 +1,128 @@
+<script setup>
+import {ref,computed,onMounted,onBeforeUnmount,watch,nextTick} from 'vue';
+import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
+import {api,fa} from '../api';
+import {requestKey} from '../market';
+import {takeRequestedProject,gameMission,journeySections,journeyLevels} from '../memberJourney';
+import CouncilPanel from './CouncilPanel.vue';
+import StageOptionPresentation from './StageOptionPresentation.vue';
+import GameMission from './GameMission.vue';
+import JourneyRoadmap from './JourneyRoadmap.vue';
+import StageChat from './StageChat.vue';
+import ProjectFinance from './ProjectFinance.vue';
+import ProductionReports from './ProductionReports.vue';
+import ReleasedGame from './ReleasedGame.vue';
+import ProjectClub from './ProjectClub.vue';
+import GameSoundToggle from './GameSoundToggle.vue';
+import ContextHelp from './ContextHelp.vue';
+import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
+const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),tab=ref('mission'),chatRevision=ref(0),clock=ref(Date.now());let key=requestKey(),timer,seq=0;const attemptedBegin=new Set(),attemptedRelease=new Set();const reportRequest=ref(0);
+const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!firstFree.value);
+const released=computed(()=>!!project.value?.journey?.released_at);
+const allDone=computed(()=>!!project.value?.stages?.length&&project.value.stages.every(x=>x.status==='completed'));
+const finished=computed(()=>released.value||allDone.value);
+const started=computed(()=>!!project.value?.stages?.length);const chatStage=computed(()=>{if(finished.value||!project.value?.journey?.member_access)return null;const s=stage.value;if(s?.rules?.decision&&['admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(s.status))return s;return [...(project.value?.stages||[])].reverse().find(x=>x.status==='completed'&&x.rules?.decision)||null;});
+const chatFocus=computed(()=>tab.value==='chat'&&!!chatStage.value);
+const presentation=ref(null),seenPresentations=new Set();
+const approvedOptions=computed(()=>(stage.value?.options||[]).filter(o=>o.approved));
+const presentationKey=computed(()=>project.value?.journey?.member_access&&!project.value.journey.paused&&stage.value?.rules?.decision&&['admission','awaiting_vote','voting'].includes(stage.value.status)&&approvedOptions.value.length?['hivadplay.options.v1',props.memberId??'member',project.value.id,stage.value.id,stage.value.created_at||''].join(':'):null);
+function hasSeen(key){try{return seenPresentations.has(key)||localStorage.getItem(key)==='seen';}catch{return seenPresentations.has(key);}}
+function openPresentation(){if(!presentationKey.value||presentation.value)return;presentation.value={key:presentationKey.value,stage:{id:stage.value.id,title:stage.value.title},options:approvedOptions.value.map(o=>({...o})),gameTitle:project.value.title};}
+function closePresentation(){const key=presentation.value?.key;if(key){seenPresentations.add(key);try{localStorage.setItem(key,'seen');}catch{}}presentation.value=null;}
+watch([presentationKey,tab],([key,t])=>{if(presentation.value&&presentation.value.key!==key)presentation.value=null;if(key&&t==='mission'&&!hasSeen(key))openPresentation();},{immediate:true,flush:'post'});
+const mobileQuery=window.matchMedia('(max-width: 1000px)'),mobile=ref(mobileQuery.matches);
+function syncMobile(){mobile.value=mobileQuery.matches;}
+const chatVisible=computed(()=>chatFocus.value||(!allDone.value&&!mobile.value&&tab.value==='mission'));
+const firstFree=computed(()=>Number(stage.value?.position)===3&&Number(stage.value?.rules?.entry_min)===0||stage.value?.rules?.flow_mode==='compact'&&stage.value?.quote?.allowed&&stage.value?.quote?.required===0);
+const chatTitle=computed(()=>Number(chatStage.value?.position)===3&&(['admission','awaiting_vote'].includes(chatStage.value?.status)||project.value?.journey?.council?.phase==='discussion1')?'معارفه':'گفتگوی اعضا');
+watch(()=>project.value?.id,()=>{tab.value='mission';});
+watch(finished,done=>{if(done)tab.value='mission';});
+watch(chatStage,s=>{if(!s&&tab.value==='chat')tab.value='mission';});
+function exitChat(e){if(e.key==='Escape'&&chatFocus.value){tab.value='mission';}}
+watch(chatFocus,async focused=>{document.body.classList.toggle('game-focus-open',focused);if(focused){await nextTick();document.querySelector('.game-chat-focus .game-view-tabs button[aria-pressed=true]')?.focus({preventScroll:true});}},{flush:'post'});
+
+function hintSignal(type){window.dispatchEvent(new CustomEvent('hivad-help-signal',{detail:{scope:'mission-'+project.value?.id,type}}));}
+function changeTab(value){if(tab.value!==value){tab.value=value;hintSignal('tab-change');}}
+async function openReports(){tab.value='progress';reportRequest.value++;await nextTick();document.getElementById('production-report-section')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
+function feedbackAction(e){if(e.detail?.projectId!==project.value?.id)return;if(e.detail.action==='reports')openReports();if(e.detail.action==='release')tab.value='mission';}
+function proceed(target){if(target==='reports'){openReports();return;}tab.value='mission';const node=document.getElementById(target==='entry'?'game-entry':'game-council');if(node){node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});node.focus({preventScroll:true});}}
+function pick(p){if(!p)return;selected.value=p.id;ack.value=false;notice.value='';key=requestKey();const hash='#/stages?project='+p.id;if(window.location.hash!==hash)window.history.replaceState(null,'',hash);}
+function syncSelection(){const id=takeRequestedProject();if(id!==selected.value){selected.value=id;load();}}
+async function load(){const id=++seq;try{const r=await api('/stages');if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length){if(selected.value!==null){error.value='این بازی در مسیر شما نیست.';loaded.value=true;return;}pick(projects.value[0]);}loaded.value=true;error.value='';await beginDemoIfNeeded();const p=project.value;if(p?.journey?.solo_demo&&p.journey.member_access&&!p.journey.paused&&allDone.value&&!released.value&&!busy.value&&!attemptedRelease.has(p.id)){attemptedRelease.add(p.id);await advanceDemo();}}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}}
+async function beginDemoIfNeeded(force=false){
+ const p=project.value;
+ if(!p?.journey?.solo_demo||p.journey.paused||!p.journey.member_access||p.stages.length||!p.journey.own_amount||busy.value||(!force&&attemptedBegin.has(p.id)))return;
+ attemptedBegin.add(p.id);busy.value=true;error.value='';notice.value='شرایط شروع بازی آزمایشی در حال آماده‌سازی است…';
+ try{const r=await api('/demo-lab/begin','POST',{project_id:p.id});if(project.value?.id===p.id){notice.value=r.message;await load();if(project.value?.id===p.id&&stage.value?.status==='voting')gameFeedbackOnce('guide:'+p.id+':'+stage.value.id+':voting:discussion1','stage','به معارفه خوش آمدید!',mission.value.you);}}
+ catch(e){notice.value='';error.value=e.message;emit('auth-error',e);}
+ finally{busy.value=false;}
+}
+async function join(){if(!canJoin.value||!ack.value||busy.value)return;busy.value=true;error.value='';try{await api('/stages/'+stage.value.id+'/join','POST',{amount:stage.value.quote.required,request_key:key,confirm:true});notice.value='ورود شما به این مرحله ثبت شد.';ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+async function advanceDemo(){if(busy.value)return;if(project.value?.journey?.solo_demo&&!project.value.stages.length)return beginDemoIfNeeded(true);busy.value=true;error.value='';notice.value='';try{const r=await api('/demo-lab/advance','POST',{});notice.value=r.message;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+watch(()=>stage.value?.id,()=>{ack.value=false;key=requestKey();});
+const phaseKey=computed(()=>project.value&&stage.value?[project.value.id,stage.value.id,stage.value.status,project.value.journey?.council?.phase||''].join(':'):null);
+watch(phaseKey,(value,old)=>{if(!value||!old||value.split(':')[0]!==old.split(':')[0]||project.value?.journey?.paused)return;const s=stage.value,p=project.value,m=mission.value,phase=p.journey?.council?.phase;if(s.status==='awaiting_delivery'&&s.rules?.decision===false&&!p.stages.some(x=>x.position<s.position&&x.rules?.decision===false&&x.status==='completed')){gameFeedbackOnce('production:'+p.id+':'+s.id,'production','تبریک! وارد ساخت بازی شدیم','نتیجه انتخاب‌ها و سهم اثرگذاری خود را ببینید.',{projectId:p.id,action:'reports',decisions:p.journey?.decisions||[]});return;}if(['final_vote','runoff','completed'].includes(phase))return;gameFeedbackOnce('guide:'+value,'stage',m.title,m.you+' '+m.next);});
+watch(()=>[project.value?.id,project.value?.journey?.decisions],([id,decisions],[oldId,oldDecisions])=>{if(!id||id!==oldId||!decisions?.length)return;const known=new Set((oldDecisions||[]).map(d=>d.stage_id+':'+d.locked_at));for(const d of decisions){if(known.has(d.stage_id+':'+d.locked_at))continue;gameFeedbackOnce('result:'+d.stage_id+':'+(d.locked_at||d.winner_id),d.own_choice&&d.own_choice===d.winner?'win':'continue','نتیجه انتخاب این مرحله',d.winner,{decisions:[d]});}},{flush:'sync'});
+watch(()=>[project.value?.id,project.value?.journey?.released_at],([id,date],[oldId,oldDate])=>{if(id&&id===oldId&&date&&!oldDate){tab.value='mission';gameFeedbackOnce('release:'+id+':'+date,'production','تبریک! بازی منتشر شد','صفحه بازی و گزارش عملکرد در دسترس شماست.',{projectId:id,action:'release'});}});
+onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&Math.floor(clock.value/1000)%30===0)load();},1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;});
+</script>
+<template>
+ <div class="member-experience" :class="{'game-chat-focus':chatFocus}">
+  <div v-show="!chatFocus" class="hp-subnav"><a href="#/portfolio" class="icon-btn back-icon" aria-label="بازگشت به بازی‌های من" title="بازگشت به بازی‌های من"><ArrowRight :size="23"/></a><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="18"/></button></div>
+  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" v-show="!chatFocus" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
+  <div v-if="!loaded&&!error" class="panel empty-state">در حال دریافت مسیر بازی…</div>
+  <section v-else-if="!project&&loaded" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
+  <template v-if="project">
+   <div v-if="finished&&projects.length>1" class="release-game-selector"><label>انتخاب بازی<select :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label></div>
+   <section v-if="!finished" v-show="!chatFocus" class="hp-hero compact game-summary" aria-label="خلاصه بازی">
+    <div class="hp-emblem"><Gamepad2 :size="32"/></div>
+    <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
+    <dl class="game-summary-stats">
+      <div><dt>مشارکت شما</dt><dd>{{project.journey?.own_amount!=null?fa(project.journey.own_amount)+' تومان':'—'}}</dd></div>
+      <div><dt>درصد مشارکت <ContextHelp tip-key="participation-ratio" title="درصد مشارکت یعنی چه؟">این عدد نسبت مبلغ شما به کل مبالغ ثبت‌شده است؛ نه درصد مالکیت، وزن رأی یا سود قطعی.</ContextHelp></dt><dd>{{project.journey?.own_ratio!=null?fa(project.journey.own_ratio)+'٪':'—'}}</dd></div>
+      <div><dt>وضعیت شما</dt><dd>{{memberState}}</dd></div>
+      <div><dt>سطح شما در این بازی</dt><dd>{{fa(project.journey?.player_level??2)}} <small>· {{stage?'مرحله '+fa(stage.position):nextLevel?'مرحله '+fa(nextLevel.position)+' · هنوز باز نشده':'همه مراحل انجام شده'}}</small></dd></div>
+
+    </dl>
+   </section>
+   <button v-if="project.journey?.solo_demo&&!released" type="button" class="solo-demo-fab" :disabled="busy||released" @click="advanceDemo" title="کار ربات‌ها و رویداد بعدی آزمایشی"><Flag :size="20"/> {{busy?'در حال اجرا…':released?'تست تکمیل شد':allDone?'آماده‌سازی انتشار آزمایشی':'ادامه تست'}}</button>
+   <JourneyRoadmap v-if="!finished" v-show="!chatFocus" :project="project" :stage="stage" :hidden="chatFocus"/>
+   <div v-if="chatFocus" class="game-focus-title"><button type="button" class="icon-btn" aria-label="بازگشت به مأموریت" @click="tab='mission'"><ArrowRight :size="22"/></button><div><small>{{chatTitle}}</small><b>{{project.title}}</b></div><GameSoundToggle/><button type="button" class="icon-btn" aria-label="به‌روزرسانی بازی" @click="load"><RefreshCw :size="18"/></button></div>
+   <nav v-if="started&&!finished" class="game-view-tabs" aria-label="بخش‌های بازی">
+    <button type="button" :class="{active:tab==='mission'}" :aria-pressed="tab==='mission'" @click="changeTab('mission')"><Flag :size="20"/> {{allDone?'صفحه بازی':'مأموریت من'}}</button>
+    <button type="button" :class="{active:tab==='chat'}" :aria-pressed="tab==='chat'" :disabled="!chatStage" @click="changeTab('chat')"><MessagesSquare :size="20"/> {{chatTitle}}</button>
+    <button type="button" :class="{active:tab==='progress'}" :aria-pressed="tab==='progress'" @click="changeTab('progress')"><ChartNoAxesColumnIncreasing :size="20"/> {{allDone?'سوابق و مالی':'پیشرفت و مالی'}}</button>
+   </nav>
+   <div v-show="!started||tab!=='progress'" class="game-social-layout" :class="{'with-chat':!allDone&&chatStage&&tab==='mission'}">
+   <div v-show="!started||tab==='mission'" class="game-view-content">
+   <ReleasedGame v-if="released||allDone" :key="'release-'+project.id" :project="project" @reports="openReports" @auth-error="e=>emit('auth-error',e)"/>
+   <GameMission v-else :mission="mission" :help-scope="'mission-'+project.id" :journey="project.journey" :clock="clock" :compact="started" :hide-timer="stage?.status==='voting'&&!!project.journey?.council&&project.journey?.member_access" @proceed="proceed"/>
+   <button v-if="presentationKey" type="button" class="btn subtle option-show-replay" @click="openPresentation">مرور معرفی گزینه‌ها <Gamepad2 :size="18"/></button>
+   <button v-if="!released&&!allDone&&sections.reports&&mission.target!=='reports'" type="button" class="btn subtle report-shortcut" @click="openReports">مشاهده گزارش تولید <ArrowLeft :size="18"/></button>
+   <button v-if="chatStage&&stage?.rules?.decision&&!mobile" type="button" class="game-chat-link" @click="tab='chat'"><MessagesSquare :size="23"/><span><b>{{chatTitle}}</b></span><ArrowLeft :size="18"/></button>
+   <p v-else-if="started&&!finished&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
+   <template v-if="stage">
+    <section v-if="stage.status==='admission'" id="game-entry" tabindex="-1" class="panel hp-current"><h2>شرکت در این مرحله</h2>
+    <div v-if="stage.status==='admission'&&stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> {{firstFree?'ورود خودکار شما ثبت شد.':'ورود شما ثبت شد.'}}</div>
+    <div v-else-if="firstFree" class="hint"><Clock3 :size="18"/> در انتظار بررسی خودکار شرایط ورود.</div>
+    <form v-else-if="canJoin" class="form-stack hp-entry" @submit.prevent="join"><h3>شرایط ورود</h3><strong class="hp-money">{{stage.quote.required?fa(stage.quote.required)+' تومان':'بدون مشارکت اضافه'}}</strong><details><summary>جزئیات محاسبه مبلغ</summary><p>اعتبار قبلی: {{fa(stage.quote.previous_credit)}} تومان · تعداد مرحله‌هایی که شرکت نکرده‌اید: {{fa(stage.quote.missed)}}</p></details><p class="hp-note">شرکت در این مرحله اختیاری است. اگر شرکت نکنید، می‌توانید وضعیت آن را ببینید ولی حق رأی ندارید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و آزمایشی بودن مبلغ را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack">تأیید ورود <ArrowLeft :size="18"/></button></form>
+    <div v-else-if="stage.status==='admission'" class="hint"><Eye :size="18"/> {{mission.you}} مشارکت قبلی محفوظ می‌ماند.</div>
+    <p v-else-if="stage.status!=='voting'" class="hint">{{mission.you}}</p>
+    <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
+    <details><summary>شرایط ورود و گزینه‌های این مرحله</summary><p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p><div v-for="o in stage.options" :key="o.id" class="hp-option-brief"><b>{{o.title}}</b><p>{{o.description}}</p><small>هزینه برآوردی {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">ویدئو</a></div></details></section>
+    <div id="game-council" tabindex="-1" v-if="project.journey?.member_access&&stage.rules.decision&&['voting','awaiting_delivery','blocked'].includes(stage.status)"><CouncilPanel :key="stage.id" :stage="stage" :refresh-token="project.journey?.council?.phase||stage.status" compact @updated="chatRevision++;load()" @auth-error="e=>emit('auth-error',e)"/></div>
+   </template>
+   </div>
+   <div v-if="chatStage" v-show="chatVisible" class="game-view-content game-social-chat"><StageChat :key="'chat-'+chatStage.id" :stage="chatStage" embedded :focused="chatFocus" :active="chatVisible" :title="chatTitle" :refresh-token="(project.journey?.council?.phase||chatStage.status)+':'+chatRevision" @auth-error="e=>emit('auth-error',e)"/></div>
+   </div>
+   <div v-if="!finished||tab==='progress'" v-show="!started||tab==='progress'" class="game-view-content">
+   <div v-if="finished" class="release-history-header"><button type="button" class="btn subtle" @click="tab='mission'"><ArrowRight :size="18"/> بازگشت به صفحه بازی</button><h2>سوابق و گزارش‌های مالی</h2></div>
+   <ProductionReports v-if="sections.reports" id="production-report-section" :force-open="reportRequest" :key="'reports-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('reports:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
+   <ProjectClub v-if="!finished&&sections.club" :key="'club-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('club:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
+   <ProjectFinance :key="'finance-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>
+   <section v-if="!finished&&(!sections.reports||!sections.club)" class="jr-unlocks" aria-label="بخش‌هایی که بعداً باز می‌شوند"><span v-if="!sections.reports"><LockKeyhole :size="15"/> دفترچه ساخت بازی پس از انتشار اولین گزارش یا رسیدن موعد گزارش هفتگی باز می‌شود.</span><span v-if="!sections.club"><LockKeyhole :size="15"/> دستاوردهای این بازی پس از پایان اولین مرحله ساخت باز می‌شوند.</span></section>
+   </div>
+   <StageOptionPresentation v-if="presentation" :key="presentation.key" :stage="presentation.stage" :options="presentation.options" :game-title="presentation.gameTitle" @finish="closePresentation"/>
+  </template>
+ </div>
+</template>

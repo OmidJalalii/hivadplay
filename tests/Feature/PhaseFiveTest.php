@@ -1,0 +1,91 @@
+<?php
+namespace Tests\Feature;
+use App\Models\{User,GameProject,ProjectStage,GameInvestment,WalletEntry};
+use App\Services\{StageService,CouncilService};
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+class PhaseFiveTest extends TestCase {
+ use RefreshDatabase;
+ private function setupCouncil(int $count=8,bool $compact=false):array {
+  $this->seed(DemoSeeder::class);$a=User::where('mobile','09120000001')->firstOrFail();$p=GameProject::where('code','demo-stage-lab')->firstOrFail();$s=ProjectStage::where('game_project_id',$p->id)->orderBy('position')->firstOrFail();
+  $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();$stage=app(StageService::class);if($compact)$s->update(['rules'=>array_merge($s->rules,['flow_mode'=>'compact','council_hours'=>48])]);$stage->open($a,$s->id);if($count<8){$first=$s;$first->update(['status'=>'completed']);$s=ProjectStage::where('game_project_id',$p->id)->where('position',4)->firstOrFail();$s->update(['status'=>'preparation','rest_until'=>null,'rules'=>$first->rules]);if($s->options()->where('approved',true)->count()<2){foreach($first->options()->get() as $option){$copy=$option->replicate();$copy->project_stage_id=$s->id;$copy->save();}}$stage->open($a,$s->id);}
+  foreach($users->take($count) as $u)$stage->join($u,$s->id,0,(string)Str::uuid());$this->travel(49)->hours();$stage->close($a,$s->id);$this->actingAs($a)->postJson('/api/v1/admin/stages/'.$s->id.'/council/start')->assertOk()->assertJsonPath('council.phase','discussion1');
+  return [$a,$p,$s,$users,$s->options()->orderBy('id')->pluck('id')];
+ }
+ private function postAs(User $u,ProjectStage $s,string $action,array $data=[]){return $this->actingAs($u)->postJson('/api/v1/'.($u->isAdmin()?'admin/':'').'stages/'.$s->id.'/council/'.$action,$data);}
+ public function test_capital_is_held_private_and_settled_once():void {
+  [$a,$p,$s,$users]=$this->setupCouncil();$u=$users[0];$this->travel(25)->hours();$d=['amount'=>500000,'request_key'=>(string)Str::uuid(),'confirm'=>true];$this->postAs($u,$s,'capital',$d)->assertOk()->assertJsonPath('council.own_requests.0.amount',500000);
+  $this->postAs($u,$s,'capital',$d)->assertOk();$this->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2500000);$this->actingAs($users[1])->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.own_requests');$this->actingAs($a)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.own_requests');
+  $this->travel(12)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->postAs($a,$s,'settle')->assertUnprocessable();$this->actingAs($u)->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2600000);$this->assertDatabaseHas('game_investments',['user_id'=>$u->id,'project_stage_id'=>$s->id,'purpose'=>'stage_increase','amount'=>400000]);
+ }
+ public function test_observer_cannot_vote_and_foreign_option_is_rejected():void {
+  [$a,$p,$s,$users,$options]=$this->setupCouncil(7);$this->postAs($users[7],$s,'vote',['option_id'=>$options[0]])->assertForbidden();$this->postAs($users[0],$s,'vote',['option_id'=>999999])->assertUnprocessable();$this->postAs($users[0],$s,'vote',['option_id'=>$options[0]])->assertOk();$this->postAs($users[0],$s,'vote',['option_id'=>$options[1]])->assertOk()->assertJsonPath('council.own_vote',$options[1]);
+ }
+ public function test_result_hidden_then_winner_and_delivery():void {
+  [$a,$p,$s,$users,$options]=$this->setupCouncil();foreach($users as $u)$this->postAs($u,$s,'vote',['option_id'=>$options[0]])->assertOk();
+  $this->travel(37)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->travel(24)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->travel(24)->hours();$this->actingAs($users[0])->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonPath('council.phase','final_vote')->assertJsonCount(0,'council.public_support')->assertJsonPath('council.result',null);
+  $this->travel(12)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.result.winner',$options[0]);$this->assertSame('completed',$s->fresh()->status);$this->postAs($a,$s,'tie',['option_id'=>$options[1],'reason'=>'تغییر نتیجه'])->assertUnprocessable();$this->actingAs($a)->postJson('/api/v1/admin/stages/'.$s->id.'/deliver',['report'=>'اجرای تصمیم تکمیل شد.'])->assertUnprocessable();$this->assertSame($options[0],$s->fresh()->result['winner']);$this->assertDatabaseHas('project_stages',['game_project_id'=>$p->id,'position'=>4,'status'=>'preparation']);
+ }
+ public function test_runoff_then_exact_tie_only():void {
+  [$a,$p,$s,$users,$options]=$this->setupCouncil();foreach($users as $i=>$u)$this->postAs($u,$s,'vote',['option_id'=>$options[$i%2]])->assertOk();$this->travel(61)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->postAs($a,$s,'settle')->assertOk();$this->travel(36)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.phase','runoff');
+  $this->postAs($users[0],$s,'vote',['option_id'=>$options[2]])->assertUnprocessable();$this->postAs($users[0],$s,'capital',['amount'=>1,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertUnprocessable();foreach($users as $i=>$u)$this->postAs($u,$s,'vote',['option_id'=>$options[$i%2]])->assertOk();$this->travel(13)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.phase','tie_break');$this->postAs($a,$s,'tie',['option_id'=>$options[2],'reason'=>'خارج از تساوی'])->assertUnprocessable();$this->postAs($a,$s,'tie',['option_id'=>$options[1],'reason'=>'ملاحظات فنی'])->assertOk()->assertJsonPath('council.result.winner',$options[1])->assertJsonPath('council.result.hivad_tie_break',true);
+ }
+ public function test_low_vote_turnout_blocks_result():void {
+  [$a,$p,$s,$users,$options]=$this->setupCouncil();$this->postAs($users[0],$s,'vote',['option_id'=>$options[0]])->assertOk();$this->travel(97)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->postAs($a,$s,'settle')->assertOk();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.phase','blocked');$this->assertSame('blocked',$s->fresh()->status);
+ }
+ public function test_member_can_revise_choice_repeatedly_in_open_windows_only():void{
+  [$a,$p,$s,$users,$options]=$this->setupCouncil();$u=$users[0];
+  foreach([0,1,2,0] as $i)$this->postAs($u,$s,'vote',['option_id'=>$options[$i]])->assertOk()->assertJsonPath('council.own_vote',$options[$i]);
+  $this->assertDatabaseCount('council_ballots',1);
+  $this->travel(25)->hours();$this->postAs($u,$s,'vote',['option_id'=>$options[1]])->assertOk();
+  $this->travel(12)->hours();$this->postAs($u,$s,'vote',['option_id'=>$options[2]])->assertUnprocessable();
+  $this->postAs($a,$s,'settle')->assertOk();$this->postAs($u,$s,'vote',['option_id'=>$options[2]])->assertOk();
+  $this->travel(24)->hours();$this->postAs($a,$s,'settle')->assertOk();
+  $this->travel(24)->hours();$this->postAs($u,$s,'vote',['option_id'=>$options[0]])->assertOk()->assertJsonPath('council.phase','final_vote');
+  $this->postAs($u,$s,'vote',['option_id'=>$options[1]])->assertOk()->assertJsonPath('council.own_vote',$options[1]);
+  $this->travel(12)->hours();$this->postAs($u,$s,'vote',['option_id'=>$options[2]])->assertUnprocessable();
+  $this->assertDatabaseHas('council_ballots',['user_id'=>$u->id,'stage_option_id'=>$options[1],'round'=>1]);
+ }
+
+ public function test_multiple_capital_requests_share_one_user_cap_and_are_idempotent():void{
+  [$a,$p,$s,$users]=$this->setupCouncil();$u=$users[0];$this->travel(25)->hours();
+  $one=['amount'=>200000,'request_key'=>(string)Str::uuid(),'confirm'=>true];
+  $two=['amount'=>300000,'request_key'=>(string)Str::uuid(),'confirm'=>true];
+  $this->postAs($u,$s,'capital',$one)->assertOk();$this->postAs($u,$s,'capital',$one)->assertOk();
+  $this->postAs($u,$s,'capital',$two)->assertOk()->assertJsonCount(2,'council.own_requests');
+  $this->postAs($u,$s,'capital',['amount'=>500001,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertUnprocessable();
+  $this->travel(12)->hours();$this->postAs($a,$s,'settle')->assertOk();
+  $this->assertEquals(400000,DB::table('council_capital_requests')->where('user_id',$u->id)->sum('accepted'));
+  $this->actingAs($u)->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2600000);
+ }
+
+ public function test_public_peer_count_does_not_expose_sealed_votes():void{
+  [$a,$p,$s,$users,$options]=$this->setupCouncil();$u=$users[0];
+  $this->postAs($u,$s,'vote',['option_id'=>$options[0]])->assertOk()->assertJsonPath('council.agreeing_peers',0);
+  $this->postAs($users[1],$s,'vote',['option_id'=>$options[0]])->assertOk()->assertJsonPath('council.agreeing_peers',1);
+  $url='/api/v1/stages/'.$s->id.'/council';$this->actingAs($u)->getJson($url)->assertJsonPath('council.agreeing_peers',1);
+  $this->postAs($users[1],$s,'vote',['option_id'=>$options[1]])->assertOk();
+  $this->actingAs($u)->getJson($url)->assertJsonPath('council.agreeing_peers',0);
+  $this->travel(37)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->travel(24)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->travel(24)->hours();
+  $this->actingAs($u)->getJson($url)->assertJsonPath('council.phase','final_vote')->assertJsonPath('council.agreeing_peers',null);
+ }
+
+
+ public function test_compact_council_has_one_optional_capital_window_and_sealed_final_vote():void{
+  [$a,$p,$s,$users,$options]=$this->setupCouncil(8,true);$u=$users[0];
+  foreach($users as $member)$this->postAs($member,$s,'vote',['option_id'=>$options[0]])->assertOk();
+  $this->postAs($u,$s,'capital',['amount'=>200000,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertOk()->assertJsonPath('council.flow_mode','compact');
+  $this->travel(24)->hours();
+  $this->actingAs($u)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonPath('council.phase','settle1');
+  $this->postAs($a,$s,'settle')->assertOk()->assertJsonPath('council.phase','final_vote');
+  $this->postAs($a,$s,'settle')->assertUnprocessable();
+  $this->postAs($u,$s,'capital',['amount'=>100000,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertUnprocessable();
+  $this->actingAs($u)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.public_support')->assertJsonPath('council.agreeing_peers',null)->assertJsonPath('council.result',null);
+  $this->travel(24)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.result.winner',$options[0]);
+  $this->assertSame('completed',$s->fresh()->status);
+  $this->assertSame(1,(int)DB::table('stage_councils')->where('project_stage_id',$s->id)->value('settled_rounds'));
+ }
+}

@@ -1,21 +1,11 @@
 <?php
-
 namespace App\Models;
-
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\HasOne;
-
-class User extends Authenticatable
-{
-    use HasFactory, Notifiable;
-
-    protected $fillable = ['name', 'email', 'phone', 'password', 'role', 'locale', 'is_active'];
-    protected $hidden = ['password', 'remember_token'];
-    protected function casts(): array { return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_active' => 'boolean']; }
-    public function studio(): HasOne { return $this->hasOne(Studio::class); }
-    public function investorProfile(): HasOne { return $this->hasOne(InvestorProfile::class); }
-    public function hasRole(string ...$roles): bool { return in_array($this->role, $roles, true); }
+class User extends Authenticatable {
+    public const ROLES=['admin','production','finance','member'];
+    protected $fillable=['name','mobile','role','membership_level','active','last_login_at'];
+    protected $hidden=['remember_token'];
+    protected function casts():array {return ['active'=>'boolean','membership_level'=>'integer','last_login_at'=>'datetime'];}
+    public function isAdmin():bool{return $this->role==='admin';}
+    public function publicData():array{return ['id'=>$this->id,'name'=>$this->name,'mobile'=>$this->mobile,'role'=>$this->role,'membership_level'=>$this->membership_level,'active'=>$this->active,'last_login_at'=>$this->last_login_at?->toIso8601String(),'created_at'=>$this->created_at?->toIso8601String()];}
 }
-

@@ -1,59 +1,146 @@
 <?php
-
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\GameController;
-use App\Http\Controllers\HomeController;
-use App\Http\Controllers\InquiryController;
-use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\AdSlotManagementController;
+use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\DashboardController;
+use App\Services\OtpSender;
+use App\Http\Controllers\AcademyController;
+use App\Http\Controllers\AdminAcademyController;
+use App\Http\Controllers\MarketController;
+use App\Http\Controllers\AdminMarketController;
+use App\Http\Controllers\StageController;
+use App\Http\Controllers\AdminStageController;
+use App\Http\Controllers\OptionMediaController;
+use App\Http\Controllers\CouncilController;
+use App\Http\Controllers\StageChatController;
+use App\Http\Controllers\ProjectFinanceController;
+use App\Http\Controllers\GameReleaseController;
+use App\Http\Controllers\ProductionReportController;
+use App\Http\Controllers\ClubController;
+use App\Http\Controllers\AdminOperationsController;
+use App\Http\Controllers\MemberNoticeController;
+use App\Http\Controllers\InterestLeadController;
+use App\Http\Controllers\DemoLabController;
 use Illuminate\Support\Facades\Route;
-
-Route::redirect('/', '/fa');
-Route::get('/project-media/{project}/{key}', [SubmissionController::class, 'media'])->name('submissions.media');
-
-Route::prefix('{locale}')->where(['locale' => 'fa|en'])->group(function () {
-    Route::get('/', HomeController::class)->name('home');
-    Route::get('/games', [GameController::class, 'index'])->name('games.index');
-    Route::get('/games/{game:slug}', [GameController::class, 'show'])->name('games.show');
-
-    Route::middleware('guest')->group(function () {
-        Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-        Route::post('/login', [AuthController::class, 'login'])->name('login.store');
-        Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-        Route::post('/register', [AuthController::class, 'register'])->name('register.store');
-    });
-
-    Route::middleware('auth')->group(function () {
-        Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-        Route::get('/dashboard', DashboardController::class)->name('dashboard');
-
-        Route::middleware('role:owner,admin')->group(function () {
-            Route::get('/submit-game', [SubmissionController::class, 'create'])->name('submissions.create');
-            Route::post('/submit-game', [SubmissionController::class, 'store'])->name('submissions.store');
-            Route::get('/submit-game/{project}/{step}', [SubmissionController::class, 'step'])->where('step', '[1-5]')->name('submissions.step');
-            Route::post('/submit-game/{project}/{step}', [SubmissionController::class, 'save'])->where('step', '[1-5]')->name('submissions.save');
+Route::view('/','landing');Route::view('/login','app');
+Route::prefix('api/v1')->group(function(){
+    Route::post('/public/interest',[InterestLeadController::class,'submit'])->middleware('throttle:6,1');
+    Route::get('/config',fn(OtpSender $s)=>response()->json(['demo'=>$s->demo(),'csrf_token'=>csrf_token()]));
+    Route::post('/auth/request',[AuthController::class,'requestCode'])->block(10,10);
+    Route::post('/auth/verify',[AuthController::class,'verify'])->block(10,10);
+    Route::middleware(['auth','active'])->group(function(){
+        Route::get('/me',[AuthController::class,'me']);
+        Route::post('/auth/logout',[AuthController::class,'logout']);
+        Route::get('/dashboard',[DashboardController::class,'member']);
+        Route::get('/academy',[AcademyController::class,'show']);
+        Route::post('/demo-lab/approve',[DemoLabController::class,'approve'])->middleware('throttle:10,1');
+        Route::post('/demo-lab/begin',[DemoLabController::class,'begin'])->middleware('throttle:10,1,solo-begin');
+        Route::post('/demo-lab/advance',[DemoLabController::class,'advance'])->middleware('throttle:30,1');
+        Route::post('/academy/purchase',[AcademyController::class,'purchase']);
+        Route::post('/academy/lessons/{lesson}/complete',[AcademyController::class,'complete']);
+        Route::post('/academy/exam/start',[AcademyController::class,'start']);
+        Route::post('/academy/exam/{attempt}/submit',[AcademyController::class,'submit']);
+        Route::get('/wallet',[AcademyController::class,'wallet']);
+        Route::post('/wallet/topup',[MarketController::class,'topup']);
+        Route::get('/market',[MarketController::class,'index']);
+        Route::post('/market/projects/{project}/invest',[MarketController::class,'invest'])->whereNumber('project');
+        Route::get('/portfolio',[MarketController::class,'portfolio']);
+        Route::get('/stages',[StageController::class,'index']);
+        Route::get('/stages/{stage}/options/{option}/media/{media}',[OptionMediaController::class,'show'])->whereNumber('stage')->whereNumber('option')->whereNumber('media');
+        Route::post('/stages/{stage}/options/{option}/media',[OptionMediaController::class,'upload'])->whereNumber('stage')->whereNumber('option')->middleware('throttle:20,1');
+        Route::delete('/stages/{stage}/options/{option}/media/{media}',[OptionMediaController::class,'delete'])->whereNumber('stage')->whereNumber('option')->whereNumber('media');
+        Route::post('/stages/{stage}/join',[StageController::class,'join'])->whereNumber('stage');
+        Route::get('/stages/{stage}/council',[CouncilController::class,'show'])->whereNumber('stage');
+        Route::post('/stages/{stage}/council/vote',[CouncilController::class,'vote'])->whereNumber('stage');
+        Route::post('/stages/{stage}/council/capital',[CouncilController::class,'capital'])->whereNumber('stage');
+        Route::get('/stages/{stage}/chat',[StageChatController::class,'index'])->whereNumber('stage')->middleware('throttle:120,1');
+        Route::post('/stages/{stage}/chat',[StageChatController::class,'send'])->whereNumber('stage')->middleware('throttle:30,1');
+        Route::post('/stages/{stage}/chat/{message}/reaction',[StageChatController::class,'react'])->whereNumber('stage')->whereNumber('message')->middleware('throttle:60,1');
+        Route::post('/stages/{stage}/chat/{message}/report',[StageChatController::class,'report'])->whereNumber('stage')->whereNumber('message')->middleware('throttle:10,1');
+        Route::post('/stages/{stage}/chat/circle',[StageChatController::class,'circle'])->whereNumber('stage')->middleware('throttle:20,1');
+        Route::get('/projects/{project}/finance',[ProjectFinanceController::class,'member'])->whereNumber('project');
+        Route::post('/projects/{project}/finance/exit',[ProjectFinanceController::class,'exitRequest'])->whereNumber('project')->middleware('throttle:10,1');
+        Route::post('/projects/{project}/finance/exit/{exit}/cancel',[ProjectFinanceController::class,'cancelExit'])->whereNumber('project')->whereNumber('exit')->middleware('throttle:10,1');
+        Route::prefix('finance')->group(function(){
+            Route::get('/projects',[ProjectFinanceController::class,'projects']);
+            Route::get('/projects/{project}',[ProjectFinanceController::class,'detail'])->whereNumber('project');
+            Route::post('/projects/{project}/entries',[ProjectFinanceController::class,'draft'])->whereNumber('project');
+            Route::post('/projects/{project}/entries/{entry}/review',[ProjectFinanceController::class,'review'])->whereNumber('project')->whereNumber('entry');
+            Route::post('/projects/{project}/entries/{entry}/reverse',[ProjectFinanceController::class,'reverse'])->whereNumber('project')->whereNumber('entry');
+            Route::post('/projects/{project}/exits/{exit}/review',[ProjectFinanceController::class,'reviewExit'])->whereNumber('project')->whereNumber('exit');
+            Route::post('/projects/{project}/scenario',[ProjectFinanceController::class,'scenario'])->whereNumber('project');
         });
-        Route::get('/project-files/{project}/{key}', [SubmissionController::class, 'download'])->name('submissions.download');
-        Route::middleware('role:expert,admin')->prefix('dashboard/project-review')->group(function () {
-            Route::get('/', [SubmissionController::class, 'queue'])->name('submissions.queue');
-            Route::get('/{project}', [SubmissionController::class, 'review'])->name('submissions.review');
-            Route::post('/{project}', [SubmissionController::class, 'decide'])->name('submissions.decide');
+        Route::get('/projects/{project}/release',[GameReleaseController::class,'member'])->whereNumber('project');
+        Route::get('/projects/{project}/release/media/{media}',[GameReleaseController::class,'media'])->whereNumber('project')->whereUuid('media');
+        Route::get('/projects/{project}/reports',[ProductionReportController::class,'member'])->whereNumber('project');
+        Route::get('/projects/{project}/reports/{report}/media/{media}',[ProductionReportController::class,'image'])->whereNumber('project')->whereNumber('report')->whereNumber('media');
+        Route::prefix('production')->group(function(){
+            Route::get('/stages',[AdminStageController::class,'index']);
+            Route::post('/stages/{stage}/options',[AdminStageController::class,'option'])->whereNumber('stage');
+            Route::put('/stages/{stage}/options/{option}',[AdminStageController::class,'option'])->whereNumber('stage')->whereNumber('option');
+            Route::get('/projects',[ProductionReportController::class,'projects']);
+            Route::get('/projects/{project}/release',[GameReleaseController::class,'staff'])->whereNumber('project');
+            Route::put('/projects/{project}/release',[GameReleaseController::class,'save'])->whereNumber('project');
+            Route::post('/projects/{project}/release/media',[GameReleaseController::class,'upload'])->whereNumber('project')->middleware('throttle:20,1');
+            Route::delete('/projects/{project}/release/media/{media}',[GameReleaseController::class,'remove'])->whereNumber('project')->whereUuid('media');
+            Route::post('/projects/{project}/release/publish',[GameReleaseController::class,'publish'])->whereNumber('project');
+            Route::get('/projects/{project}/reports',[ProductionReportController::class,'staff'])->whereNumber('project');
+            Route::post('/projects/{project}/reports',[ProductionReportController::class,'create'])->whereNumber('project');
+            Route::put('/projects/{project}/reports/{report}',[ProductionReportController::class,'update'])->whereNumber('project')->whereNumber('report');
+            Route::post('/projects/{project}/reports/{report}/publish',[ProductionReportController::class,'publish'])->whereNumber('project')->whereNumber('report');
+            Route::post('/projects/{project}/reports/{report}/media',[ProductionReportController::class,'upload'])->whereNumber('project')->whereNumber('report')->middleware('throttle:20,1');
+            Route::delete('/projects/{project}/reports/{report}/media/{media}',[ProductionReportController::class,'deleteMedia'])->whereNumber('project')->whereNumber('report')->whereNumber('media');
         });
-        Route::middleware('role:owner,expert,admin')->prefix('dashboard')->name('dashboard.')->group(function () {
-            Route::get('/ad-slots', [AdSlotManagementController::class, 'index'])->name('ad-slots.index');
-            Route::get('/games/{game}/ad-slots/create', [AdSlotManagementController::class, 'create'])->name('ad-slots.create');
-            Route::post('/games/{game}/ad-slots', [AdSlotManagementController::class, 'store'])->name('ad-slots.store');
-            Route::get('/ad-slots/{slot}/edit', [AdSlotManagementController::class, 'edit'])->name('ad-slots.edit');
-            Route::put('/ad-slots/{slot}', [AdSlotManagementController::class, 'update'])->name('ad-slots.update');
+        Route::get('/club',[ClubController::class,'personal']);
+        Route::get('/club/leaderboard',[ClubController::class,'leaderboard'])->middleware('throttle:30,1');
+        Route::put('/club/visibility',[ClubController::class,'visibility'])->middleware('throttle:10,1');
+        Route::get('/projects/{project}/club',[ClubController::class,'project'])->whereNumber('project');
+        Route::get('/notifications',[MemberNoticeController::class,'index']);
+        Route::post('/notifications/sync',[MemberNoticeController::class,'sync'])->middleware('throttle:12,1');
+        Route::post('/notifications/read-all',[MemberNoticeController::class,'markAll']);
+        Route::post('/notifications/{id}/read',[MemberNoticeController::class,'mark'])->whereNumber('id');
+        Route::put('/notifications/preferences',[MemberNoticeController::class,'preferences']);
+        Route::middleware('admin')->prefix('admin')->group(function(){
+            Route::get('/club',[ClubController::class,'overview']);
+            Route::get('/announcements',[MemberNoticeController::class,'targets'])->middleware('throttle:30,1');
+            Route::post('/announcements/preview',[MemberNoticeController::class,'preview'])->middleware('throttle:20,1');
+            Route::post('/announcements',[MemberNoticeController::class,'send'])->middleware('throttle:5,1');
+            Route::get('/chat',[StageChatController::class,'adminIndex']);
+            Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
+            Route::get('/dashboard',[DashboardController::class,'admin']);
+            Route::get('/operations',[AdminOperationsController::class,'index'])->middleware('throttle:30,1');
+            Route::post('/demo-lab/reset',[DemoLabController::class,'reset'])->middleware('throttle:2,1');
+            Route::get('/leads',[InterestLeadController::class,'index'])->middleware('throttle:30,1');
+            Route::put('/leads/{lead}',[InterestLeadController::class,'update'])->whereNumber('lead')->middleware('throttle:20,1');
+            Route::delete('/leads/{lead}',[InterestLeadController::class,'destroy'])->whereNumber('lead')->middleware('throttle:10,1');
+            Route::get('/members/{id}',[AdminOperationsController::class,'member'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::get('/academy',[AdminAcademyController::class,'show']);
+            Route::get('/market',[AdminMarketController::class,'index']);
+            Route::get('/stages',[AdminStageController::class,'index']);
+            Route::post('/stages/projects/{project}/initialize',[AdminStageController::class,'initialize'])->whereNumber('project');
+            Route::post('/stages/{stage}/options',[AdminStageController::class,'option'])->whereNumber('stage');
+            Route::put('/stages/{stage}/options/{option}',[AdminStageController::class,'option'])->whereNumber('stage')->whereNumber('option');
+            Route::post('/stages/{stage}/open',[AdminStageController::class,'open'])->whereNumber('stage');
+            Route::post('/stages/{stage}/close',[AdminStageController::class,'close'])->whereNumber('stage');
+            Route::post('/stages/{stage}/deliver',[AdminStageController::class,'deliver'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/start',[CouncilController::class,'start'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/settle',[CouncilController::class,'settle'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/finalize',[CouncilController::class,'finalize'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/tie',[CouncilController::class,'tie'])->whereNumber('stage');
+            Route::post('/market/seasons',[AdminMarketController::class,'season']);
+            Route::put('/market/seasons/{id}',[AdminMarketController::class,'season'])->whereNumber('id');
+            Route::post('/market/projects',[AdminMarketController::class,'project']);
+            Route::put('/market/projects/{id}',[AdminMarketController::class,'project'])->whereNumber('id');
+            Route::post('/academy/packages',[AdminAcademyController::class,'package']);
+            Route::put('/academy/packages/{id}',[AdminAcademyController::class,'package'])->whereNumber('id');
+            Route::post('/academy/lessons',[AdminAcademyController::class,'lesson']);
+            Route::put('/academy/lessons/{id}',[AdminAcademyController::class,'lesson'])->whereNumber('id');
+            Route::post('/academy/questions',[AdminAcademyController::class,'question']);
+            Route::put('/academy/questions/{id}',[AdminAcademyController::class,'question'])->whereNumber('id');
+            Route::post('/academy/reviews/{attempt}',[AdminAcademyController::class,'review'])->whereNumber('attempt');
+            Route::get('/users',[AdminUserController::class,'index']);
+            Route::post('/users',[AdminUserController::class,'store']);
+            Route::put('/users/{user}',[AdminUserController::class,'update']);
         });
-    });
-
-    Route::middleware(['auth', 'role:brand,investor,expert,admin'])->group(function () {
-        Route::get('/games/{game:slug}/order/{type}', [InquiryController::class, 'create'])
-            ->where(['type' => 'ad|investment_intro|customization|campaign'])->name('inquiries.create');
-        Route::post('/games/{game:slug}/order/{type}', [InquiryController::class, 'store'])
-            ->where(['type' => 'ad|investment_intro|customization|campaign'])->name('inquiries.store');
     });
 });
 

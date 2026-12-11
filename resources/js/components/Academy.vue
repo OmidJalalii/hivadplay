@@ -1,0 +1,99 @@
+<script setup>
+import {ref,computed,onMounted,onBeforeUnmount} from 'vue';
+import {GraduationCap,BookOpen,ShieldCheck,CheckCircle2,LockKeyhole,Wallet,ArrowLeft,Clock3,Sparkles,Info,PlayCircle,ClipboardCheck} from 'lucide-vue-next';
+import {api,fa,dateFa} from '../api';
+const emit=defineEmits(['updated','auth-error']);
+const data=ref(null),busy=ref(false),error=ref(''),notice=ref(''),selected=ref(null),confirm=ref(false),lessonId=ref(null),ack=ref(false),answers=ref({}),clock=ref(Date.now());
+let timer;
+const showLessons=ref(false),showArchive=ref(false),questionIndex=ref(0);
+const currentQuestion=computed(()=>questions.value[questionIndex.value]);
+const answeredCount=computed(()=>questions.value.filter(q=>Number.isInteger(answers.value[q.id])).length);
+const learning=computed(()=>!!pack.value?.training&&(data.value?.progress?.total===0||data.value?.progress?.completed<data.value?.progress?.total));
+const activeExam=computed(()=>attempt.value?.status==='in_progress'&&remaining.value>0&&questions.value.length>0);
+const academyStep=computed(()=>!order.value?0:data.value?.approved?3:learning.value?1:2);
+const order=computed(()=>data.value?.order);
+const pack=computed(()=>order.value?.snapshot);
+const lesson=computed(()=>data.value?.lessons.find(x=>x.id===lessonId.value));
+const attempt=computed(()=>data.value?.attempt);
+const remaining=computed(()=>Math.max(0,Math.floor((new Date(attempt.value?.expires_at||0).getTime()-clock.value)/1000)));
+const questions=computed(()=>attempt.value?.questions||[]);
+const statusLabels={in_progress:'آزمون فعال',pending:'در انتظار بررسی مدیر',failed:'نیاز به تلاش مجدد',approved:'صلاحیت تأیید شده',rejected:'رد شده',expired:'مهلت پایان یافته'};
+const canStart=computed(()=>order.value&&(!pack.value.training||(data.value.progress.total>0&&data.value.progress.completed===data.value.progress.total))&&!['pending','approved'].includes(attempt.value?.status));
+const canSubmit=computed(()=>questions.value.length>0&&questions.value.every(q=>Number.isInteger(answers.value[q.id]))&&remaining.value>0);
+async function load(){try{const next=await api('/academy');data.value=next;if(!lessonId.value&&next.lessons.length)lessonId.value=next.lessons.find(x=>!next.completed_ids.includes(x.id))?.id||next.lessons[0].id;}catch(e){error.value=e.message;emit('auth-error',e);}}
+async function perform(fn,message){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn();notice.value=message;await load();emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+function selectPack(p){selected.value=p;confirm.value=false;error.value='';}
+function openLesson(id){lessonId.value=id;showLessons.value=false;}
+function nextQuestion(){if(questionIndex.value<questions.value.length-1)questionIndex.value++;}
+function prevQuestion(){if(questionIndex.value>0)questionIndex.value--;}
+async function purchase(){if(!selected.value||!confirm.value)return;const p=selected.value;await perform(async()=>{await api('/academy/purchase','POST',{package_id:p.id,expected_price:p.price,confirm:true});selected.value=null;confirm.value=false;},'پرداخت آزمایشی ثبت شد.');}
+async function complete(){if(!lesson.value)return;await perform(()=>api('/academy/lessons/'+lesson.value.id+'/complete','POST',{}),'پیشرفت درس ثبت شد.');if(data.value){const next=data.value.lessons.find(l=>!data.value.completed_ids.includes(l.id));if(next)lessonId.value=next.id;}}
+async function start(){if(!ack.value)return;await perform(async()=>{await api('/academy/exam/start','POST',{acknowledged:true});answers.value={};questionIndex.value=0;},'آزمون آغاز شد.');}
+async function submit(){if(!canSubmit.value)return;await perform(async()=>{await api('/academy/exam/'+attempt.value.id+'/submit','POST',{answers:answers.value});answers.value={};},'پاسخ‌ها ثبت شدند. نتیجه در همین صفحه نمایش داده می‌شود.');}
+onMounted(()=>{load().then(()=>{if(data.value)emit('updated');});timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>clearInterval(timer));
+</script>
+<template>
+ <section class="academy-entry-head"><span class="club-eyebrow" dir="ltr">HIVAD PLAY / ACADEMY</span><h1>{{data?.approved?'نشان شایستگی شما':!order?'مسیرت را انتخاب کن':learning?'یک قدم نزدیک‌تر به ساخت بازی':'آماده شرکت در آزمون هستی؟'}}</h1><p>{{!order?'راه ورود به دنیای ساخت بازی را متناسب با نیازت انتخاب کن.':data?.approved?'مسیر ارزیابی تکمیل شده است.':learning?'درس جاری را مطالعه کن و قدم بعدی را باز کن.':'با شناخت قواعد و ریسک‌های مشارکت، آزمون را کامل کن.'}}</p><div v-if="data" class="academy-step-track"><div v-for="(s,i) in ['انتخاب مسیر','آمادگی','ارزیابی','نتیجه']"  :key="s" class="academy-track-step" :data-state="academyStep>i?'done':academyStep===i?'active':'pending'" :aria-current="academyStep===i?'step':undefined"><span class="academy-track-marker"><CheckCircle2 v-if="academyStep>i" :size="18"/><template v-else>{{fa(i+1)}}</template></span><b>{{s}}</b></div></div></section>
+ <div v-if="error" class="error-box" role="alert">{{error}} <button class="text-btn" @click="load">تلاش مجدد</button></div>
+ <div v-if="notice" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
+ <div v-if="!data&&!error" class="panel empty-state">در حال دریافت اطلاعات آکادمی...</div>
+ <template v-if="data">
+  <div v-if="data.demo" class="hint"><Info :size="17"/> محیط آزمایشی: هیچ وجه واقعی دریافت نمی‌شود و اعتبار قابل برداشت نیست.</div>
+  <template v-if="!order">
+   <div v-if="!selected" class="section-title"><div><h2>انتخاب مسیر</h2><p>شرایط هر مسیر را قبل از انتخاب بخوان.</p></div></div>
+   <div v-if="!selected" class="package-grid">
+    <article v-for="p in data.packages" :key="p.id" class="package-card" :class="{featured:p.featured,chosen:selected?.id===p.id}">
+     <div class="package-icon"><component :is="p.market?ShieldCheck:BookOpen" :size="25"/><span v-if="p.featured" class="status-tag gold">مسیر پیشنهادی</span></div>
+     <h3>{{p.title}}</h3><div class="package-price">{{fa(p.price)}} <small>تومان</small></div><p class="justify">{{p.description}}</p>
+     <div class="package-features"><span><component :is="p.training?CheckCircle2:LockKeyhole" :size="17"/> {{p.training?'دسترسی به آموزش':'بدون دوره آموزشی'}}</span><span><component :is="p.market?CheckCircle2:LockKeyhole" :size="17"/> {{p.market?'ورود به بازار پس از قبولی و تأیید مدیر':'بدون دسترسی به بازار'}}</span><span><Wallet :size="17"/> {{p.gift?fa(p.gift)+' تومان هدیه پس از تأیید عضویت':'بدون اعتبار هدیه'}}</span></div>
+     <button class="btn full" :class="p.featured?'primary':'subtle'" :disabled="!data.demo||busy" @click="selectPack(p)">انتخاب پکیج <ArrowLeft :size="17"/></button>
+    </article>
+   </div>
+   <div v-if="selected" class="panel checkout-panel"><div class="panel-head"><div><h3>تأیید پرداخت آزمایشی</h3><p>{{selected.title}}</p></div><button class="text-btn" @click="selected=null">انصراف</button></div>
+    <div class="checkout-total"><span>مبلغ سفارش (آزمایشی)</span><strong>{{fa(selected.price)}} تومان</strong></div>
+    <p class="muted justify">هیچ پولی از حساب بانکی شما کسر نمی‌شود. قیمت و مزایای پکیج در زمان ثبت سفارش ذخیره می‌شوند. ارتقای پکیج هنوز فعال نیست.</p>
+    <label class="toggle-row"><input type="checkbox" v-model="confirm"> شرایط ثبت آزمایشی را خواندم و تأیید می‌کنم.</label>
+    <button class="btn primary" :disabled="!confirm||busy||!data.demo" @click="purchase">ثبت پرداخت آزمایشی</button>
+   </div>
+  </template>
+  <template v-else>
+   <details class="panel academy-summary academy-archive"><summary>اطلاعات عضویت و پکیج</summary><div class="panel-head"><div><h3>{{pack.title}}</h3><p>ثبت شده در {{dateFa(order.paid_at)}} · پرداخت آزمایشی</p></div><span class="status-tag" :class="data.market_access?'success':'gold'">{{data.market_access?'بازار تأیید شده':'مسیر عضویت'}}</span></div>
+    <div class="academy-metrics"><div><small>مبلغ پکیج</small><strong>{{fa(pack.price)}} تومان</strong></div><div><small>اعتبار هدیه باقی‌مانده</small><strong class="gold-text">{{fa(data.gift_balance)}} تومان</strong></div><div><small>وضعیت صلاحیت</small><strong>{{statusLabels[attempt?.status]||'ارزیابی نشده'}}</strong></div></div>
+    <div v-if="pack.market&&!data.market_access" class="hint"><LockKeyhole :size="16"/> اعتبار هدیه {{fa(pack.gift)}} تومان، پس از قبولی و تأیید مدیریت فعال خواهد شد.</div>
+    <div v-if="data.approved&&!pack.market" class="hint"><Info :size="16"/> آموزش شما تأیید شده است؛ پکیج شما فقط آموزشی است و امکان ورود به بازار را ندارد.</div>
+    <div v-if="data.market_access" class="academy-success"><ShieldCheck :size="19"/> شما به سطح ۲ رسیده‌اید و می‌توانید بازی‌ها را در بازار ببینید.</div>
+   </details>
+   <section v-if="data.approved" class="academy-earned"><div class="club-badge-symbol earned"><ShieldCheck :size="48"/></div><h2>{{data.market_access?'شایستگی ورود به بازار تأیید شد':'ارزیابی آموزشی تأیید شد'}}</h2><p>{{data.market_access?'اکنون می‌توانی فرصت‌های خلق بازی را بررسی کنی.':'پکیج فعلی شامل دسترسی بازار نیست.'}}</p><a v-if="data.market_access" href="#/market" class="btn primary">کشف بازی‌ها <ArrowLeft :size="18"/></a><a v-else href="#/dashboard" class="btn subtle">بازگشت به خانه</a></section>
+   <button v-if="pack.training&&!learning&&!activeExam" class="text-btn academy-archive-link" @click="showArchive=!showArchive">{{showArchive?'بستن درس‌های تکمیل‌شده':'مرور درس‌های تکمیل‌شده'}}</button>
+   <section v-if="pack.training&&(learning||showArchive)&&!activeExam" class="panel academy-learning">
+    <div class="panel-head"><div><h3>دوره آشنایی با هیواد پلی</h3><p>{{fa(data.progress.completed)}} درس از {{fa(data.progress.total)}} درس تکمیل شده</p></div><span class="status-tag gold">{{fa(data.progress.percent)}}٪</span></div>
+    <div class="academy-progress"><i :style="{width:data.progress.percent+'%'}"></i></div>
+    <div v-if="data.lessons.length" class="lesson-layout">
+     <button class="btn subtle lesson-picker" @click="showLessons=!showLessons">{{showLessons?'بستن فهرست درس‌ها':'فهرست درس‌ها'}}</button><nav v-if="showLessons" class="lesson-list" aria-label="درس‌ها"><button v-for="(l,i) in data.lessons" :key="l.id" class="lesson-link" :class="{selected:l.id===lessonId}" @click="openLesson(l.id)"><component :is="data.completed_ids.includes(l.id)?CheckCircle2:BookOpen" :size="18"/><div><b>{{fa(i+1)}}. {{l.title}}</b><small>{{fa(l.minutes)}} دقیقه</small></div><ArrowLeft :size="14"/></button></nav>
+     <article v-if="lesson" class="lesson-body"><div class="eyebrow"><Clock3 :size="15"/> {{fa(lesson.minutes)}} دقیقه</div><h3>{{lesson.title}}</h3><p class="justify lesson-text">{{lesson.body}}</p>
+      <a v-if="lesson.video_url" class="btn subtle" :href="lesson.video_url" target="_blank" rel="noopener noreferrer"><PlayCircle :size="18"/> مشاهده ویدئو آموزشی</a>
+      <button class="btn primary" :disabled="busy||data.completed_ids.includes(lesson.id)" @click="complete"><CheckCircle2 :size="18"/>{{data.completed_ids.includes(lesson.id)?'تکمیل شده':'ثبت مطالعه و تکمیل درس'}}</button>
+     </article>
+    </div><div v-else class="empty-state">هنوز درسی منتشر نشده است.</div>
+   </section>
+   <section v-if="!data.approved&&(!learning||activeExam||attempt?.status==='pending')" class="panel academy-assessment">
+    <div class="panel-head"><div><h3>ارزیابی صلاحیت</h3><p>آزمون و تأیید مدیر</p></div><ClipboardCheck :size="23" class="gold-text"/></div>
+    <div v-if="attempt" class="exam-status"><span>{{statusLabels[attempt.status]||attempt.status}}</span><strong v-if="attempt.score!==null">نمره {{fa(attempt.score)}} از ۱۰۰ · حد نصاب {{fa(attempt.pass_mark)}}</strong><p v-if="attempt.review_note" class="justify">{{attempt.review_note}}</p></div>
+    <div v-if="attempt?.status==='in_progress'&&remaining>0&&questions.length" class="exam-form">
+     <div class="exam-timer"><Clock3 :size="19"/> زمان باقی‌مانده: {{fa(Math.floor(remaining/60))}} دقیقه و {{fa(remaining%60)}} ثانیه</div>
+     <div class="question-progress"><span>سؤال {{fa(questionIndex+1)}} از {{fa(questions.length)}}</span><span>{{fa(answeredCount)}} پاسخ ثبت‌شده</span></div><div class="academy-progress"><i :style="{width:100*answeredCount/Math.max(1,questions.length)+'%'}"></i></div>
+     <fieldset v-if="currentQuestion" :key="currentQuestion.id" class="question-card"><legend>{{currentQuestion.prompt}}</legend><label v-for="(o,idx) in currentQuestion.options" :key="idx" class="answer-row" :class="{selected:answers[currentQuestion.id]===idx}"><input type="radio" :name="'q'+currentQuestion.id" :value="idx" v-model="answers[currentQuestion.id]"><span>{{o}}</span></label></fieldset>
+     <div class="exam-actions"><button class="btn subtle" :disabled="questionIndex===0" @click="prevQuestion">قبلی</button><button v-if="questionIndex<questions.length-1" class="btn primary" :disabled="!Number.isInteger(answers[currentQuestion.id])" @click="nextQuestion">سؤال بعدی <ArrowLeft :size="18"/></button><button v-else class="btn primary" :disabled="!canSubmit||busy" @click="submit">ثبت نهایی آزمون <ArrowLeft :size="18"/></button></div>
+     <div class="exam-question-nav" aria-label="بازبینی سؤال‌ها"><button v-for="(q,i) in questions" :key="q.id" :class="{answered:Number.isInteger(answers[q.id]),current:i===questionIndex}" @click="questionIndex=i" :aria-label="'سؤال '+fa(i+1)">{{fa(i+1)}}</button></div>
+    </div>
+    <div v-else-if="canStart" class="form-stack">
+     <p class="muted justify">برای قبولی باید حداقل ۷۰ از ۱۰۰ بگیرید. ۳۰ دقیقه فرصت دارید. پس از قبولی، مدیر نتیجه را بررسی می‌کند. امکان سود یا زیان واقعی در آینده وجود دارد و هیچ درآمدی تضمین نمی‌شود.</p>
+     <label class="toggle-row"><input type="checkbox" v-model="ack"><span>ساختار هیواد پلی، محدودیت بودجه، حق رأی، ریسک و شرایط مشارکت را مطالعه کرده‌ام.</span></label>
+     <button class="btn primary" :disabled="!ack||busy" @click="start">آغاز آزمون صلاحیت</button>
+    </div>
+    <div v-else-if="attempt?.status==='pending'" class="hint"><Clock3 :size="17"/> آزمون شما ثبت شده است. منتظر بررسی مدیر باشید. برای دیدن نتیجه، این صفحه را تازه‌سازی کنید. <button class="text-btn" @click="load().then(()=>emit('updated'))">به‌روزرسانی</button><button v-if="data.solo_demo" class="btn subtle" :disabled="busy" @click="perform(()=>api('/demo-lab/approve','POST',{}),'مدیر آزمایشی نتیجه را تأیید کرد.')">شبیه‌سازی تأیید مدیر</button></div>
+    <div v-else-if="!data.approved&&pack.training" class="hint"><LockKeyhole :size="17"/> برای شروع آزمون، تمام درس‌های منتشرشده را تکمیل کنید.</div>
+   </section>
+  </template>
+ </template>
+</template>
