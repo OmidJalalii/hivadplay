@@ -580,15 +580,15 @@ test('profile image editor crops and saves a square image on mobile for member a
    return r.fulfill({json:{user:u}});
   });
   await page.setViewportSize({width:360,height:650});await page.goto('/login#/profile');
-  const editor=page.locator('.profile-avatar-editor');await expect(editor).toBeVisible();
+  const editor=page.locator('.profile-avatar-control');await expect(editor).toBeVisible();await expect(page.locator('.profile-avatar-editor')).toHaveCount(0);
   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=800;c.height=400;const x=c.getContext('2d');x.fillStyle='#dbab42';x.fillRect(0,0,800,400);return c.toDataURL().split(',')[1];});
-  await editor.locator('input[type=file]').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  const chooserPromise=page.waitForEvent('filechooser');await editor.getByRole('button',{name:'تغییر عکس پروفایل'}).click();const chooser=await chooserPromise;await chooser.setFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   const crop=page.locator('dialog.hp-crop[open]');await expect(crop).toBeVisible();await expect(crop.locator('canvas')).toBeVisible();
   await crop.getByRole('button',{name:'چرخش راست'}).click();await crop.getByRole('button',{name:'قرینه افقی'}).click();
   await crop.getByRole('slider').focus();await crop.getByRole('slider').press('End');
   await crop.getByRole('button',{name:'تأیید برش'}).click();await expect(crop).toHaveCount(0);
-  await editor.getByRole('button',{name:'ذخیره عکس پروفایل'}).click();await expect(editor.getByRole('button',{name:'حذف عکس پروفایل'})).toBeVisible();expect(uploaded).toBe(true);
-  await editor.getByRole('button',{name:'حذف عکس پروفایل'}).click();await expect(editor.getByRole('button',{name:'حذف عکس پروفایل'})).toHaveCount(0);await fit(page);
+  await expect(editor.locator('.profile-avatar-trigger img')).toHaveAttribute('src','/avatar-test.jpg');expect(uploaded).toBe(true);
+  const menu=page.locator('dialog.profile-avatar-menu');await expect(menu).toBeHidden();await editor.getByRole('button',{name:'تغییر عکس پروفایل'}).click();await expect(menu).toBeVisible();await menu.getByRole('button',{name:'حذف عکس پروفایل'}).click();await expect(menu).toBeHidden();await expect(editor.locator('.profile-avatar-trigger img')).toHaveCount(0);await fit(page);
   await page.unroute('**/api/v1/me');await page.unroute('**/api/v1/me/avatar');await page.unroute('**/api/v1/**');
  }
 });
