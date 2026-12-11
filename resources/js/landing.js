@@ -3,6 +3,9 @@ import '@fontsource/vazirmatn/500.css';
 import '@fontsource/vazirmatn/700.css';
 import '@fontsource/vazirmatn/800.css';
 import '../css/landing.css';
+import '../css/play-motion.css';
+import {observePageMotion} from './pageMotion';
+observePageMotion(document.querySelector('#main'),'.lp-hero-copy,.lp-hero-art,.lp-section-head,.lp-three article,.lp-contact,.lp-faq > div');
 import {api} from './api';
 // Preserve old root hash links without exposing an application page publicly.
 if(/^#\/[a-z-]+(?:\?[^#]*)?$/.test(location.hash))location.replace('/login'+location.hash);

@@ -17,7 +17,9 @@ import '../css/club.css';
 import '../css/demo-presentation.css';
 import '../css/operations.css';
 import App from './App.vue';
-createApp(App).mount('#app');
+import '../css/play-motion.css';
+import {memberMotion} from './pageMotion';
+createApp(App).directive('hivad-motion',memberMotion).mount('#app');
 
 
 import '../css/notices.css';

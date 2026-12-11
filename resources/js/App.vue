@@ -147,7 +147,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    <header v-else class="topbar"><div class="top-title"><button class="icon-btn menu-btn" aria-label="باز کردن منو" @click="mobileMenu=true"><Menu :size="24"/></button><div><div class="breadcrumb">هیواد پلی <ChevronLeft :size="12"/> {{isAdmin?'مدیریت':'فضای شخصی'}}</div><h1>{{title}}</h1></div></div>
     <div class="header-actions"><span v-if="demo" class="demo-pill"><span class="dot"></span> آزمایشی</span><a class="header-profile" href="#/profile"><div class="avatar">{{initials}}</div><span class="profile-label"><b>{{user.name}}</b><small>{{roleLabel}}</small></span><ChevronLeft :size="15"/></a></div>
    </header>
-   <main class="content" :class="{'play-content':isMember}">
+   <main class="content" v-hivad-motion="isMember" :class="{'play-content':isMember}">
     <AdminOperations v-if="page==='dashboard'&&isAdmin" @auth-error="handleAuthError"/>
     <AdminMemberDetail v-else-if="page==='admin-member'&&isAdmin" @auth-error="handleAuthError"/>
     <MemberHome v-else-if="page==='dashboard'&&isMember" :name="user.name" @auth-error="handleAuthError"/>
