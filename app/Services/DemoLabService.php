@@ -70,29 +70,35 @@ final class DemoLabService {
   }
   if($added)DB::afterCommit(fn()=>$chat->notify($stage->id));
  }
- public function advance(User $u):string{
+ private function openDemoStage(User $admin,ProjectStage $s,StageService $stages):void{
+     if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2){
+      foreach([['گزینه اول','مسیر ساده و کلاسیک'],['گزینه دوم','مسیر تازه و خلاقانه'],['گزینه سوم','ترکیبی از دو مسیر']] as [$title,$desc])$stages->saveOption($admin,$s->id,null,['title'=>$title,'description'=>$desc,'cost'=>min(1000000,$s->rules['option_budget']),'approved'=>true]);
+     }
+     $s->update(['rest_until'=>now()->subSecond()]);$stages->open($admin,$s->id);
+ }
+ public function advance(User $u,?int $beginProject=null):string{
   $this->check($u);
-  return self::exclusive(fn()=>DB::transaction(function()use($u){
+  return self::exclusive(fn()=>DB::transaction(function()use($u,$beginProject){
    $admin=$this->admin();$bots=$this->bots();$market=app(MarketService::class);$market->requireAccess($u);
    $p=GameProject::where('code',self::GAME)->lockForUpdate()->firstOrFail();
+   if($beginProject!==null)abort_unless((int)$p->id===$beginProject,404);
    $own=$market->personal($p,$u);if($own<=0)$this->fail('ابتدا خودتان در بازی تست تک‌نفره مشارکت کنید.');
    if($p->paused)$this->fail('بازی آزمایشی متوقف است.');
    $allowed=$bots->pluck('id')->push($u->id)->all();
    if($p->investments()->where('status','committed')->whereNotIn('user_id',$allowed)->exists())$this->fail('عضو دیگری در این بازی وجود دارد؛ شبیه‌سازی انجام نشد.');
    $stages=app(StageService::class);$council=app(CouncilService::class);
+   if($beginProject!==null&&ProjectStage::where('game_project_id',$p->id)->exists())return 'مسیر ساخت قبلاً آماده شده است.';
    $s=ProjectStage::where('game_project_id',$p->id)->whereNotIn('status',['scheduled','completed'])->orderBy('position')->lockForUpdate()->first();
    if(!$s){
     if(ProjectStage::where('game_project_id',$p->id)->exists())$this->fail('تمام مراحل تمام شده‌اند. برای شروع دوباره از بازنشانی استفاده کنید.');
     if($own>6000000)$this->fail('برای آزمایش کامل، مبلغ مشارکت اولیه بین ۲ تا ۶ میلیون تومان باشد. با بازنشانی می‌توانید دوباره شروع کنید.');
     if($market->status($p,$market->committed($p))!=='open')$this->fail('مهلت بازی تست بسته است؛ برای شروع از بازنشانی استفاده کنید.');
     foreach($bots as $b){if($market->personal($p,$b)>0)continue;$this->credit($b,$own,$market);$market->invest($b,$p->id,$own,(string)Str::uuid(),$market->data($p)['terms_version']);}
-    $p->update(['closes_at'=>now()->subSecond()]);$stages->initialize($admin,$p->id);$event='initial_ready';$message='هفت ربات مشارکت کردند؛ مهلت ثبت مشارکت پایان یافت و اولین مرحله آماده شد.';
+    $p->update(['closes_at'=>now()->subSecond()]);$first=$stages->initialize($admin,$p->id);$event='initial_ready';$message='هفت ربات مشارکت کردند؛ مهلت ثبت مشارکت پایان یافت و اولین مرحله آماده شد.';
+    if($beginProject!==null){$this->openDemoStage($admin,$first,$stages);$message='تیم آزمایشی آماده شد؛ ورود به اولین مرحله باز است.';}
    }else switch($s->status){
     case 'preparation':
-     if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2){
-      foreach([['گزینه اول','مسیر ساده و کلاسیک'],['گزینه دوم','مسیر تازه و خلاقانه'],['گزینه سوم','ترکیبی از دو مسیر']] as [$title,$desc])$stages->saveOption($admin,$s->id,null,['title'=>$title,'description'=>$desc,'cost'=>min(1000000,$s->rules['option_budget']),'approved'=>true]);
-     }
-     $s->update(['rest_until'=>now()->subSecond()]);$stages->open($admin,$s->id);$event='opened';$message='ورود به مرحله باز شد؛ حالا خودتان شرایط را ببینید و وارد شوید.';break;
+     $this->openDemoStage($admin,$s,$stages);$event='opened';$message='ورود به مرحله باز شد؛ حالا خودتان شرایط را ببینید و وارد شوید.';break;
     case 'admission':
      if(!$s->memberships()->where('user_id',$u->id)->where('status','active')->exists())$this->fail('اول خودتان با دکمه ورود به مرحله، شرکت در مرحله را ثبت کنید.');
      if(!$s->gate_close_at?->isFuture())$this->fail('مهلت ورود قبلاً تمام شده است؛ برای آزمایش دوباره بازنشانی کنید.');

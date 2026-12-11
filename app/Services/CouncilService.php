@@ -29,7 +29,7 @@ final class CouncilService {
   $ids=$s->memberships()->where('status','active')->lockForUpdate()->get(['user_id'])->pluck('user_id');$stakes=$p->investments()->where('status','committed')->lockForUpdate()->get()->groupBy('user_id')->map(fn($r)=>(int)$r->sum('amount'));
   $eligible=User::whereIn('id',$ids)->orderBy('id')->lockForUpdate()->get()->filter(fn($x)=>$this->market->access($x));$weights=$stakes->only($eligible->pluck('id')->all())->filter(fn($n)=>$n>0);
   if($weights->count()<7||$weights->max()*100>$weights->sum()*$p->max_percent||$s->options()->where('approved',true)->count()<2)$this->fail('حد نصاب، تمرکز یا گزینه‌های شورا معتبر نیست.');
-  $start=now();$end=$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?$start->copy()->addMinutes(16):$start->copy()->addHours((int)$s->rules['council_hours']);$cid=$this->t('stage_councils')->insertGetId(['project_stage_id'=>$s->id,'starts_at'=>$start,'ends_at'=>$end,'status'=>'running','created_at'=>$start,'updated_at'=>$start]);
+  $start=now();$end=$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?$start->copy()->addMinutes(8):$start->copy()->addHours((int)$s->rules['council_hours']);$cid=$this->t('stage_councils')->insertGetId(['project_stage_id'=>$s->id,'starts_at'=>$start,'ends_at'=>$end,'status'=>'running','created_at'=>$start,'updated_at'=>$start]);
   foreach($weights as $uid=>$n)$this->t('council_seats')->insert(['council_id'=>$cid,'user_id'=>$uid,'stake'=>$n]);$s->update(['status'=>'voting','council_close_at'=>$end]);$this->audit($u,'started',$s);return $cid;
  });}
  public function vote(User $u,int $id,int $option){abort_unless($this->market->demo(),403);return $this->withStage($id,function($p,$s,$c)use($u,$option){

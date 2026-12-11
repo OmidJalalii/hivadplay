@@ -40,7 +40,7 @@ final class MarketService {
         $own=$u?$this->personal($p,$u):0;
         $max=intdiv($p->capacity*$p->max_percent,100);
         return array_merge($p->toArray(),['funded'=>$funded,'remaining'=>max(0,$p->capacity-$funded),'status'=>$this->status($p,$funded),
-            'personal_amount'=>$own,'personal_limit_remaining'=>max(0,$max-$own),
+            'personal_amount'=>$own,'personal_limit_remaining'=>max(0,$max-$own),'solo_demo'=>$u&&DemoLabService::visible($u)&&$p->code===DemoLabService::GAME,
             'funded_percent'=>round(100*$funded/max(1,$p->capacity),1),
             'personal_percent_of_funded'=>$funded>0?round(100*$own/$funded,2):0,
             'personal_percent_of_capacity'=>round(100*$own/max(1,$p->capacity),2),
@@ -77,6 +77,7 @@ final class MarketService {
             // Initial participation once per game. Stage increases are Phase 05.
             if($positions->where('user_id',$u->id)->sum('amount')>0)$this->fail('شما قبلاً در این بازی مشارکت کرده‌اید؛ افزایش سرمایه در مراحل بعدی فعال می‌شود.');
             if($amount<$p->minimum)$this->fail('مبلغ از حداقل مشارکت کمتر است.');
+            if(DemoLabService::enabled(true)&&$u->mobile===DemoLabService::MEMBER&&$p->code===DemoLabService::GAME&&$amount>6000000)$this->fail('سقف مشارکت اولیه در تست تک‌نفره ۶ میلیون تومان است.');
             if($amount>$p->capacity-$funded)$this->fail('ظرفیت باقی‌مانده کافی نیست.');
             if($amount>intdiv($p->capacity*$p->max_percent,100))$this->fail('مبلغ از سقف مشارکت هر عضو بیشتر است.');
             $balance=$this->balances($u,true);

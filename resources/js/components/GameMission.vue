@@ -9,7 +9,7 @@ const labels={published:'معرفی بازی',market_finished:'پایان ثبت
 const hints={published:'بازی در فهرست بازی‌ها قرار گرفته است.',market_finished:'مهلت ثبت مشارکت تمام شود یا ظرفیت بازی پر شود.',funding:'حداقل بودجه تعیین‌شده برای شروع ساخت فراهم شود.',members:'تعداد اعضای تأییدشده به حداقل لازم برسد.',distribution:'مبلغ هیچ عضو از سقف مجاز مشارکت در بازی بیشتر نباشد.',roadmap:'مراحل ساخت بازی مشخص شده باشند.'};
 const timer=computed(()=>missionTimer(props.mission,props.clock));
 const digits=n=>String(n).padStart(2,'0').replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
-const units=computed(()=>timer.value?[['روز',timer.value.days],['ساعت',timer.value.hours],['دقیقه',timer.value.minutes],['ثانیه',timer.value.seconds]]:[]);
+const units=computed(()=>timer.value?(props.journey?.solo_demo&&timer.value.days===0&&timer.value.hours===0?[['دقیقه',timer.value.minutes],['ثانیه',timer.value.seconds]]:[['روز',timer.value.days],['ساعت',timer.value.hours],['دقیقه',timer.value.minutes],['ثانیه',timer.value.seconds]]):[]);
 function meter(k){
  const l=props.journey?.launch;
  if(k==='funding'&&Number(l?.funding_floor)>0)return {value:l.funded,target:l.funding_floor,unit:'تومان'};
@@ -26,7 +26,7 @@ const done=computed(()=>checks.value.filter(([,v])=>v).length);
  <p class="gm-doing">{{mission.doing}}</p>
  <section v-if="timer&&!hideTimer" class="gm-deadline gm-countdown" aria-label="زمان پایان مهلت فعلی">
   <header class="gm-count-head"><Clock3 :size="21"/><div><h3>{{timer.title}}</h3><p>{{timer.meaning}}</p></div></header>
-  <div class="gm-count-grid" role="timer" aria-live="off"><div v-for="[label,value] in units" :key="label" class="gm-count-unit"><b>{{digits(value)}}</b><small>{{label}}</small></div></div>
+  <div class="gm-count-grid" :class="{'gm-count-short':journey?.solo_demo&&timer.days===0&&timer.hours===0}" role="timer" aria-live="off"><div v-for="[label,value] in units" :key="label" class="gm-count-unit"><b>{{digits(value)}}</b><small>{{label}}</small></div></div>
   <div class="gm-count-end"><span>پایان مهلت: <b>{{dateFa(mission.deadline)}}</b> <small>(به وقت ایران)</small></span><p>{{timer.returnHint}}</p></div>
  </section>
  <div v-else-if="!compact&&!hideTimer" class="gm-no-deadline"><Clock3 :size="19"/><div><b>زمان بعدی هنوز مشخص نشده است</b><small>به محض تعیین مهلت جدید، زمان آن در همین صفحه نمایش داده می‌شود. برای دیدن وضعیت جدید، بعداً به بازی سر بزنید.</small></div></div>

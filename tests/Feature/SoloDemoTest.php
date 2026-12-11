@@ -31,7 +31,11 @@ class SoloDemoTest extends TestCase {
   $academy->submit($u,$attempt->id,$answers);$lab->approve($u);
   $u->refresh();$this->assertTrue($market->access($u));
   $market->invest($u,$p->id,2000000,(string)Str::uuid(),$market->data($p)['terms_version']);
-  $lab->advance($u);
+  $this->actingAs($other)->postJson('/api/v1/demo-lab/begin',['project_id'=>$p->id])->assertForbidden();
+  $this->actingAs($u)->postJson('/api/v1/demo-lab/begin',['project_id'=>$existing->id])->assertNotFound();
+  $this->postJson('/api/v1/demo-lab/begin',['project_id'=>$p->id])->assertOk();
+  $this->postJson('/api/v1/demo-lab/begin',['project_id'=>$p->id])->assertOk();
+  $this->assertDatabaseHas('project_stages',['game_project_id'=>$p->id,'position'=>3,'status'=>'admission']);
   $this->assertSame(8,$p->investments()->where('status','committed')->distinct()->count('user_id'));
   $this->assertDatabaseCount('project_stages',8); // three baseline stages + five solo stages
   $this->assertSame(2000000,$market->personal($p,$u));
