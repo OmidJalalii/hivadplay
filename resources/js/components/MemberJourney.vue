@@ -28,6 +28,8 @@ watch(chatStage,s=>{if(!s&&tab.value==='chat')tab.value='mission';});
 function exitChat(e){if(e.key==='Escape'&&chatFocus.value){tab.value='mission';}}
 watch(chatFocus,async focused=>{document.body.classList.toggle('game-focus-open',focused);if(focused){await nextTick();document.querySelector('.game-chat-focus .game-view-tabs button[aria-pressed=true]')?.focus({preventScroll:true});}},{flush:'post'});
 
+function hintSignal(type){window.dispatchEvent(new CustomEvent('hivad-help-signal',{detail:{scope:'mission-'+project.value?.id,type}}));}
+function changeTab(value){if(tab.value!==value){tab.value=value;hintSignal('tab-change');}}
 function proceed(target){tab.value='mission';const node=document.getElementById(target==='entry'?'game-entry':'game-council');if(node){node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});node.focus({preventScroll:true});}}
 function pick(p){if(!p)return;selected.value=p.id;ack.value=false;notice.value='';key=requestKey();const hash='#/stages?project='+p.id;if(window.location.hash!==hash)window.history.replaceState(null,'',hash);}
 function syncSelection(){const id=takeRequestedProject();if(id!==selected.value){selected.value=id;load();}}
@@ -67,13 +69,13 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <JourneyRoadmap v-show="!chatFocus" :project="project" :stage="stage" :hidden="chatFocus"/>
    <div v-if="chatFocus" class="game-focus-title"><button type="button" class="icon-btn" aria-label="بازگشت به مأموریت" @click="tab='mission'"><ArrowRight :size="22"/></button><div><small>{{chatTitle}}</small><b>{{project.title}}</b></div><GameSoundToggle/><button type="button" class="icon-btn" aria-label="به‌روزرسانی بازی" @click="load"><RefreshCw :size="18"/></button></div>
    <nav v-if="started" class="game-view-tabs" aria-label="بخش‌های بازی">
-    <button type="button" :class="{active:tab==='mission'}" :aria-pressed="tab==='mission'" @click="tab='mission'"><Flag :size="20"/> مأموریت من</button>
-    <button type="button" :class="{active:tab==='chat'}" :aria-pressed="tab==='chat'" :disabled="!chatStage" @click="tab='chat'"><MessagesSquare :size="20"/> {{chatTitle}}</button>
-    <button type="button" :class="{active:tab==='progress'}" :aria-pressed="tab==='progress'" @click="tab='progress'"><ChartNoAxesColumnIncreasing :size="20"/> پیشرفت و مالی</button>
+    <button type="button" :class="{active:tab==='mission'}" :aria-pressed="tab==='mission'" @click="changeTab('mission')"><Flag :size="20"/> مأموریت من</button>
+    <button type="button" :class="{active:tab==='chat'}" :aria-pressed="tab==='chat'" :disabled="!chatStage" @click="changeTab('chat')"><MessagesSquare :size="20"/> {{chatTitle}}</button>
+    <button type="button" :class="{active:tab==='progress'}" :aria-pressed="tab==='progress'" @click="changeTab('progress')"><ChartNoAxesColumnIncreasing :size="20"/> پیشرفت و مالی</button>
    </nav>
    <div v-show="!started||tab!=='progress'" class="game-social-layout" :class="{'with-chat':chatStage&&tab==='mission'}">
    <div v-show="!started||tab==='mission'" class="game-view-content">
-   <GameMission :mission="mission" :journey="project.journey" :clock="clock" :compact="started" :hide-timer="stage?.status==='voting'&&!!project.journey?.council&&project.journey?.member_access" @proceed="proceed"/>
+   <GameMission :mission="mission" :help-scope="'mission-'+project.id" :journey="project.journey" :clock="clock" :compact="started" :hide-timer="stage?.status==='voting'&&!!project.journey?.council&&project.journey?.member_access" @proceed="proceed"/>
    <button v-if="chatStage&&stage?.rules?.decision&&!mobile" type="button" class="game-chat-link" @click="tab='chat'"><MessagesSquare :size="23"/><span><b>{{chatTitle}}</b></span><ArrowLeft :size="18"/></button>
    <p v-else-if="started&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
    <template v-if="stage">

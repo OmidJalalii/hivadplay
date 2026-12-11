@@ -71,8 +71,10 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await expect(mission).toContainText('من چه کار کنم؟');
  const header=page.getByRole('region',{name:'خلاصه بازی'});
  await expect(header).toContainText('مشارکت شما');
- await expect(header).toContainText('درصد از کل مشارکت بازی');
- await expect(header).toContainText('نه درصد مالکیت یا سود قطعی');
+ await expect(header).toContainText('درصد مشارکت');
+ await header.getByRole('button',{name:'راهنما: درصد مشارکت یعنی چه؟'}).click();
+ await expect(header.locator('.context-help-bubble')).toContainText('نه درصد مالکیت');
+ await header.getByRole('button',{name:'متوجه شدم'}).click();
  await expect(header).toContainText('مشارکت ثبت شده');
  await expect(header).toContainText('هنوز باز نشده');
  expect(await page.locator('.journey-roadmap').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('.game-mission'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
@@ -80,7 +82,9 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await expect(mission.locator('.gm-check')).toHaveCount(6);
  await expect(mission.getByRole('timer').locator('.gm-count-unit')).toHaveCount(4);
  await expect(mission.locator('.gm-count-head')).toContainText('تا پایان مهلت ثبت مشارکت');
- await expect(mission.locator('.gm-count-end')).toContainText('ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود');
+ await mission.getByRole('button',{name:'راهنما: این زمان برای چیست؟'}).click();
+ await expect(mission.locator('.context-help-bubble')).toContainText('ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود');
+ await mission.getByRole('button',{name:'متوجه شدم'}).click();
  await expect(mission.locator('.gm-count-end')).toContainText('به وقت ایران');
  await expect(mission.locator('.gm-check[data-met="true"]')).toHaveCount(3);
  await expect(mission.locator('.gm-cta')).toHaveCount(0);
@@ -233,10 +237,10 @@ test('active game has a focused mission and opens chat directly without council 
 
 test('member vote is saved with one click and public support is not shown during sealed voting',async({page})=>{
  await mock(page,{verified:true});const err=errors(page);
- const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0,peers=2;
+ const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0,peers=2,finished=false;
  const stage={id:300,position:3,title:'انتخاب داستان',description:'نمونه',status:'voting',rules:{decision:true},membership:{status:'active'},options:[{id:1,title:'داستان اول',description:'مسیر اول',approved:true,cost:1000000},{id:2,title:'داستان دوم',description:'مسیر دوم',approved:true,cost:1000000}]};
  const start='2098-12-28T00:00:00Z';const windows=[24,36,48,60,84,96].map(h=>new Date(Date.parse(start)+h*3600000).toISOString());
- const data=()=>({phase,status:'running',starts_at:start,windows,own_stake:2000000,own_vote:own,own_weight:12,own_requests:[],agreeing_peers:phase==='final_vote'?null:peers,public_support:phase==='final_vote'?{}:own===2?{1:40,2:60}:{1:60,2:40},runoff_options:[],seat_count:8,paused:false,demo:true,result:null});
+ const data=()=>({phase,status:finished?'completed':'running',starts_at:start,windows,own_stake:2000000,own_vote:own,own_weight:12,own_requests:[],agreeing_peers:phase==='final_vote'?null:peers,public_support:phase==='final_vote'?{}:own===2?{1:40,2:60}:{1:60,2:40},runoff_options:[],seat_count:8,paused:false,demo:true,result:finished?{winner:1,locked_at:deadline}:null});
  await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[{id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب داستان'}],stages:[stage],journey:{member_access:true,demo:true,own_amount:2000000,council:{phase,deadline,has_seat:true,voted:!!own}}}]}}));
  await page.route('**/api/v1/stages/300/council',route=>route.fulfill({json:{council:data()}}));
  await page.route('**/api/v1/stages/300/council/vote',route=>{posts++;own=route.request().postDataJSON().option_id;return route.fulfill({json:{council:data()}})});
@@ -263,6 +267,11 @@ test('member vote is saved with one click and public support is not shown during
  await expect(page.locator('.vote-support')).toHaveCount(0);
  await expect(page.locator('.chat-vote-choice').first()).toHaveText('رأی محرمانه');
  await expect(page.locator('.council-panel')).toContainText('تا پایان رأی‌گیری نهایی');await expect(page.locator('.secret-vote-banner')).toBeVisible();await expect(page.locator('.game-feedback')).toContainText('لحظه تصمیم نهایی');
+ finished=true;phase='completed';await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();
+ await expect(page.locator('.game-feedback[data-kind="win"]')).toBeVisible();
+ await expect(page.locator('.game-feedback[data-kind="win"]')).toContainText('داستان اول');
+ await page.getByRole('button',{name:'بستن اعلان'}).click();
+ await page.reload();await expect(page.locator('.council-outcome')).toBeVisible();await expect(page.locator('.game-feedback[data-kind="win"]')).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});await fit(page);expect(err).toEqual([]);
 });
 

@@ -14,4 +14,5 @@ export function playGameSound(kind){
  if(!soundEnabled.value||!audio||audio.state!=='running')return;
  try{const notes=motifs[kind]||motifs.saved,t=audio.currentTime;notes.forEach((hz,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=hz;const start=t+i*.105;g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(.045,start+.025);g.gain.exponentialRampToValueAtTime(.0001,start+.18);o.connect(g);g.connect(audio.destination);o.start(start);o.stop(start+.19);});}catch{}
 }
-export function gameFeedback(kind,title,detail=''){window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind,title,detail}}));playGameSound(kind);}
+export function gameFeedback(kind,title,detail='',meta={}){window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind,title,detail,meta}}));}
+export function gameFeedbackOnce(id,kind,title,detail='',meta={}){const key='hivadplay.event.v2.'+id;try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');}catch{}gameFeedback(kind,title,detail,meta);}

@@ -7,9 +7,9 @@ import AmountSlider from './AmountSlider.vue';
 import CouncilTimeline from './CouncilTimeline.vue';
 import OptionMedia from './OptionMedia.vue';
 import ContextHelp from './ContextHelp.vue';
-import {gameFeedback} from '../gameFeedback';
+import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
 const props=defineProps({stage:{type:Object,required:true},admin:Boolean,compact:Boolean,refreshToken:String});const emit=defineEmits(['updated','auth-error']);
-const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(500000),ack=ref(false),reason=ref('');let key=requestKey(),serial=0,timer;const pendingVote=ref(null),offset=ref(0);function setCouncil(value){const time=Date.parse(value?.server_now);offset.value=Number.isFinite(time)?time-Date.now():0;clock.value=Date.now()+offset.value;const previous=c.value;c.value=value;if(!props.admin&&previous&&value)feedbackForChange(previous,value);}
+const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(500000),ack=ref(false),reason=ref('');let key=requestKey(),serial=0,timer;const pendingVote=ref(null),offset=ref(0);function setCouncil(value){const time=Date.parse(value?.server_now);offset.value=Number.isFinite(time)?time-Date.now():0;clock.value=Date.now()+offset.value;const previous=c.value;c.value=value;if(!props.admin&&value){if(previous)feedbackForChange(previous,value);else if(value.status==='completed'&&value.result?.winner)revealResult(value);}}
 const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'متوقف؛ تعداد یا شرایط اعضا کافی نیست'};
 const phase=computed(()=>c.value?.phase);const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);
 const canVote=computed(()=>active.value&&remain.value>0&&['discussion1','capital1','discussion2','capital2','locked_discussion','final_vote','runoff'].includes(phase.value));
@@ -26,11 +26,11 @@ const supportOpen=computed(()=>['discussion1','capital1','discussion2','capital2
 const supportTotal=computed(()=>Object.values(c.value?.public_support||{}).reduce((s,v)=>s+Number(v||0),0));
 function supportPercent(id){return supportTotal.value>0?Math.round(100*Number(c.value?.public_support?.[id]||0)/supportTotal.value):0;}
 const publicPhases=['discussion1','capital1','discussion2','capital2','locked_discussion'];
+function revealResult(next){const won=next.own_vote&&Number(next.own_vote)===Number(next.result.winner);const label=props.stage.options.find(o=>Number(o.id)===Number(next.result.winner))?.title||'نتیجه ثبت شد';gameFeedbackOnce('result:'+props.stage.id+':'+(next.result.locked_at||next.starts_at||next.result.winner),won?'win':'continue',won?'تبریک! انتخاب شما برنده شد!':next.own_vote?'این بار گزینه دیگری انتخاب شد':'نتیجه مرحله مشخص شد',label);}
 function feedbackForChange(old,next){
  if(next.paused)return;
  if(next.result?.winner&&next.status==='completed'&&old.status!=='completed'){
-  const won=next.own_vote&&Number(next.own_vote)===Number(next.result.winner);
-  gameFeedback(won?'win':'continue',won?'تبریک! انتخاب شما برنده شد!':next.own_vote?'این بار گزینه دیگری انتخاب شد':'نتیجه مرحله مشخص شد',props.stage.options.find(o=>Number(o.id)===Number(next.result.winner))?.title||'مسیر ساخت ادامه دارد.');return;
+  revealResult(next);return;
  }
  if(next.phase!==old.phase&&['final_vote','runoff'].includes(next.phase)){
   gameFeedback('secret',next.phase==='runoff'?'دور دوم رأی‌گیری':'لحظه تصمیم نهایی', 'انتخاب شما محرمانه است؛ رأی دیگران نمایش داده نمی‌شود.');return;
@@ -39,7 +39,7 @@ function feedbackForChange(old,next){
  const settled=(next.own_requests||[]).filter(r=>r.settled_at&&before.has(r.id)&&!before.get(r.id).settled_at);
  if(settled.length){
   const accepted=settled.reduce((n,r)=>n+Number(r.accepted||0),0);
-  gameFeedback('settled','محاسبه مشارکت انجام شد',fa(accepted)+' تومان پذیرفته شد · وزن رأی: '+fa(Math.round((next.own_weight||0)*100)/100)+'٪');return;
+  gameFeedback('settled','محاسبه مشارکت انجام شد',fa(accepted)+' تومان پذیرفته شد.',{weight:Number(next.own_weight||0),previousWeight:Number(old.own_weight||0)});return;
  }
  if(publicPhases.includes(old.phase)&&publicPhases.includes(next.phase)&&old.own_vote&&old.own_vote===next.own_vote&&Number.isInteger(old.agreeing_peers)&&Number.isInteger(next.agreeing_peers)){
   const diff=next.agreeing_peers-old.agreeing_peers;
@@ -48,8 +48,8 @@ function feedbackForChange(old,next){
 }
 async function load(){if(busy.value)return;const id=++serial;try{const r=await api('/stages/'+props.stage.id+'/council');if(id!==serial)return;setCouncil(r.council);loaded.value=true;if(!props.admin||!choice.value)choice.value=c.value?.own_vote||null;error.value='';}catch(e){if(id===serial){error.value=e.message;emit('auth-error',e);}}}
 async function action(name,body={}){if(busy.value)return;busy.value=true;serial++;error.value='';try{const path=(props.admin?'/admin':'')+'/stages/'+props.stage.id+'/council/'+name;const r=await api(path,'POST',body);setCouncil(r.council);choice.value=c.value?.own_vote||null;ack.value=false;emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
-async function selectOption(id){if(!canVote.value||busy.value||c.value?.own_vote===id)return;pendingVote.value=id;try{await action('vote',{option_id:id});if(c.value?.own_vote===id&&!error.value)gameFeedback('vote',supportOpen.value?'انتخاب شما ثبت شد':'رأی محرمانه ثبت شد',supportOpen.value?(props.stage.options.find(o=>o.id===id)?.title||''):'تا پایان مهلت امکان تغییر رأی وجود دارد.');}finally{pendingVote.value=null;}}
-async function capital(){const old=(c.value?.own_requests||[]).length;await action('capital',{amount:amount.value,request_key:key,confirm:ack.value});if((c.value?.own_requests||[]).length>old){key=requestKey();ack.value=false;amount.value=Math.min(100000,capitalRemaining.value);gameFeedback('saved','درخواست مشارکت ثبت شد',fa(reserved.value)+' تومان رزرو شد؛ وزن فعلی رأی '+fa(Math.round((c.value?.own_weight||0)*100)/100)+'٪. اثر نهایی هنوز مشخص نیست.');}}
+async function selectOption(id){if(!canVote.value||busy.value||c.value?.own_vote===id)return;pendingVote.value=id;try{await action('vote',{option_id:id});if(c.value?.own_vote===id&&!error.value)gameFeedback(supportOpen.value?'vote':'sealed',supportOpen.value?'انتخاب شما ثبت شد':'رأی محرمانه ثبت شد',supportOpen.value?(props.stage.options.find(o=>o.id===id)?.title||''):'تا پایان مهلت امکان تغییر رأی وجود دارد.');}finally{pendingVote.value=null;}}
+async function capital(){const old=(c.value?.own_requests||[]).length;await action('capital',{amount:amount.value,request_key:key,confirm:ack.value});if((c.value?.own_requests||[]).length>old){key=requestKey();ack.value=false;amount.value=Math.min(100000,capitalRemaining.value);gameFeedback('saved','درخواست مشارکت ثبت شد',fa(reserved.value)+' تومان رزرو شد.',{weight:Number(c.value?.own_weight||0)});}}
 watch(()=>props.stage.id,()=>{c.value=null;loaded.value=false;choice.value=null;error.value='';reason.value='';key=requestKey();load();},{immediate:true});
 watch(()=>props.refreshToken,()=>load());
 timer=setInterval(()=>{clock.value=Date.now()+offset.value;if(!busy.value&&Math.floor(clock.value/1000)%(props.compact?5:15)===0)load();},1000);onBeforeUnmount(()=>{clearInterval(timer);serial++;});

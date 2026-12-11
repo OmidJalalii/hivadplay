@@ -11,7 +11,7 @@ class PhaseFiveTest extends TestCase {
  use RefreshDatabase;
  private function setupCouncil(int $count=8):array {
   $this->seed(DemoSeeder::class);$a=User::where('mobile','09120000001')->firstOrFail();$p=GameProject::where('code','demo-stage-lab')->firstOrFail();$s=ProjectStage::where('game_project_id',$p->id)->orderBy('position')->firstOrFail();
-  $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();$stage=app(StageService::class);$stage->open($a,$s->id);if($count<8)$s->memberships()->whereIn('user_id',$users->slice($count)->pluck('id'))->update(['status'=>'observer','joined_at'=>null]);
+  $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();$stage=app(StageService::class);$stage->open($a,$s->id);if($count<8){$first=$s;$first->update(['status'=>'completed']);$s=ProjectStage::where('game_project_id',$p->id)->where('position',4)->firstOrFail();$s->update(['status'=>'preparation','rest_until'=>null,'rules'=>$first->rules]);if($s->options()->where('approved',true)->count()<2){foreach($first->options()->get() as $option){$copy=$option->replicate();$copy->project_stage_id=$s->id;$copy->save();}}$stage->open($a,$s->id);}
   foreach($users->take($count) as $u)$stage->join($u,$s->id,0,(string)Str::uuid());$this->travel(49)->hours();$stage->close($a,$s->id);$this->actingAs($a)->postJson('/api/v1/admin/stages/'.$s->id.'/council/start')->assertOk()->assertJsonPath('council.phase','discussion1');
   return [$a,$p,$s,$users,$s->options()->orderBy('id')->pluck('id')];
  }

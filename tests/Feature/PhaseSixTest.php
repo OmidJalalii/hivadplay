@@ -16,7 +16,7 @@ class PhaseSixTest extends TestCase {
   $project=GameProject::where('code','demo-stage-lab')->firstOrFail();
   $stage=ProjectStage::where('game_project_id',$project->id)->orderBy('position')->firstOrFail();
   $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();
-  $svc=app(StageService::class);$svc->open($admin,$stage->id);if($active<8)$stage->memberships()->whereIn('user_id',$users->slice($active)->pluck('id'))->update(['status'=>'observer','joined_at'=>null]);
+  $svc=app(StageService::class);$svc->open($admin,$stage->id);if($active<8){$first=$stage;$first->update(['status'=>'completed']);$stage=ProjectStage::where('game_project_id',$project->id)->where('position',4)->firstOrFail();$stage->update(['status'=>'preparation','rest_until'=>null,'rules'=>$first->rules]);if($stage->options()->where('approved',true)->count()<2){foreach($first->options()->get() as $option){$copy=$option->replicate();$copy->project_stage_id=$stage->id;$copy->save();}}$svc->open($admin,$stage->id);}
   foreach($users->take($active) as $u)$svc->join($u,$stage->id,0,(string)Str::uuid());
   $this->travel(49)->hours();$svc->close($admin,$stage->id);
   $this->actingAs($admin)->postJson('/api/v1/admin/stages/'.$stage->id.'/council/start')->assertOk();
