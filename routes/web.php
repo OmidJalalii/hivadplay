@@ -32,7 +32,7 @@ Route::prefix('api/v1')->group(function(){
         Route::get('/dashboard',[DashboardController::class,'member']);
         Route::get('/academy',[AcademyController::class,'show']);
         Route::post('/demo-lab/approve',[DemoLabController::class,'approve'])->middleware('throttle:10,1');
-        Route::post('/demo-lab/begin',[DemoLabController::class,'begin'])->middleware('throttle:10,1');
+        Route::post('/demo-lab/begin',[DemoLabController::class,'begin'])->middleware('throttle:10,1,solo-begin');
         Route::post('/demo-lab/advance',[DemoLabController::class,'advance'])->middleware('throttle:30,1');
         Route::post('/academy/purchase',[AcademyController::class,'purchase']);
         Route::post('/academy/lessons/{lesson}/complete',[AcademyController::class,'complete']);
