@@ -289,3 +289,29 @@ test('council timeflow respects real window lengths and settlement barriers',asy
  c.phase='blocked';expect(councilTimeline(c,at(100)).percent).toBeNull();
  expect(councilTimeline({...c,starts_at:null},at(100))).toBeNull();
 });
+
+test('participation uses slider, then skippable welcome before automatic solo setup',async({page})=>{
+ const err=errors(page);await mock(page,{verified:true});await page.setViewportSize({width:390,height:844});
+ let invested=false,begins=0,amount=0;
+ const g={...sampleGames[0],code:'demo-solo-lab',solo_demo:true,minimum:2000000,personal_limit_remaining:9000000,season:{title:'فصل آزمایشی',opens_at:'2020-01-01T00:00:00Z',closes_at:'2099-01-01T00:00:00Z'},roadmap:[{title:'انتخاب داستان',description:'مرحله اول'},{title:'طراحی گرافیک',description:'مرحله دوم'}],terms_version:'a'.repeat(64)};
+ const fixture=()=>({id:g.id,title:g.title,roadmap:g.roadmap,stages:begins?[{id:300,position:3,title:'انتخاب داستان',status:'admission',rules:{decision:true},options:[],membership:{status:'observer'},quote:{allowed:true,required:0,previous_credit:0,missed:0},gate_close_at:new Date(Date.now()+180000).toISOString()}]:[],journey:{solo_demo:true,member_access:true,demo:true,own_amount:amount,launch:{ready:false,market_status:'open'}}});
+ await page.route('**/api/v1/market?*',route=>route.fulfill({json:{market_access:true,demo:true,server_time:new Date().toISOString(),balances:{available_balance:5000000,gift_balance:5000000},seasons:[],projects:paginate([{...g,personal_amount:invested?amount:0}])}}));
+ await page.route('**/api/v1/market/projects/101/invest',route=>{amount=route.request().postDataJSON().amount;invested=true;return route.fulfill({json:{investment:{amount}}});});
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:invested?[fixture()]:[]}}));
+ await page.route('**/api/v1/demo-lab/begin',route=>{expect(route.request().postDataJSON().project_id).toBe(101);begins++;return route.fulfill({json:{message:'تیم آزمایشی آماده شد'}});});
+ await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[],has_more:false,can_write:false,can_circle:false,circles:[],helpful_received:0,socket:null}}));
+ await page.goto('/login#/market');
+ await page.getByRole('button',{name:'کشف این بازی'}).click();
+ const slider=page.getByRole('slider',{name:'مبلغ مشارکت'});await expect(slider).toBeVisible();
+ await slider.focus();await slider.press('End');
+ await expect(slider).toHaveAttribute('aria-valuetext','۵٬۰۰۰٬۰۰۰ تومان');
+ await slider.press('Home');await expect(slider).toHaveAttribute('aria-valuetext','۲٬۰۰۰٬۰۰۰ تومان');
+ await page.locator('.invest-form input[type=checkbox]').check();await page.getByRole('button',{name:'تأیید مشارکت آزمایشی'}).click();
+ const welcome=page.getByRole('dialog',{name:'مسیر خلق بازی'});await expect(welcome).toBeVisible();expect(begins).toBe(0);expect(amount).toBe(2000000);
+ await welcome.getByRole('button',{name:'ادامه',exact:true}).click();await expect(welcome).toContainText('انتخاب داستان');
+ await welcome.getByRole('button',{name:'رد کردن مرور مسیر'}).click();
+ await expect(page).toHaveURL(/#\/stages\?project=101/);
+ await expect(page.locator('.game-mission')).toContainText('ورود');expect(begins).toBe(1);
+ await expect(page.locator('.gm-count-unit')).toHaveCount(2);
+ await page.reload();await expect(page.locator('.game-mission')).toContainText('ورود');expect(begins).toBe(1);await fit(page);expect(err).toEqual([]);
+});
