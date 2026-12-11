@@ -106,7 +106,8 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/announcements/preview',[MemberNoticeController::class,'preview'])->middleware('throttle:20,1');
             Route::post('/announcements',[MemberNoticeController::class,'send'])->middleware('throttle:5,1');
             Route::get('/chat',[StageChatController::class,'adminIndex']);
-            Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
+            Route::post('/chat/{stage}/{message}/pin',[StageChatController::class,'pin'])->whereNumber('stage')->whereNumber('message');
+        Route::post('/chat/{stage}/{message}',[StageChatController::class,'moderate'])->whereNumber('stage')->whereNumber('message');
             Route::get('/dashboard',[DashboardController::class,'admin']);
             Route::get('/operations',[AdminOperationsController::class,'index'])->middleware('throttle:30,1');
             Route::post('/demo-lab/reset',[DemoLabController::class,'reset'])->middleware('throttle:2,1');

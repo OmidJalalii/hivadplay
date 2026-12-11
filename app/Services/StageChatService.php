@@ -31,10 +31,16 @@ class StageChatService {
   $q=DB::table('stage_messages')->where('project_stage_id',$s->id)->where('id',$id);if($lock)$q->lockForUpdate();
   $m=$q->first();abort_unless($m,404);return $m;
  }
- public function payload(ProjectStage $s,User $u,?int $before=null):array{
+ public function payload(ProjectStage $s,User $u,?int $before=null,?int $topic=null):array{
   $this->read($u,$s);
   $q=DB::table('stage_messages as m')->join('users as a','a.id','=','m.user_id')->leftJoin('stage_messages as reply','reply.id','=','m.reply_to_id')->leftJoin('users as ra','ra.id','=','reply.user_id')->where('m.project_stage_id',$s->id)
-    ->select('m.id','m.user_id','m.body','m.reply_to_id','m.hidden_at','m.created_at','a.name','a.role','reply.body as reply_body','reply.hidden_at as reply_hidden','ra.name as reply_name');
+    ->select('m.id','m.topic_id','m.user_id','m.body','m.reply_to_id','m.hidden_at','m.created_at','a.name','a.role','reply.body as reply_body','reply.hidden_at as reply_hidden','ra.name as reply_name');
+  $pin=DB::table('stage_messages')->where('project_stage_id',$s->id)->whereNull('hidden_at')->where('pinned',true)->value('body');
+  if($topic)$q->where('m.topic_id',$topic);
+  $highlights=(clone $q)->whereNull('m.hidden_at')->where('m.pinned',false)
+   ->selectSub(fn($v)=>$v->from('stage_message_reactions')->whereColumn('stage_message_id','m.id')->where('reaction','helpful')->selectRaw('count(*)'),'likes')
+   ->orderByDesc('likes')->orderByDesc('m.id')->limit(3)->get()->filter(fn($m)=>$m->likes>0)
+   ->map(fn($m)=>['excerpt'=>\Illuminate\Support\Str::limit($m->body,150),'likes'=>$m->likes])->values();
   if($before)$q->where('m.id','<',$before);
   $rows=$q->orderByDesc('m.id')->limit(41)->get();$more=$rows->count()>40;$rows=$rows->take(40)->reverse()->values();
   $ids=$rows->pluck('id');$reactions=DB::table('stage_message_reactions')->whereIn('stage_message_id',$ids)->selectRaw('stage_message_id,reaction,count(*) as total')->groupBy('stage_message_id','reaction')->get()->groupBy('stage_message_id');
@@ -42,7 +48,7 @@ class StageChatService {
   $profiles=$this->council->chatProfiles($s,$rows->whereNull('hidden_at')->pluck('user_id')->unique()->values()->all());
   $messages=$rows->map(function($m)use($u,$reactions,$own,$profiles){
    $hidden=(bool)$m->hidden_at;$r=$reactions->get($m->id,collect())->pluck('total','reaction');
-   return ['id'=>(int)$m->id,'author'=>$hidden?'':$m->name,'staff'=>!$hidden&&$m->role==='admin','mine'=>(int)$m->user_id===$u->id,'body'=>$hidden?null:$m->body,'hidden'=>$hidden,'created_at'=>\Illuminate\Support\Carbon::parse($m->created_at)->toIso8601String(),'reply'=>$m->reply_to_id&&!$hidden?['id'=>(int)$m->reply_to_id,'author'=>$m->reply_hidden?'':$m->reply_name,'excerpt'=>$m->reply_hidden?'پیام در دسترس نیست':mb_substr((string)$m->reply_body,0,100)]:null,'helpful'=>$hidden?0:(int)($r['helpful']??0),'disagree'=>$hidden?0:(int)($r['disagree']??0),'my_reaction'=>$hidden?null:($own[$m->id]??null),'vote_profile'=>$hidden?null:($profiles[$m->user_id]??null)];
+   return ['topic'=>$hidden?null:$m->topic_id,'id'=>(int)$m->id,'author'=>$hidden?'':$m->name,'staff'=>!$hidden&&$m->role==='admin','mine'=>(int)$m->user_id===$u->id,'body'=>$hidden?null:$m->body,'hidden'=>$hidden,'created_at'=>\Illuminate\Support\Carbon::parse($m->created_at)->toIso8601String(),'reply'=>$m->reply_to_id&&!$hidden?['id'=>(int)$m->reply_to_id,'author'=>$m->reply_hidden?'':$m->reply_name,'excerpt'=>$m->reply_hidden?'پیام در دسترس نیست':mb_substr((string)$m->reply_body,0,100)]:null,'helpful'=>$hidden?0:(int)($r['helpful']??0),'disagree'=>$hidden?0:(int)($r['disagree']??0),'my_reaction'=>$hidden?null:($own[$m->id]??null),'vote_profile'=>$hidden?null:($profiles[$m->user_id]??null)];
   });
   $phase=$this->phase($s);$write=$this->canWrite($u,$s);$circles=[];
   // Interest groups are public, opt-in and nonbinding. Hide group counts during sealed phases.
@@ -52,7 +58,7 @@ class StageChatService {
   $helpful=DB::table('stage_message_reactions as r')->join('stage_messages as m','m.id','=','r.stage_message_id')->where('m.project_stage_id',$s->id)->where('m.user_id',$u->id)->whereNull('m.hidden_at')->where('r.reaction','helpful')->count();
   $config=config('broadcasting.connections.reverb');$socket=null;
   if(config('broadcasting.default')==='reverb'&&!empty($config['key'])&&!empty($config['options']['host']))$socket=['key'=>$config['key'],'host'=>$config['options']['host'],'port'=>(int)($config['options']['port']??443),'secure'=>($config['options']['scheme']??'https')==='https','channel'=>'private-stage-chat.'.$s->id];
-  return ['messages'=>$messages,'has_more'=>$more,'phase'=>$phase,'can_write'=>$write,'can_circle'=>$write&&!$u->isAdmin(),'circles'=>$circles,'my_circle'=>!empty($circles)?DB::table('stage_circles')->where('project_stage_id',$s->id)->where('user_id',$u->id)->value('stage_option_id'):null,'helpful_received'=>$helpful,'socket'=>$socket];
+  return ['pin'=>$pin,'highlights'=>$highlights,'messages'=>$messages,'has_more'=>$more,'phase'=>$phase,'can_write'=>$write,'can_circle'=>$write&&!$u->isAdmin(),'circles'=>$circles,'my_circle'=>!empty($circles)?DB::table('stage_circles')->where('project_stage_id',$s->id)->where('user_id',$u->id)->value('stage_option_id'):null,'helpful_received'=>$helpful,'socket'=>$socket];
  }
  public function notify(int $stage):void{
   if(config('broadcasting.default')!=='reverb')return;

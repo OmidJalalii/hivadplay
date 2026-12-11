@@ -22,6 +22,7 @@ const released=computed(()=>!!project.value?.journey?.released_at);
 const allDone=computed(()=>!!project.value?.stages?.length&&project.value.stages.every(x=>x.status==='completed'));
 const finished=computed(()=>released.value||allDone.value);
 const started=computed(()=>!!project.value?.stages?.length);const chatStage=computed(()=>{if(finished.value||!project.value?.journey?.member_access)return null;const s=stage.value;if(s?.rules?.decision&&['admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(s.status))return s;return [...(project.value?.stages||[])].reverse().find(x=>x.status==='completed'&&x.rules?.decision)||null;});
+const ballot=ref(null);
 const chatFocus=computed(()=>tab.value==='chat'&&!!chatStage.value);
 const presentation=ref(null),seenPresentations=new Set();
 const approvedOptions=computed(()=>(stage.value?.options||[]).filter(o=>o.approved));
@@ -110,10 +111,10 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
     <p v-else-if="stage.status!=='voting'" class="hint">{{mission.you}}</p>
     <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
     <details><summary>شرایط ورود و گزینه‌های این مرحله</summary><p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p><div v-for="o in stage.options" :key="o.id" class="hp-option-brief"><b>{{o.title}}</b><p>{{o.description}}</p><small>هزینه برآوردی {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">ویدئو</a></div></details></section>
-    <div id="game-council" tabindex="-1" v-if="project.journey?.member_access&&stage.rules.decision&&['voting','awaiting_delivery','blocked'].includes(stage.status)"><CouncilPanel :key="stage.id" :stage="stage" :refresh-token="project.journey?.council?.phase||stage.status" compact @updated="chatRevision++;load()" @auth-error="e=>emit('auth-error',e)"/></div>
+    <div id="game-council" tabindex="-1" v-if="project.journey?.member_access&&stage.rules.decision&&['voting','awaiting_delivery','blocked'].includes(stage.status)"><CouncilPanel ref="ballot" :key="stage.id" :stage="stage" :refresh-token="project.journey?.council?.phase||stage.status" compact @updated="chatRevision++;load()" @auth-error="e=>emit('auth-error',e)"/></div>
    </template>
    </div>
-   <div v-if="chatStage" v-show="chatVisible" class="game-view-content game-social-chat"><StageChat :key="'chat-'+chatStage.id" :stage="chatStage" embedded :focused="chatFocus" :active="chatVisible" :title="chatTitle" :refresh-token="(project.journey?.council?.phase||chatStage.status)+':'+chatRevision" @auth-error="e=>emit('auth-error',e)"/></div>
+   <div v-if="chatStage" v-show="chatVisible" class="game-view-content game-social-chat"><StageChat :ballot="chatFocus&&stage?.id===chatStage.id?ballot:null" :key="'chat-'+chatStage.id" :stage="chatStage" embedded :focused="chatFocus" :active="chatVisible" :title="chatTitle" :refresh-token="(project.journey?.council?.phase||chatStage.status)+':'+chatRevision" @auth-error="e=>emit('auth-error',e)"/></div>
    </div>
    <div v-if="!finished||tab==='progress'" v-show="!started||tab==='progress'" class="game-view-content">
    <div v-if="finished" class="release-history-header"><button type="button" class="btn subtle" @click="tab='mission'"><ArrowRight :size="18"/> بازگشت به صفحه بازی</button><h2>سوابق و گزارش‌های مالی</h2></div>

@@ -152,3 +152,12 @@
  .app-shell .member-home .club-mission{padding:16px!important}
  .app-shell .hp-quick div{flex:1;min-width:88px}
 }
+
+.hp-tools{background:linear-gradient(120deg,#151c29,#292318);border:1px solid #ffce5044;border-radius:14px;padding:10px 14px;color:#eee;overflow-wrap:anywhere;min-width:0}
+.hp-tools summary,.hp-tools h3{color:#ffda69;font-weight:800;cursor:pointer}
+.hp-tools p{white-space:pre-line;font-size:14px;line-height:1.9}
+.stage-chat-body .hp-tools{max-height:26dvh;overflow:auto;flex:none;font-size:12px;padding:6px}
+.stage-chat-body select{max-width:100%;min-width:0;background:#171b24;color:white;border:1px solid #ffc43855;border-radius:9px;padding:5px;font:inherit}
+.stage-chat-status select{max-width:32%}
+.chat-fullscreen .stage-chat-body{overflow-y:auto}
+.chat-fullscreen .chat-stream{min-height:96px}

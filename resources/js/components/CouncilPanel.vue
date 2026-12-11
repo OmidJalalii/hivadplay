@@ -53,6 +53,7 @@ async function capital(){const old=(c.value?.own_requests||[]).length;await acti
 watch(()=>props.stage.id,()=>{c.value=null;loaded.value=false;choice.value=null;error.value='';reason.value='';key=requestKey();load();},{immediate:true});
 watch(()=>props.refreshToken,()=>load());
 timer=setInterval(()=>{clock.value=Date.now()+offset.value;if(!busy.value&&Math.floor(clock.value/1000)%(props.compact?5:15)===0)load();},1000);onBeforeUnmount(()=>{clearInterval(timer);serial++;});
+defineExpose({options,canVote,busy,selectOption,remaining,error,own:computed(()=>c.value?.own_vote)});
 </script>
 <template>
 <section v-if="['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" class="panel council-panel" :class="{'member-council':!admin}">

@@ -6,18 +6,33 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class StageChatController {
+ public function pin(Request $r,int $stage,int $message,StageChatService $s){
+  abort_unless($r->user()->isAdmin(),403);
+  $pin=$r->validate(['pinned'=>'required|boolean'])['pinned'];
+  $s->locked($stage,function($p)use($r,$message,$s,$pin){
+   $m=$s->message($p,$message,true);
+   abort_if($m->hidden_at,422);
+   if($pin)DB::table('stage_messages')->where('project_stage_id',$p->id)->where('pinned',true)->update(['pinned'=>false]);
+   DB::table('stage_messages')->where('id',$message)->update(['pinned'=>$pin]);
+   $s->audit($r->user(),$p,'pin',['message'=>$message,'pinned'=>$pin]);
+  });
+  $s->notify($stage);
+  return ['ok'=>true];
+ }
  public function index(Request $r,int $stage,StageChatService $s){
-  $d=$r->validate(['before'=>'nullable|integer|min:1']);return response()->json($s->payload(ProjectStage::findOrFail($stage),$r->user(),isset($d['before'])?(int)$d['before']:null));
+  $d=$r->validate(['topic'=>'nullable|integer|min:1','before'=>'nullable|integer|min:1']);return response()->json($s->payload(ProjectStage::findOrFail($stage),$r->user(),isset($d['before'])?(int)$d['before']:null,$d['topic']??null));
  }
  public function send(Request $r,int $stage,StageChatService $s){
-  $d=$r->validate(['body'=>'required|string|max:2000','reply_to_id'=>'nullable|integer|min:1','request_key'=>'required|uuid']);
+  $d=$r->validate(['topic'=>'nullable|integer|min:1','body'=>'required|string|max:2000','reply_to_id'=>'nullable|integer|min:1','request_key'=>'required|uuid']);
   $body=trim($d['body']);if($body==='')$s->fail('متن پیام خالی است.');
   $id=$s->locked($stage,function($p)use($r,$s,$d,$body){
    $u=User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();$s->read($u,$p);
    $old=DB::table('stage_messages')->where('user_id',$u->id)->where('request_key',$d['request_key'])->first();
-   if($old){if((int)$old->project_stage_id!==$p->id||$old->body!==$body||($old->reply_to_id??null)!=($d['reply_to_id']??null))$s->fail('شناسه ارسال قبلاً استفاده شده است.');return (int)$old->id;}
-   $s->write($u,$p);if(!empty($d['reply_to_id'])){$reply=$s->message($p,(int)$d['reply_to_id']);if($reply->hidden_at)$s->fail('پیام مورد پاسخ در دسترس نیست.');}
-   return DB::table('stage_messages')->insertGetId(['project_stage_id'=>$p->id,'user_id'=>$u->id,'reply_to_id'=>$d['reply_to_id']??null,'request_key'=>$d['request_key'],'body'=>$body,'created_at'=>now(),'updated_at'=>now()]);
+   if($old){if($old->topic_id!=($d['topic']??null)||(int)$old->project_stage_id!==$p->id||$old->body!==$body||($old->reply_to_id??null)!=($d['reply_to_id']??null))$s->fail('شناسه ارسال قبلاً استفاده شده است.');return (int)$old->id;}
+   $s->write($u,$p);
+   if(isset($d['topic']))abort_unless($p->options()->whereKey($d['topic'])->where('approved',true)->exists(),422);
+   if(!empty($d['reply_to_id'])){$reply=$s->message($p,(int)$d['reply_to_id']);if($reply->hidden_at)$s->fail('پیام مورد پاسخ در دسترس نیست.');}
+   return DB::table('stage_messages')->insertGetId(['topic_id'=>$d['topic']??null,'project_stage_id'=>$p->id,'user_id'=>$u->id,'reply_to_id'=>$d['reply_to_id']??null,'request_key'=>$d['request_key'],'body'=>$body,'created_at'=>now(),'updated_at'=>now()]);
   });$s->notify($stage);return response()->json(['id'=>$id],201);
  }
  public function react(Request $r,int $stage,int $message,StageChatService $s){
@@ -42,7 +57,7 @@ class StageChatController {
  }
  public function adminIndex(Request $r){
   $d=$r->validate(['stage_id'=>'nullable|integer|min:1','reported'=>'nullable|boolean']);
-  $q=DB::table('stage_messages as m')->join('users as u','u.id','=','m.user_id')->join('project_stages as s','s.id','=','m.project_stage_id')->join('game_projects as p','p.id','=','s.game_project_id')->select('m.id','m.project_stage_id','m.body','m.created_at','m.hidden_at','m.hidden_reason','u.name','p.title as project_title','s.title as stage_title')
+  $q=DB::table('stage_messages as m')->join('users as u','u.id','=','m.user_id')->join('project_stages as s','s.id','=','m.project_stage_id')->join('game_projects as p','p.id','=','s.game_project_id')->select('m.id','m.pinned','m.project_stage_id','m.body','m.created_at','m.hidden_at','m.hidden_reason','u.name','p.title as project_title','s.title as stage_title')
    ->selectSub(DB::table('stage_message_reports as r')->selectRaw('count(*)')->whereColumn('r.stage_message_id','m.id')->whereNull('r.resolved_at'),'pending_reports');
   if(!empty($d['stage_id']))$q->where('m.project_stage_id',$d['stage_id']);if(!empty($d['reported']))$q->whereExists(fn($r)=>$r->selectRaw('1')->from('stage_message_reports as r')->whereColumn('r.stage_message_id','m.id')->whereNull('r.resolved_at'));
   $rows=$q->orderByDesc('m.id')->paginate(30)->through(function($m){$m->reports=DB::table('stage_message_reports')->where('stage_message_id',$m->id)->whereNull('resolved_at')->get(['id','reason']);return $m;});
