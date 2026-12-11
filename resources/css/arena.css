@@ -188,3 +188,43 @@
 .game-feedback[data-kind=peer_down] .gf-line-symbol{color:#b5ccdc}
 .game-feedback.gf-cinematic .gf-halo{background:radial-gradient(ellipse at 50% 22%,#ffda6524,transparent 72%);mask-image:none;animation:none}
 @media(max-width:580px){.game-feedback.gf-cinematic .gf-line-symbol{width:56px;height:56px}.game-feedback.gf-cinematic .gf-line-symbol svg{width:42px;height:42px}}
+
+/* Login: keep the cinematic frame, with real interior padding and a fluid form. */
+.login-shell{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.login-shell .login-side{min-width:0;padding:32px clamp(18px,3vw,36px)}
+.login-shell .login-card{width:100%;min-width:0;max-width:480px;padding:clamp(22px,3vw,32px);box-sizing:border-box}
+.login-shell .login-card :is(.form-stack,.input-icon,.demo-strip,.demo-accounts,.number-row,.secure-note,.login-footer){min-width:0;max-width:100%}
+.login-shell .login-card .input-icon input{flex:1;min-width:0;font-size:16px;min-height:48px}
+.login-shell .login-card :is(.input-icon,.demo-strip,.secure-note,.login-label) svg{flex-shrink:0}
+.login-shell .login-card .demo-strip{line-height:1.65;overflow-wrap:anywhere}
+.login-shell .login-card .btn.full{min-height:48px;white-space:normal}
+.login-shell .login-card .number-row{flex-wrap:wrap}
+.login-shell .login-card .otp{font-size:24px;letter-spacing:clamp(5px,2vw,13px);min-height:54px;padding-inline:8px}
+.login-shell .demo-accounts summary{min-height:42px;gap:8px}
+.login-shell .demo-accounts summary svg{flex:none;transition:transform .2s}
+.login-shell .demo-accounts[open] summary svg{transform:rotate(-90deg)}
+.login-shell .account-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:44px;line-height:1.65;padding:2px 0}
+.login-shell .account-row span{overflow-wrap:anywhere}
+.login-shell .account-row .text-btn{min-height:44px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.login-shell .login-footer{flex-wrap:wrap;line-height:1.7;row-gap:4px}
+@media(max-width:960px) and (min-width:761px){.login-shell{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.login-shell .login-side{padding:24px 16px}.login-shell .login-card{padding:20px}}
+@media(max-width:760px){
+ .login-shell{display:block;min-height:100dvh}
+ .login-shell .login-visual{display:none}
+ .login-shell .login-side{min-height:100dvh;align-items:flex-start;justify-content:center;padding: max(18px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+ .login-shell .login-card{margin:0;width:100%;max-width:440px;padding:20px 18px;border-radius:20px}
+ .login-shell .mobile-brand{display:block;margin-bottom:20px}
+ .login-shell .mobile-brand .brand{justify-content:center;gap:9px;white-space:normal;min-width:0}
+ .login-shell .mobile-brand .brand strong{font-size:clamp(19px,5.4vw,23px);letter-spacing:.5px}
+ .login-shell .mobile-brand .brand img{max-width:42px;height:auto}
+ .login-shell .login-label{margin-bottom:12px}
+ .login-shell .login-card .demo-strip{padding:10px;margin-bottom:16px;font-size:11px}
+ .login-shell .login-icon{padding:10px;margin-bottom:6px}
+ .login-shell .login-card h2{font-size:24px;margin-bottom:6px}
+ .login-shell .login-card>p{margin-bottom:20px;line-height:1.8}
+ .login-shell .secure-note{margin:14px 0;line-height:1.7}
+ .login-shell .demo-accounts{padding:4px 12px}
+ .login-shell .login-footer{margin-top:16px;font-size:10px}
+}
+@media(max-width:360px){.login-shell .login-side{padding-inline:max(10px,env(safe-area-inset-left),env(safe-area-inset-right))}.login-shell .login-card{padding:16px 14px}.login-shell .login-card .demo-strip{gap:6px}.login-shell .account-row .text-btn{font-size:12px}.login-shell .login-footer{justify-content:center;text-align:center}}
+@media(prefers-reduced-motion:reduce){.login-shell .demo-accounts summary svg{transition:none}}

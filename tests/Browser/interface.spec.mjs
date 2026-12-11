@@ -639,3 +639,23 @@ test('UI never references opaque legacy award artwork',async()=>{
  async function walk(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const p=join(dir,entry.name);if(entry.isDirectory())await walk(p);else if(/\.(vue|css|js|php|ts)$/.test(p)&&/\/play-art\/(merit|awards)\.webp\b/.test(await readFile(p,'utf8')))offenders.push(p);}}
  await walk(root);expect(offenders).toEqual([]);
 });
+
+test('login card keeps comfortable interior spacing and usable OTP at narrow mobile widths',async({page})=>{
+ await page.route('**/api/v1/config',r=>r.fulfill({json:{demo:true}}));
+ await page.route('**/api/v1/me',r=>r.fulfill({status:401,json:{message:'Unauthenticated'}}));
+ await page.route('**/api/v1/auth/request',r=>r.fulfill({json:{demo:true,mobile:'09120000001',resend_in:60,expires_in:180}}));
+ for(const width of [320,360,390,768,1440]){
+  await page.setViewportSize({width,height:width<=390?568:900});await page.goto('/login');
+  const card=page.locator('.login-card'),field=page.locator('#mobile'),accounts=page.locator('.demo-accounts');
+  await expect(field).toBeVisible();await fit(page);
+  const check=async(el)=>{await expect(el).toBeVisible();const a=await card.boundingBox(),b=await el.boundingBox();expect(b.x-a.x).toBeGreaterThanOrEqual(12);expect(a.x+a.width-b.x-b.width).toBeGreaterThanOrEqual(12);};
+  await check(card.locator('.input-icon'));await check(card.getByRole('button',{name:'دریافت کد ورود'}));
+  await expect(accounts).toHaveJSProperty('open',width>760);
+  if(width<=760)await accounts.locator('summary').click();
+  await accounts.getByRole('button',{name:'09120000001',exact:true}).click();
+  await expect(field).toHaveValue('09120000001');await fit(page);
+  await card.getByRole('button',{name:'دریافت کد ورود'}).click();await expect(page.locator('#code')).toBeVisible();
+  await check(page.locator('#code'));await check(card.getByRole('button',{name:'ورود به پنل'}));await fit(page);
+  await card.getByRole('button',{name:'ویرایش شماره'}).click();await expect(field).toBeVisible();
+ }
+});
