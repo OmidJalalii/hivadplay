@@ -151,7 +151,7 @@ test('mission follows readiness, access and current council phase',async()=>{
  expect(gameMission(p,s,Date.parse(deadline)).title).toBe('مهلت ورود تمام شده است');
  s.status='voting';p.journey.council={phase:'final_vote',deadline,has_seat:true,voted:false};
  expect(gameMission(p,s,now).target).toBe('council');
- p.journey.council.voted=true;expect(gameMission(p,s,now).cta).toBe('مشاهده رأی من');
+ p.journey.council.voted=true;expect(gameMission(p,s,now).cta).toBe('مشاهده یا تغییر انتخاب');
  p.journey.council.phase='final_due';expect(gameMission(p,s,now).cta).toBeUndefined();
  s.status='awaiting_delivery';expect(gameMission(p,s,now).title).toBe('تیم در حال اجرای مرحله است');
  s.status='blocked';expect(gameMission(p,s,now).tone).toBe('blocked');

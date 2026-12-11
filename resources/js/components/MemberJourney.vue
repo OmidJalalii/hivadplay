@@ -43,7 +43,7 @@ onMounted(()=>{selected.value=takeRequestedProject();window.addEventListener('ha
       <div><dt>مشارکت شما</dt><dd>{{project.journey?.own_amount!=null?fa(project.journey.own_amount)+' تومان':'—'}}</dd></div>
       <div><dt>درصد از کل مشارکت بازی</dt><dd>{{project.journey?.own_ratio!=null?fa(project.journey.own_ratio)+'٪':'—'}}</dd></div>
       <div><dt>وضعیت شما</dt><dd>{{memberState}}</dd></div>
-      <div><dt>سطح شما در این بازی</dt><dd>{{fa(project.journey?.player_level??2)}} <small>· {{stage?'مرحله '+fa(stage.position):'مسیر ساخت'}}</small></dd></div>
+      <div><dt>سطح شما در این بازی</dt><dd>{{fa(project.journey?.player_level??2)}} <small>· {{stage?'مرحله '+fa(stage.position):nextLevel?'مرحله '+fa(nextLevel.position)+' · هنوز باز نشده':'همه مراحل انجام شده'}}</small></dd></div>
       <small>درصد مشارکت، نسبت مبلغ شما به کل مبالغ ثبت‌شده است؛ نه درصد مالکیت یا سود قطعی.</small>
     </dl>
    </section>
