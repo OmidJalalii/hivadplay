@@ -2,6 +2,8 @@
 import {ref,computed,onMounted,onBeforeUnmount,defineAsyncComponent} from 'vue';
 import {ArrowLeft,ShieldCheck,Smartphone,KeyRound,LayoutDashboard,Users,GraduationCap,Store,Gamepad2,Vote,MessagesSquare,Wallet,ChartPie,Trophy,FileText,Rocket,LogOut,Menu,X,LockKeyhole,ChevronLeft,Search,Plus,Pencil,CheckCircle2,CircleAlert,Activity,UserRound,Sparkles,Target,BookOpen,Clock3,Layers3,RefreshCw,Shield,Info} from 'lucide-vue-next';
 import Brand from './components/Brand.vue';
+import GameFeedback from './components/GameFeedback.vue';
+import GameSoundToggle from './components/GameSoundToggle.vue';
 const RoleChart=defineAsyncComponent(()=>import('./components/RoleChart.vue'));
 const Academy=defineAsyncComponent(()=>import('./components/Academy.vue'));
 const AdminAcademy=defineAsyncComponent(()=>import('./components/AdminAcademy.vue'));
@@ -143,7 +145,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
   <section class="main-shell">
    <header v-if="isMember" class="play-header"><a href="#/dashboard" class="play-brand" aria-label="خانه هیواد پلی"><Brand/></a><nav class="play-desktop-nav" aria-label="مسیرهای من"><a v-for="m in memberNav" :key="m.id" :href="'#/'+m.id" :class="{active:page===m.id||(page==='stages'&&m.id==='portfolio')}" :aria-current="page===m.id?'page':undefined"><component :is="m.icon" :size="19"/><span>{{m.id==='academy'?'مسیر ورود':m.id==='market'?'کشف بازی‌ها':m.label}}</span></a></nav><div class="play-header-end"><MemberNotices v-if="isMember" @auth-error="handleAuthError"/><span v-if="demo" class="play-demo">نسخه آزمایشی</span><a href="#/profile" class="play-account" aria-label="حساب من"><div class="avatar">{{initials}}</div></a></div></header>
    <header v-else class="topbar"><div class="top-title"><button class="icon-btn menu-btn" aria-label="باز کردن منو" @click="mobileMenu=true"><Menu :size="24"/></button><div><div class="breadcrumb">هیواد پلی <ChevronLeft :size="12"/> {{isAdmin?'مدیریت':'فضای شخصی'}}</div><h1>{{title}}</h1></div></div>
-    <div class="header-actions"><span v-if="demo" class="demo-pill"><span class="dot"></span> آزمایشی</span><a class="header-profile" href="#/profile"><div class="avatar">{{initials}}</div><span class="profile-label"><b>{{user.name}}</b><small>{{roleLabel}}</small></span><ChevronLeft :size="15"/></a></div>
+    <div class="header-actions"><GameSoundToggle v-if="isMember"/><span v-if="demo" class="demo-pill"><span class="dot"></span> آزمایشی</span><a class="header-profile" href="#/profile"><div class="avatar">{{initials}}</div><span class="profile-label"><b>{{user.name}}</b><small>{{roleLabel}}</small></span><ChevronLeft :size="15"/></a></div>
    </header>
    <main class="content" :class="{'play-content':isMember}">
     <AdminOperations v-if="page==='dashboard'&&isAdmin" @auth-error="handleAuthError"/>
@@ -187,6 +189,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <form @submit.prevent="saveUser" class="form-stack"><label for="name">نام و نام خانوادگی</label><input id="name" v-model="form.name" required maxlength="100"><label for="edit-mobile">شماره موبایل</label><input id="edit-mobile" v-model="form.mobile" type="tel" dir="ltr" required maxlength="32" placeholder="0912..."><div class="form-grid"><div><label for="role">نقش</label><select id="role" v-model="form.role" :disabled="form.id===user.id"><option v-for="(label,key) in roleNames" :key="key" :value="key">{{label}}</option></select></div><div><label for="level">سطح عضویت</label><select id="level" v-model.number="form.membership_level" disabled><option :value="1">سطح ۱ · فراگیر</option><option :value="2">سطح ۲ · تأییدشده</option></select></div></div><label class="toggle-row"><input type="checkbox" v-model="form.active" :disabled="form.id===user.id"><span>اجازه ورود به سامانه</span></label><div v-if="formError" class="error-box" role="alert">{{formError}}</div><div class="modal-actions"><button type="button" class="btn subtle" @click="closeForm">انصراف</button><button class="btn primary" :disabled="formBusy">{{formBusy?'در حال ثبت...':'ذخیره اطلاعات'}}</button></div></form>
   </section></div>
  </div>
+ <GameFeedback v-if="user&&isMember"/>
  <div v-if="notice" class="toast" role="status"><CheckCircle2 :size="20"/>{{notice}}<button class="icon-btn" aria-label="بستن پیام" @click="notice=''"><X :size="16"/></button></div>
 </template>
 

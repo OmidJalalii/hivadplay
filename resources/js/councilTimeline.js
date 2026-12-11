@@ -1,5 +1,5 @@
 // A clock may advance only within the server-confirmed phase; settlement is a gate.
-export const councilSteps=[['discussion1','گفتگو ۱'],['capital1','افزایش ۱'],['discussion2','گفتگو ۲'],['capital2','افزایش ۲'],['locked_discussion','قفل مبلغ'],['final_vote','رأی نهایی']];
+export const councilSteps=[['discussion1','معارفه'],['capital1','افزایش ۱'],['discussion2','گفتگو ۲'],['capital2','افزایش ۲'],['locked_discussion','قفل مبلغ'],['final_vote','رأی نهایی']];
 export function councilTimeline(c,now=Date.now()){
  const start=Date.parse(c?.starts_at),ends=(c?.windows||[]).map(x=>Date.parse(x));
  if(!Number.isFinite(start)||ends.length!==6||ends.some((n,i)=>!Number.isFinite(n)||n<=(i?ends[i-1]:start)))return null;

@@ -2,6 +2,7 @@
 import {computed,ref,onMounted,onBeforeUnmount} from 'vue';
 import {CheckCircle2,Gamepad2,Flag,ArrowLeft,Sparkles} from 'lucide-vue-next';
 import {fa} from '../api';
+import {playGameSound} from '../gameFeedback';
 const props=defineProps({game:{type:Object,required:true}});const emit=defineEmits(['finish']);
 const steps=computed(()=>[{title:'به تیم ساخت خوش آمدید!',text:'مشارکت آزمایشی شما با موفقیت ثبت شد.',kind:'welcome'},...props.game.roadmap.map((s,i)=>({title:s.title,text:s.description||'یکی از گام‌های مسیر خلق بازی',kind:'stage',level:i+3})),{title:'ماجراجویی از اینجا شروع می‌شود',text:props.game.solo?'اعضای آزمایشی و شرایط شروع ساخت آماده می‌شوند.':'به محض تکمیل شرایط شروع ساخت، مأموریت بعدی در مسیر بازی نمایش داده می‌شود.',kind:'next'}]);
 const index=ref(0),done=ref(false),dialog=ref(null);let timer=null,reduced=false;
@@ -9,7 +10,7 @@ const current=computed(()=>steps.value[index.value]);
 function finish(){if(done.value)return;done.value=true;clearTimeout(timer);emit('finish');}
 function schedule(){clearTimeout(timer);if(!reduced)timer=setTimeout(next,3000);}
 function next(){if(done.value)return;if(index.value>=steps.value.length-1){finish();return;}index.value++;schedule();}
-onMounted(()=>{reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;dialog.value?.focus();schedule();});
+onMounted(()=>{reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;dialog.value?.focus();playGameSound('welcome');schedule();});
 onBeforeUnmount(()=>clearTimeout(timer));
 </script>
 <template>
