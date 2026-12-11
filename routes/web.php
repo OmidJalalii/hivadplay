@@ -132,6 +132,7 @@ Route::prefix('api/v1')->group(function(){
             Route::get('/dashboard',[DashboardController::class,'admin']);
             Route::get('/operations',[AdminOperationsController::class,'index'])->middleware('throttle:30,1');
             Route::post('/demo-lab/reset',[DemoLabController::class,'reset'])->middleware('throttle:2,1');
+            Route::match(['put','delete'],'/leads/crm',[InterestLeadController::class,'configure'])->middleware('throttle:6,1');
             Route::get('/leads',[InterestLeadController::class,'index'])->middleware('throttle:30,1');
             Route::put('/leads/{lead}',[InterestLeadController::class,'update'])->whereNumber('lead')->middleware('throttle:20,1');
             Route::delete('/leads/{lead}',[InterestLeadController::class,'destroy'])->whereNumber('lead')->middleware('throttle:10,1');

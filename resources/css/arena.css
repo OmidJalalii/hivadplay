@@ -228,3 +228,11 @@
 }
 @media(max-width:360px){.login-shell .login-side{padding-inline:max(10px,env(safe-area-inset-left),env(safe-area-inset-right))}.login-shell .login-card{padding:16px 14px}.login-shell .login-card .demo-strip{gap:6px}.login-shell .account-row .text-btn{font-size:12px}.login-shell .login-footer{justify-content:center;text-align:center}}
 @media(prefers-reduced-motion:reduce){.login-shell .demo-accounts summary svg{transition:none}}
+
+/* Standalone symbols inherit the surrounding surface. Keep hit areas on controls. */
+.app-shell :is(.gm-symbol,.stage-chat-symbol,.outcome-emblem,.workspace-icon,.stat-icon,.hp-emblem,.package-icon,.social-chat-emblem,.secret-vote-icon,.secret-vote-emblem,.hp-quick-icon),
+.login-shell .login-icon,.game-feedback .gf-symbol,.merit-reveal .medal-stage img{
+ background:none;border:0;box-shadow:none
+}
+.app-shell :is(.gm-symbol,.stage-chat-symbol,.outcome-emblem,.package-icon,.social-chat-emblem,.secret-vote-icon) svg{color:#ffda61}
+.app-shell .hp-prize,.merit-reveal .hp-prize{background-color:transparent;border:0;box-shadow:none}

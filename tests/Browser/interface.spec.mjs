@@ -671,3 +671,14 @@ test('game navigation resets scroll and exposes loading or retry instead of a bl
  await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(5);
 });
+
+test('game route recovers the same project from malformed data without reload',async({page})=>{
+ await mock(page,{verified:true});
+ let count=0;
+ await page.route('**/api/v1/stages',r=>++count===1?r.fulfill({contentType:'text/html',body:'temporary failure'}):r.fallback());
+ await page.goto('/login#/portfolio');
+ await page.locator('.hp-game-tile').last().getByRole('button',{name:'ورود به مسیر بازی'}).click();
+ await expect(page.locator('.game-summary').getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ expect(count).toBeGreaterThanOrEqual(2);
+ await expect(page).toHaveURL(/stages\?project=102/);
+});

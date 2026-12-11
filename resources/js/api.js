@@ -1,6 +1,6 @@
 let csrf=document.querySelector('meta[name=csrf-token]')?.content||'';
-export async function api(path,method='GET',body){
- const opts={method,credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':csrf,'X-Requested-With':'XMLHttpRequest'}};
+export async function api(path,method='GET',body,signal){
+ const opts={method,signal,credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':csrf,'X-Requested-With':'XMLHttpRequest'}};
  if(body instanceof FormData){opts.body=body;}else if(body!==undefined){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}
  const response=await fetch('/api/v1'+path,opts);
  const data=await response.json().catch(()=>({}));

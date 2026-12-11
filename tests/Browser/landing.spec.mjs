@@ -65,6 +65,18 @@ test('map and membership selection change the visible scene and request',async({
  await expect(page).toHaveURL(/#membership$/);
  await page.locator('.path-picker summary').nth(1).click();
  await expect(page.locator('.path-scene img:visible')).toHaveAttribute('src','/play-art/race.webp');
- await page.locator('[data-interest=community]').click();
+ await page.locator('.path-picker [data-interest=community]').click();
  await expect(page.locator('#interest-path')).toContainText('عضویت');
+});
+
+test('early membership example explains the credit and selects consultation',async({page})=>{
+ await page.setViewportSize({width:320,height:800});
+ await page.goto('/');
+ await expect(page.locator('.lp-offer')).toContainText('۵ میلیون تومان');
+ await page.locator('.lp-offer a').click();
+ await expect(page.locator('.lp-split article')).toHaveCount(3);
+ await expect(page.locator('#examples')).toContainText('کافه‌بازار');
+ await page.locator('.lp-follow a').click();
+ await expect(page.locator('#interest-path')).toContainText('عضویت');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

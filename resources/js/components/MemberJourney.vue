@@ -50,7 +50,30 @@ function feedbackAction(e){if(e.detail?.projectId!==project.value?.id)return;if(
 function proceed(target){if(target==='reports'){openReports();return;}tab.value='mission';const node=document.getElementById(target==='entry'?'game-entry':'game-council');if(node){node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});node.focus({preventScroll:true});}}
 function pick(p){if(!p)return;selected.value=p.id;ack.value=false;notice.value='';key=requestKey();const hash='#/stages?project='+p.id;if(window.location.hash!==hash)window.history.replaceState(null,'',hash);}
 function syncSelection(){const id=takeRequestedProject();if(id!==selected.value){selected.value=id;load();}}
-async function load(){const id=++seq;loading.value=true;try{const r=await api('/stages');if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length){if(selected.value!==null){error.value='این بازی در مسیر شما نیست.';loaded.value=true;return;}pick(projects.value[0]);}loaded.value=true;error.value='';await beginDemoIfNeeded();const p=project.value;if(p?.journey?.solo_demo&&p.journey.member_access&&!p.journey.paused&&allDone.value&&!released.value&&!busy.value&&!attemptedRelease.has(p.id)){attemptedRelease.add(p.id);await advanceDemo();}}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}finally{if(id===seq)loading.value=false;}}
+let request;
+async function fetchJourney(id){
+ for(let attempt=0;attempt<2;attempt++){
+  const controller=new AbortController();
+  request=controller;
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try{
+   const result=await api('/stages','GET',undefined,controller.signal);
+   if(!Array.isArray(result?.projects))throw new Error('پاسخ مسیر بازی ناقص بود.');
+   return result;
+  }catch(e){
+   if(id!==seq||e.status&&e.status<500)throw e;
+   if(attempt===1)throw new Error('دریافت مسیر بازی کامل نشد. اتصال را بررسی کن و دوباره تلاش کن.');
+  }finally{
+   clearTimeout(timer);
+   if(request===controller)request=null;
+  }
+ }
+}
+async function load(){
+ const id=++seq;
+ request?.abort();
+ loading.value=true;
+ try{const r=await fetchJourney(id);if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length){if(selected.value!==null){error.value='این بازی در مسیر شما نیست.';loaded.value=true;return;}pick(projects.value[0]);}loaded.value=true;error.value='';await beginDemoIfNeeded();const p=project.value;if(p?.journey?.solo_demo&&p.journey.member_access&&!p.journey.paused&&allDone.value&&!released.value&&!busy.value&&!attemptedRelease.has(p.id)){attemptedRelease.add(p.id);await advanceDemo();}}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}finally{if(id===seq)loading.value=false;}}
 async function beginDemoIfNeeded(force=false){
  const p=project.value;
  if(!p?.journey?.solo_demo||p.journey.paused||!p.journey.member_access||p.stages.length||!p.journey.own_amount||busy.value||(!force&&attemptedBegin.has(p.id)))return;
@@ -66,14 +89,14 @@ const phaseKey=computed(()=>project.value&&stage.value?[project.value.id,stage.v
 watch(phaseKey,(value,old)=>{if(!value||!old||value.split(':')[0]!==old.split(':')[0]||project.value?.journey?.paused)return;const s=stage.value,p=project.value,m=mission.value,phase=p.journey?.council?.phase;if(s.status==='awaiting_delivery'&&s.rules?.decision===false&&!p.stages.some(x=>x.position<s.position&&x.rules?.decision===false&&x.status==='completed')){gameFeedbackOnce('production:'+p.id+':'+s.id,'production','تبریک! وارد ساخت بازی شدیم','نتیجه انتخاب‌ها و سهم اثرگذاری خود را ببینید.',{projectId:p.id,action:'reports',decisions:p.journey?.decisions||[]});return;}if(['final_vote','runoff','completed'].includes(phase))return;gameFeedbackOnce('guide:'+value,'stage',m.title,m.you+' '+m.next);});
 watch(()=>[project.value?.id,project.value?.journey?.decisions],([id,decisions],[oldId,oldDecisions])=>{if(!id||id!==oldId||!decisions?.length)return;const known=new Set((oldDecisions||[]).map(d=>d.stage_id+':'+d.locked_at));for(const d of decisions){if(known.has(d.stage_id+':'+d.locked_at))continue;gameFeedbackOnce('result:'+d.stage_id+':'+(d.locked_at||d.winner_id),d.own_choice&&d.own_choice===d.winner?'win':'continue','نتیجه انتخاب این مرحله',d.winner,{decisions:[d]});}},{flush:'sync'});
 watch(()=>[project.value?.id,project.value?.journey?.released_at],([id,date],[oldId,oldDate])=>{if(id&&id===oldId&&date&&!oldDate)tab.value='mission';});
-onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&Math.floor(clock.value/1000)%30===0)load();},1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;});
+onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&!loading.value&&Math.floor(clock.value/1000)%30===0)load();},1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;request?.abort();});
 </script>
 <template>
  <div class="member-experience" :class="{'game-chat-focus':chatFocus}">
   <div v-show="!chatFocus" class="hp-subnav"><a href="#/portfolio" class="icon-btn back-icon" aria-label="بازگشت به بازی‌های من" title="بازگشت به بازی‌های من"><ArrowRight :size="23"/></a><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="18"/></button></div>
   <div v-if="error" class="error-box" role="alert"><span>{{error}}</span><button v-if="!project" type="button" class="btn subtle" :disabled="loading" @click="load">تلاش دوباره</button></div><div v-if="notice" v-show="!chatFocus" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
   <div v-if="!loaded&&!error" class="panel empty-state">در حال دریافت مسیر بازی…</div>
-  <section v-else-if="!project&&loaded" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
+  <section v-else-if="!project&&loaded&&!error" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
   <template v-if="project">
    <div v-if="finished&&projects.length>1" class="release-game-selector"><label>انتخاب بازی<select :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label></div>
    <section v-if="!finished" v-show="!chatFocus" class="hp-hero compact game-summary" aria-label="خلاصه بازی">
