@@ -411,6 +411,10 @@ test('merit reveal waits for approval, replays, and a real badge can be featured
  await page.keyboard.press('Escape');
  await page.reload();
  await expect(page.locator('.merit-replay')).toBeVisible();
+ const badge=page.locator('.merit-replay img');await expect(badge).toHaveAttribute('src','/play-art/merit-transparent.svg');
+ await expect.poll(()=>badge.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+ await expect(badge).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ const alpha=await badge.evaluate(img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,1,1).data[3];});expect(alpha).toBeLessThan(20);
  await expect(win).toHaveCount(0);
  await page.locator('.merit-replay').click();
  await win.getByRole('button',{name:'متوجه شدم'}).click();
@@ -591,4 +595,14 @@ test('profile image editor crops and saves a square image on mobile for member a
   const menu=page.locator('dialog.profile-avatar-menu');await expect(menu).toBeHidden();await editor.getByRole('button',{name:'تغییر عکس پروفایل'}).click();await expect(menu).toBeVisible();await menu.getByRole('button',{name:'حذف عکس پروفایل'}).click();await expect(menu).toBeHidden();await expect(editor.locator('.profile-avatar-trigger img')).toHaveCount(0);await fit(page);
   await page.unroute('**/api/v1/me');await page.unroute('**/api/v1/me/avatar');await page.unroute('**/api/v1/**');
  }
+});
+
+test('UI never references opaque legacy award artwork',async()=>{
+ const {readdir,readFile}=await import('node:fs/promises');
+ const {join}=await import('node:path');
+ const {fileURLToPath}=await import('node:url');
+ const root=fileURLToPath(new URL('../../resources/',import.meta.url));
+ const offenders=[];
+ async function walk(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const p=join(dir,entry.name);if(entry.isDirectory())await walk(p);else if(/\.(vue|css|js|php|ts)$/.test(p)&&/\/play-art\/(merit|awards)\.webp\b/.test(await readFile(p,'utf8')))offenders.push(p);}}
+ await walk(root);expect(offenders).toEqual([]);
 });

@@ -214,3 +214,6 @@
 
 ## Compact avatar interaction
 در حساب من، کارت ویرایش جداگانه حذف شد؛ خود دایره عکس با آیکون کوچک دوربین، و نیز قاب XP در صفحه حساب عضو، محرک ویرایش هستند. برای عکس خالی مستقیماً file picker و سپس کراپ باز می‌شود؛ تأیید برش خودکار ذخیره را انجام می‌دهد. برای عکس موجود منوی موقت تعویض/برش دوباره/حذف و در خطا تلاش مجدد در همان منو. سایر فرم‌های بارگذاری، API، دیتابیس و Easy دست‌نخورده‌اند. تست مرورگر کلیک واقعی و filechooser و ذخیره خودکار به‌روز شد؛ CI هنوز تأیید نشده است.
+
+## Remaining opaque academy merit reference
+The approved academy card still referenced /play-art/merit.webp after the shared transparent assets were introduced. Replaced it with merit-transparent.svg and explicitly removed image backgrounds, borders and shadows. Compared cinematic changes since afa8779: this was the sole remaining direct legacy merit/awards URL in added UI lines. Added a recursive source regression check and an academy badge load/alpha test. Original artwork retained for reference; Easy and all business logic unchanged. CI and visual verification pending.
