@@ -9,10 +9,10 @@
 </head>
 <body class="landing">
 <a class="lp-skip" href="#main">رفتن به محتوا</a>
-<header class="lp-header"><div class="lp-container lp-nav"><a href="/" class="lp-brand"><img src="/hivad-mark.png" alt="" width="42" height="42"><div><b dir="ltr">HIVAD<span> PLAY</span></b><small>جامعه سازندگان بازی</small></div></a><nav aria-label="منوی معرفی"><a href="#worlds">دنیای بازی‌ها</a><a href="#journey">مسیر همراهی</a><a href="#membership">عضویت</a><a href="#faq">سوالات</a></nav><a href="/login" class="lp-button lp-outline">ورود اعضا <span aria-hidden="true">↖</span></a></div></header>
+<header class="lp-header"><div class="lp-container lp-nav"><a href="/" class="lp-brand"><img src="/hivad-mark.png" alt="" width="42" height="42"><div><b dir="ltr">HIVAD<span> PLAY</span></b><small>جامعه سازندگان بازی</small></div></a><nav aria-label="منوی معرفی"><a href="#worlds">نمونهٔ رأی‌گیری</a><a href="#journey">مسیر همراهی</a><a href="#membership">عضویت</a><a href="#faq">سوالات</a></nav><a href="/login" class="lp-button lp-outline">ورود اعضا <span aria-hidden="true">↖</span></a></div></header>
 <main id="main">
 <section class="lp-container lp-hero">
-<div class="lp-hero-copy"><div class="lp-eyebrow"><span></span> هیواد پلی  ·  از ایده تا انتشار</div><h1>فقط بازی نکن.<br><em>در خلقش سهیم باش.</em></h1><p>در هیواد پلی با ساخت بازی آشنا شو، به ایده‌های منتخب رأی بده و مسیر بازی را از اولین طرح تا انتشار دنبال کن.</p><div class="lp-ctas"><a href="#worlds" class="lp-button lp-gold">شروع مأموریت <span aria-hidden="true">←</span></a><a href="#journey" class="lp-button lp-outline">چطور کار می‌کند؟</a></div><small class="lp-risk">عضویت یا مشارکت، تضمین بازده مالی یا مالکیت حقوقی نیست.</small></div>
+<div class="lp-hero-copy"><div class="lp-eyebrow"><span></span> هیواد پلی  ·  از ایده تا انتشار</div><h1>فقط بازی نکن.<br><em>در خلقش سهیم باش.</em></h1><p>در هیواد پلی با ساخت بازی آشنا شو، به ایده‌های منتخب رأی بده و مسیر بازی را از اولین طرح تا انتشار دنبال کن.</p><div class="lp-ctas"><a href="#worlds" class="lp-button lp-gold">رأی‌گیری را امتحان کن <span aria-hidden="true">←</span></a><a href="#journey" class="lp-button lp-outline">چطور کار می‌کند؟</a></div><small class="lp-risk">عضویت یا مشارکت، تضمین بازده مالی یا مالکیت حقوقی نیست.</small></div>
 <div class="lp-hero-art">
   <div class="lp-art-main"><img src="/play-art/hivad.webp" alt="شخصیت رسمی هیواد با مکعب نورانی" width="900" height="1125" fetchpriority="high"></div>
   <div class="sparks" aria-hidden="true"></div>
@@ -20,22 +20,23 @@
 </section>
 <section id="worlds" class="lp-container lp-section">
 <div class="lp-section-head">
- <div><div class="lp-eyebrow" dir="ltr">PLAY DEMO</div><h2>کدام دنیا را می‌سازی؟</h2></div>
- <p>یک سبک را انتخاب کن و برای بازی تصمیم بگیر. این تمرین نمایشی است و رأی واقعی ثبت نمی‌شود.</p>
+ <div><div class="lp-eyebrow">رأی‌گیری آزمایشی</div><h2>رأی تو چه چیزی را در بازی تغییر می‌دهد؟</h2></div>
+ <p>در هیواد پلی، اعضای هر پروژه بین پیشنهادهای تیم سازنده رأی می‌دهند. اینجا می‌توانی یک نمونه را امتحان کنی. رأی واقعی ثبت نمی‌شود.</p>
 </div>
+<p class="vote-prompt"><b>۱</b> یک بازی را انتخاب کن</p>
 <div class="lp-three lp-worlds">
  <article><img src="/play-art/light.webp" alt="" width="1254" height="412" loading="lazy"><div>
- <small>PUZZLE</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="light">معمای نور</button></h3>
+ <small>طراحی معما</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="light">معمای نور</button></h3>
  </div></article>
  <article><img src="/play-art/ludo.webp" alt="" width="1254" height="412" loading="lazy"><div>
- <small>BOARD GAME</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="ludo">رقابت رومیزی</button></h3>
+ <small>قوانین بازی</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="ludo">رقابت رومیزی</button></h3>
  </div></article>
  <article><img src="/play-art/island.webp" alt="" width="1254" height="412" loading="lazy"><div>
- <small>ADVENTURE</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="island">جزیرهٔ ناشناخته</button></h3>
+ <small>طراحی داستان</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="island">جزیرهٔ ناشناخته</button></h3>
  </div></article>
 </div>
 <div id="challenge" hidden>
- <div><small id="mission-step"></small><h3 id="decision" tabindex="-1"></h3></div>
+ <div class="vote-copy"><small id="mission-step"></small><h3 id="decision" tabindex="-1" aria-describedby="mission-step vote-effect"></h3><p id="vote-effect" hidden></p></div>
  <div id="answers"></div>
 </div>
 </section>

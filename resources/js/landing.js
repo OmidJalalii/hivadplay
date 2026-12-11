@@ -22,16 +22,19 @@ form?.addEventListener('submit',async e=>{
 
 import '../css/expedition.css';
 const missions = {
- light:['چطور درِ معبد را باز کنیم؟',['با چرخاندن آینه‌ها','بازیکن باید مسیر پرتو را تا قفل پیدا کند.'],['با ترکیب رنگ‌ها','بازیکن باید رنگ نور را با رنگ قفل یکی کند.']],
- ludo:['چه چیزی نتیجهٔ بازی را تغییر بدهد؟',['کارت شانس','هر کارت می‌تواند جای دو مهره را عوض کند.'],['همکاری تیمی','دو هم‌تیمی با رسیدن به یک خانه، مسیر میان‌بر باز می‌کنند.']],
- island:['اولین سرنخ کجا باشد؟',['پشت آبشار','بازیکن با دنبال کردن صدای آب به غار مخفی می‌رسد.'],['بالای برج','بازیکن از بالای برج مسیر پنهان جنگل را می‌بیند.']]
+ light:['بازیکن چطور درِ معبد را باز کند؟',['با چرخاندن آینه‌ها','بازیکن باید آینه‌ها را بچرخاند تا پرتو نور به قفل در برسد.'],['با ترکیب رنگ‌ها','بازیکن باید نورهای رنگی را ترکیب کند تا رنگ نور با رنگ قفل یکی شود.']],
+ ludo:['کدام قانون را به بازی اضافه کنیم؟',['جابه‌جایی مهره‌ها با کارت شانس','بازیکن با کشیدن کارت شانس می‌تواند جای مهرهٔ خودش را با مهرهٔ رقیب عوض کند.'],['میان‌بُر برای هم‌تیمی‌ها','رسیدن دو مهرهٔ هم‌تیمی به یک خانه، مسیر کوتاه‌تری تا خط پایان برای هر دو باز می‌کند.']],
+ island:['بازیکن اولین سرنخ گنج را کجا پیدا کند؟',['در غار پشت آبشار','بازیکن باید صدای آب را دنبال کند تا تکهٔ اول نقشه را در غار پیدا کند.'],['بالای برج قلعه','بازیکن باید از برج بالا برود تا از آنجا علامت گنج را روی زمین ببیند.']]
 };
 const worlds = document.querySelectorAll('[data-world]');
 const challenge = document.querySelector('#challenge');
 const decision = document.querySelector('#decision');
 const answers = document.querySelector('#answers');
 const step = document.querySelector('#mission-step');
-function showDecision(label, title, controls) {
+const effect = document.querySelector('#vote-effect');
+function showDecision(label, title, controls, outcome = '') {
+ effect.hidden = !outcome;
+ effect.textContent = outcome;
  challenge.hidden = false;
  step.textContent = label;
  decision.textContent = title;
@@ -50,12 +53,13 @@ for (const world of worlds) {
  world.onclick = () => {
   for (const other of worlds) other.setAttribute('aria-pressed', String(other === world));
   const [question, ...choices] = missions[world.dataset.world];
-  showDecision(world.textContent + ' · تصمیم تو', question, choices.map(([label, result]) =>
+  showDecision('۲ · برای «' + world.textContent + '» یکی از دو گزینه را انتخاب کن', question, choices.map(([label, result]) =>
    action(label, () => {
     const next = document.createElement('a');
-    next.href = '#journey';
-    next.textContent = 'مسیر همراهی ←';
-    showDecision('✓ مأموریت کامل شد · ' + label, result, [next, action('انتخاب دوباره', () => world.click())]);
+    next.href = '#membership';
+    next.textContent = 'چطور عضو شوم؟ ←';
+    showDecision('✓ رأی آزمایشی تو در «' + world.textContent + '»', label,
+     [next, action('تغییر رأی', () => world.click())], 'اگر این گزینه در رأی‌گیری برنده شود، ' + result);
    })
   ));
  };

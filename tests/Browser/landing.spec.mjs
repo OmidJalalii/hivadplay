@@ -36,14 +36,21 @@ test('each world offers a reversible practice decision without submitting a vote
  const writes=[];
  page.on('request',r=>{if(r.method()==='POST')writes.push(r.url());});
  await page.goto('/');
- await page.getByRole('link',{name:/شروع مأموریت/}).click();
+ await page.getByRole('link',{name:/رأی‌گیری را امتحان کن/}).click();
  for(const world of ['light','ludo','island']){
   await page.locator('[data-world="'+world+'"]').click();
   await expect(page.locator('[data-world][aria-pressed=true]')).toHaveCount(1);
+  await expect(page.locator('#vote-effect')).toBeHidden();
   for(const i of [0,1]){
-   await page.locator('#answers button').nth(i).click();
-   await expect(page.locator('#mission-step')).toContainText('مأموریت کامل شد');
-   await page.getByRole('button',{name:'انتخاب دوباره'}).click();
+   const choice=page.locator('#answers button').nth(i);
+   const label=await choice.innerText();
+   await choice.click();
+   await expect(page.locator('#mission-step')).toContainText('رأی آزمایشی تو');
+   await expect(page.locator('#decision')).toHaveText(label);
+   await expect(page.locator('#vote-effect')).toContainText('اگر این گزینه در رأی‌گیری برنده شود');
+   await expect(page.locator('#answers a')).toHaveAttribute('href','#membership');
+   await page.getByRole('button',{name:'تغییر رأی'}).click();
+   await expect(page.locator('#vote-effect')).toBeHidden();
   }
  }
  expect(writes).toEqual([]);

@@ -142,3 +142,21 @@ body.landing{--sun:#ffda22;background:#0d0e11}
  #checkpoint [aria-live]>div:not([hidden]),.path-scene img:not([hidden]),details[open] p{animation:hp-reveal-in .4s ease}
  .lp-hero .lp-art-main{animation:hp-art-breathe 4s ease-in-out 1}
 }
+
+#worlds .lp-section-head{gap:20px;align-items:center}
+#worlds .lp-section-head p{max-width:450px}
+.vote-prompt{display:flex;align-items:center;gap:10px;font-weight:700;margin:0 0 16px}
+.vote-prompt b{display:grid;place-items:center;width:28px;height:28px;background:var(--sun);color:#161618;border-radius:50%}
+.lp-worlds small{letter-spacing:normal;font-size:13px}
+.vote-copy{flex:1 1 395px;min-width:0}
+#mission-step{font-size:14px;font-weight:700}
+#decision{font-size:20px;line-height:1.7}
+#vote-effect{margin:4px 0 0;line-height:2;color:#e4e4eb;font-size:15px;max-width:650px}
+#answers button{cursor:pointer}
+#answers button:focus-visible,#answers a:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+@media(max-width:760px){
+ #worlds .lp-section-head{align-items:start;gap:8px}
+ #answers{width:100%}
+ #answers>*{flex:1 1 190px;text-align:center}
+ #decision{font-size:18px}
+}
