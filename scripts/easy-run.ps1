@@ -55,12 +55,21 @@ try {
   }
   $composerReady=$false
   $composerFingerprint=ComposerFingerprint
-  if ($composerFingerprint -and (Test-Path 'vendor/autoload.php') -and (Test-Path 'vendor/composer/installed.json')) {
-    & $php 'scripts/check-composer.php'
-    $composerReady=($LASTEXITCODE -eq 0)
+  if ((Test-Path 'vendor/autoload.php') -and (Test-Path 'vendor/composer/installed.json')) {
+    if ($composerFingerprint) {
+      & $php 'scripts/check-composer.php'
+      $composerReady=($LASTEXITCODE -eq 0)
+    } elseif (!$OnlineDependencies) {
+      & $php 'scripts/check-composer.php' '--allow-installed'
+      $composerReady=($LASTEXITCODE -eq 0)
+      if ($composerReady) {
+        Write-Host 'No composer.lock; using verified local vendor (skipping Composer).' -ForegroundColor Green
+        ((Get-FileHash 'composer.json' -Algorithm SHA256).Hash+':installed') | Set-Content $composerStamp -Encoding ASCII
+      }
+    }
   }
   $validated=$composerFingerprint -and (Test-Path $composerStamp) -and ((Get-Content $composerStamp -Raw).Trim() -eq $composerFingerprint)
-  if (!$composerReady -or !$validated) {
+  if (!$composerReady -or ($composerFingerprint -and !$validated)) {
     $composer=Find-Executable 'composer.bat' @("$env:ProgramData\ComposerSetup\bin\composer.bat")
     # Validation is always offline. Dependency downloads are opt-in, never attempted on normal restarts.
     $env:COMPOSER_DISABLE_NETWORK='1'
@@ -85,7 +94,8 @@ try {
     $composerFingerprint | Set-Content $composerStamp -Encoding ASCII
   }
   Write-Host 'Composer dependencies ready (no reinstall required).' -ForegroundColor Green
-  & $node 'scripts/local-state.mjs' 'npm'
+  $npmMode=if ($OnlineDependencies) {'npm'} else {'npm-local'}
+  & $node 'scripts/local-state.mjs' $npmMode
   $npmChanged=($LASTEXITCODE -ne 0)
   if ($npmChanged) {
     Write-Host 'Node dependencies changed or missing.' -ForegroundColor Yellow
@@ -110,8 +120,12 @@ try {
   } elseif ($LASTEXITCODE -ne 0) {throw 'Demo database configuration was rejected.'}
   Invoke-Checked $php @('artisan','migrate','--force')
   Invoke-Checked $php @('artisan','db:seed','--class=Database\Seeders\DemoSeeder','--force')
-  & $node 'scripts/local-state.mjs' 'build'
-  if ($LASTEXITCODE -ne 0 -or $npmChanged -or $ForceBuild) {
+  $needsBuild=$ForceBuild -or $npmChanged
+  if (!$needsBuild) {
+    & $node 'scripts/local-state.mjs' 'build'
+    $needsBuild=($LASTEXITCODE -ne 0)
+  }
+  if ($needsBuild) {
     $npm=Find-Executable 'npm.cmd' @()
     Write-Host 'Frontend changed; building...' -ForegroundColor Yellow
     # Invalidate the stamp before a build; a failed/interrupted build cannot be reused.

@@ -141,3 +141,7 @@
 - npm run build موفق. هشت آزمون منتخب Chromium با قالب‌های بیلدشده و پاسخ‌های آزمایشی، بدون اجرای PHP یا دیتابیس، موفق بودند. فرمان بازآزمایی در محیط پروژه با سرور محلی و Playwright نصب‌شده
   npx playwright test landing.spec.mjs interface.spec.mjs -g 'landing respects|public landing|interest form|each world|mock learner|demo concept|mock market|real public entrance'
 - بررسی عرض ۳۲۰، ۳۹۰، ۹۱۲، ۱۴۴۰ در معرفی، ورود و خانه عضو و مدیر. پیش‌نمایش با داده مصنوعی در docs/preview. گردش کامل نقش‌ها و اتصال واقعی به سرور بررسی نشده است.
+
+## اجرای سریع پس از Pull
+- با نصب سالم و نبود lock، مسیر عادی و ForceBuild وابستگی‌های محلی را با نسخه‌های مستقیم و فایل‌های نصب‌شده بررسی می‌کنند. در صورت وجود lock مقایسه قبلی پابرجاست. بررسی محلی بدون lock تضمین بازتولید دقیق نسخه‌های غیرمستقیم نیست. برای ساخت مجدد lock غایب از -OnlineDependencies استفاده شود.
+- تست‌ها با node scripts/test-local-state.mjs و node scripts/test-vendor.mjs و اجرای بخش Composer در PowerShell 7 روی نمونهٔ موقت بدون lock قبول شد. اجرای کامل Windows/XAMPP بررسی نشده است. در easy-update.bat پس از Pull انتظار می‌رود در نصب سالم خبری از Loading composer repositories نباشد.

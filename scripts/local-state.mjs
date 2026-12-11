@@ -7,8 +7,25 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const at=p=>path.join(root,p);
 const read=p=>JSON.parse(fs.readFileSync(at(p),'utf8'));
 const equal=(a,b)=>JSON.stringify(Object.entries(a??{}).sort())===JSON.stringify(Object.entries(b??{}).sort());
-function npmReady(){
- const pkg=read('package.json'),lock=read('package-lock.json'),pkgs=lock.packages,installed=read('node_modules/.package-lock.json').packages;
+// Stable caret ranges only. Never substitute a different version for a locked package.
+function satisfies(version,range){
+ if(!/^\^\d+\.\d+\.\d+$/.test(range)||!/^\d+\.\d+\.\d+$/.test(version))return false;
+ const [a,b,c]=range.slice(1).split('.').map(Number),[x,y,z]=version.split('.').map(Number);
+ return a===x && (a>0 && y>b || b===y && (a||b ? z>=c : z===c));
+}
+function npmReady(allowLocal){
+ const pkg=read('package.json'),installed=read('node_modules/.package-lock.json').packages;
+ if(allowLocal&&!fs.existsSync(at('package-lock.json'))){
+  if(pkg.optionalDependencies||pkg.overrides||pkg.workspaces)return false;
+  for(const [name,range] of Object.entries({...pkg.dependencies,...pkg.devDependencies})){
+   if(!satisfies(installed['node_modules/'+name]?.version,range))return false;
+  }
+  for(const [name,info] of Object.entries(installed)){
+   if(name && read(path.join(name,'package.json')).version!==info.version)return false;
+  }
+  return fs.existsSync(at('node_modules/.bin/vite.cmd'));
+ }
+ const pkgs=read('package-lock.json').packages;
  if(!pkgs||!installed||!pkgs[''])return false;
  for(const key of ['dependencies','devDependencies','optionalDependencies'])if(!equal(pkg[key],pkgs[''][key]))return false;
  for(const [name,info] of Object.entries(pkgs)){
@@ -40,7 +57,7 @@ function buildReady(){
 }
 try{
  const mode=process.argv[2];
- if(mode==='npm')process.exitCode=npmReady()?0:1;
+ if(mode==='npm'||mode==='npm-local')process.exitCode=npmReady(mode==='npm-local')?0:1;
  else if(mode==='build')process.exitCode=buildReady()?0:1;
  else if(mode==='record-build'){fs.mkdirSync(at('.runtime'),{recursive:true});fs.writeFileSync(at('.runtime/frontend.sha256'),fingerprint()+'\n');}
  else throw Error('Unknown mode');

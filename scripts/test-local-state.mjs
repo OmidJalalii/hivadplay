@@ -29,5 +29,8 @@ try {
  run('build',1);run('record-build',0);run('build',0);
  put('resources/js/app.js','new');run('build',1);run('record-build',0);run('build',0);
  fs.unlinkSync(at('public/build/assets/app.js'));run('build',1);
+ fs.unlinkSync(at('package-lock.json'));run('npm-local',0);run('npm',1);
+ put('package.json',{dependencies:{vue:'^3.5.2'}});run('npm-local',1);
+ put('package.json',{dependencies:deps});fs.unlinkSync(at('node_modules/vue/package.json'));run('npm-local',1);
  console.log('PASS: local dependency and build reuse, manifest changes, missing assets.');
 } finally {fs.rmSync(root,{recursive:true,force:true});}
