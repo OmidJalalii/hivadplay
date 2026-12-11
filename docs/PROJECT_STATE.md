@@ -249,3 +249,8 @@ Cinematic: /login#/portfolio → stages now resets scroll on route change, rende
 - Public / hero now leads with the value of entering the games market. /#journey presents market literacy, evaluating opportunities and following development. /#worlds explores genres and player appeal. The public voting simulation and project-by-project allocation examples were removed, including their client-side copy.
 - The early membership offer lives at /#examples immediately above /#interest. It distinguishes the 5M toman price from the 5M gift credit after membership approval. The consultation form still submits the chosen topic and explicit consent.
 - npm run build and Playwright landing.spec.mjs (6 tests, built Blade templates served by a temporary local harness with a mocked consultation endpoint) passed. Responsive coverage includes 320, 360, 390 and 1440 px. No deployment or live CRM submission.
+
+### 2026-12-11 — Hivad Studio portfolio
+- Public landing /#portfolio, before the membership section, uses the original Hivad Studio portfolio cards, category data, filters, and fan carousel. Styles are scoped to the section. Keyboard navigation stays within the carousel and the original Studio link is included.
+- Original image URLs remain in use. Cards preserve their original title and icon if an image cannot load. No Studio lead forms or tracking scripts are included.
+- Verify with npm run build and Playwright landing.spec.mjs. The local Playwright harness checks navigation, filtering, keyboard behavior, and image failure fallback with blocked external images. No production deployment.

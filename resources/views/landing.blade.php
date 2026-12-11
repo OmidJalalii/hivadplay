@@ -68,6 +68,7 @@
  <a class="lp-button lp-outline" href="#membership">مسیرهای شروع ←</a>
 </div>
 </section>
+@include('studio-portfolio')
 <section id="membership" class="lp-container lp-section">
  <div class="lp-section-head"><div><div class="lp-eyebrow">شروع همکاری</div><h2>کدام مسیر <em>برای تو مناسب است؟</em></h2></div>
  <p>از آموزش شروع کن یا در مشاورهٔ رایگان دربارهٔ فرصت‌های مشارکت با تیم هیواد گفت‌وگو کن.</p></div>

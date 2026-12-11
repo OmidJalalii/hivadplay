@@ -67,3 +67,21 @@ test('early membership section explains the credit and selects consultation',asy
  await expect(page.locator('#interest-path')).toContainText('عضویت');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+test('studio portfolio preserves project filters and carousel navigation', async ({page}) => {
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:390,height:844});
+ await page.route(/https:\/\/(?:hivadit\.com|omidjalali\.ir)\/wp-content\//, route => route.abort());
+ await page.goto('/');
+ const portfolio = page.locator('#portfolio');
+ await expect(portfolio.locator('.pk.act h4')).toHaveText('فتح المبین');
+ await portfolio.getByRole('button',{name:'بعدی'}).click();
+ await expect(portfolio.locator('.pk.act h4')).toHaveText('طریق القدس');
+ const industrial = portfolio.getByRole('button',{name:'VR / AR صنعتی'});
+ await industrial.click();
+ await expect(industrial).toHaveAttribute('aria-pressed','true');
+ await expect(portfolio.locator('.pk.act')).toHaveAttribute('data-c','ent');
+ await portfolio.locator('#fan').press('ArrowLeft');
+ await expect(portfolio.locator('#fcur')).toHaveText('2');
+ await expect(portfolio.getByRole('link')).toHaveAttribute('href','https://hivad-studio.ir/#portfolio');
+});
