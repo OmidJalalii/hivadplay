@@ -73,8 +73,8 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await expect(header).toContainText('مشارکت شما');
  await expect(header).toContainText('درصد مشارکت');
  await header.getByRole('button',{name:'راهنما: درصد مشارکت یعنی چه؟'}).click();
- await expect(header.locator('.context-help-bubble')).toContainText('نه درصد مالکیت');
- await header.getByRole('button',{name:'متوجه شدم'}).click();
+ await expect(page.locator('.context-help-bubble')).toContainText('نه درصد مالکیت');
+ await page.getByRole('button',{name:'متوجه شدم'}).click();
  await expect(header).toContainText('مشارکت ثبت شده');
  await expect(header).toContainText('هنوز باز نشده');
  expect(await page.locator('.journey-roadmap').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('.game-mission'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
@@ -83,8 +83,8 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await expect(mission.getByRole('timer').locator('.gm-count-unit')).toHaveCount(4);
  await expect(mission.locator('.gm-count-head')).toContainText('تا پایان مهلت ثبت مشارکت');
  await mission.getByRole('button',{name:'راهنما: این زمان برای چیست؟'}).click();
- await expect(mission.locator('.context-help-bubble')).toContainText('ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود');
- await mission.getByRole('button',{name:'متوجه شدم'}).click();
+ await expect(page.locator('.context-help-bubble')).toContainText('ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود');
+ await page.getByRole('button',{name:'متوجه شدم'}).click();
  await expect(mission.locator('.gm-count-end')).toContainText('به وقت ایران');
  await expect(mission.locator('.gm-check[data-met="true"]')).toHaveCount(3);
  await expect(mission.locator('.gm-cta')).toHaveCount(0);
@@ -248,9 +248,12 @@ test('member vote is saved with one click and public support is not shown during
  await page.setViewportSize({width:1440,height:900});await page.goto('/login#/stages?project=102');
  await expect(page.locator('.stage-chat-body')).toBeVisible();
  const option=page.locator('.council-option').filter({hasText:'داستان دوم'});
- await expect(page.locator('.chat-vote-choice').first()).toHaveText('داستان اول');
- await expect(page.locator('.chat-vote-choice').last()).toHaveText('انتخاب نکرده');
- await expect(page.locator('.chat-vote-weight').first()).toHaveText('تأثیر ۱۱٫۸۸٪');
+ await expect(page.locator('.chat-vote-choice')).toHaveCount(0);
+ await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو نمونه',exact:true}).click();
+ await expect(page.locator('.chat-vote-choice')).toHaveText('داستان اول');
+ await expect(page.locator('.chat-vote-weight')).toHaveText('تأثیر ۱۱٫۸۸٪');
+ await page.getByRole('button',{name:'بستن راهنما'}).click();
+ await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو دوم',exact:true}).click();await expect(page.locator('.chat-vote-choice')).toHaveText('انتخاب نکرده');await page.getByRole('button',{name:'بستن راهنما'}).click();
  await expect(page.locator('.chat-actions').first()).not.toContainText('مفید');
  await expect(option.locator('.vote-support strong')).toHaveText('۴۰٪');
  await option.getByRole('button',{name:'انتخاب این گزینه'}).click();
@@ -265,7 +268,7 @@ test('member vote is saved with one click and public support is not shown during
  peers=3;await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();await expect(page.locator('.game-feedback')).toContainText('هم‌نظر تازه!');
  phase='final_vote';await page.locator('.hp-subnav button[aria-label="به‌روزرسانی"]').first().click();
  await expect(page.locator('.vote-support')).toHaveCount(0);
- await expect(page.locator('.chat-vote-choice').first()).toHaveText('رأی محرمانه');
+ await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو نمونه',exact:true}).click();await expect(page.locator('.chat-vote-choice')).toHaveText('رأی محرمانه');await page.getByRole('button',{name:'بستن راهنما'}).click();
  await expect(page.locator('.council-panel')).toContainText('تا پایان رأی‌گیری نهایی');await expect(page.locator('.secret-vote-banner')).toBeVisible();await expect(page.locator('.game-feedback')).toContainText('لحظه تصمیم نهایی');
  finished=true;phase='completed';await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();
  await expect(page.locator('.game-feedback[data-kind="win"]')).toBeVisible();

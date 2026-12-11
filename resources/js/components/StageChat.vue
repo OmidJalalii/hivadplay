@@ -4,6 +4,7 @@ import {MessageCircle,Send,Reply,ThumbsUp,ThumbsDown,Flag,X,Users,ChevronDown,Re
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
 import {openStageChatSocket} from '../stageChatSocket';
+import ContextHelp from './ContextHelp.vue';
 const props=defineProps({stage:{type:Object,required:true},embedded:Boolean,active:Boolean,refreshToken:String,focused:Boolean,title:{type:String,default:'گفتگوی اعضا'}});const emit=defineEmits(['auth-error']);
 const opened=ref(false),data=ref(null),messages=ref([]),draft=ref(''),reply=ref(null),error=ref(''),busy=ref(false),live=ref(false),older=ref(false),reporting=ref(null),reason=ref(''),notice=ref(''),list=ref(null),historyBefore=ref(null);
 let stopSocket=null,poller=null,refreshTimer=null,disposed=false,sequence=0,key=requestKey(),socketKey='';
@@ -71,8 +72,8 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
      <template v-else>
       <span class="social-avatar" aria-hidden="true">{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</span>
       <div class="chat-bubble">
-      <div class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span></div>
-      <div v-if="m.vote_profile&&!m.staff" class="chat-vote-meta"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status" :title="m.vote_profile.status==='selected'?'انتخاب فعلی در نوبت عمومی':'وضعیت رأی'"><i></i>{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight" title="وزن رأی از ۱۰۰ امتیاز کل تصمیم‌گیری">تأثیر {{fa(m.vote_profile.influence)}}٪</span></div>
+      <div class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><ContextHelp v-if="m.vote_profile&&!m.staff" :tip-key="'chat-vote-'+stage.id+'-'+m.id" :title="'اطلاعات رأی '+(m.mine?'شما':m.author)"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status">{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight">تأثیر {{fa(m.vote_profile.influence)}}٪</span></ContextHelp></div>
+      
       <div v-if="m.reply" class="chat-reply"><b>{{m.reply.author}}</b><small>{{m.reply.excerpt}}</small></div>
       <p class="chat-text">{{m.body}}</p>
       <div class="chat-message-foot"><div class="chat-actions"><button type="button" :disabled="!data?.can_write||m.mine||busy" :class="{active:m.my_reaction==='helpful'}" :aria-pressed="m.my_reaction==='helpful'" aria-label="پسندیدن پیام" title="پسندیدن" @click="react(m,'helpful')"><ThumbsUp :size="13"/> <span v-if="m.helpful">{{fa(m.helpful)}}</span></button><button type="button" :disabled="!data?.can_write||m.mine||busy" :class="{active:m.my_reaction==='disagree'}" :aria-pressed="m.my_reaction==='disagree'" aria-label="مخالفت با پیام" title="مخالفت" @click="react(m,'disagree')"><ThumbsDown :size="13"/> <span v-if="m.disagree">{{fa(m.disagree)}}</span></button><button v-if="data?.can_write" type="button" @click="beginReply(m)" aria-label="پاسخ" title="پاسخ"><Reply :size="14"/></button><button v-if="!m.mine" type="button" @click="reporting=m.id;reason=''" aria-label="گزارش پیام" title="گزارش پیام"><Flag :size="12"/></button></div><time :title="dateFa(m.created_at)">{{timeLabel(m.created_at)}}</time></div>

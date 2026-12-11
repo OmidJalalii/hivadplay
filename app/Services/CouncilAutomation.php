@@ -31,6 +31,8 @@ final class CouncilAutomation {
      }
     }catch(\Throwable $e){Log::warning('Automatic council transition deferred',['stage_id'=>$id,'error'=>$e->getMessage()]);}
    }
+   // Recover previously locked scenario decisions, without fabricating a production report.
+   foreach(ProjectStage::where('position',3)->where('status','awaiting_delivery')->whereHas('project',fn($q)=>$q->where('paused',false))->get() as $s){try{if($s->rules['decision']&&!empty($s->result['winner'])){$stages->deliver($admin,$s->id,'نتیجه قطعی انتخاب سناریو ثبت شد؛ این گزارش تکمیل تولید نیست.');$count++;}}catch(\Throwable $e){Log::warning('Scenario completion deferred',['stage_id'=>$s->id,'error'=>$e->getMessage()]);}}
    return $count;
   });
  }

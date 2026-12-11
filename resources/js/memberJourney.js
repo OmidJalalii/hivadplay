@@ -47,7 +47,7 @@ export function gameMission(project,stage,now=Date.now()){
  const name='مرحله '+stage.position+' · '+stage.title,active=stage.membership?.status==='active';
  const allowed=j.member_access&&j.demo;
  switch(stage.status){
-  case 'preparation':return out('در حال آماده‌سازی مرحله',name+'؛ تیم در حال آماده‌کردن مسیر است.',future(stage.rest_until)?'تیم باید آماده‌سازی را تمام کند و مدیر گزینه‌ها را تأیید کند.':'پس از تأیید گزینه‌ها، ورود در زمان مقرر باز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن ورود به مرحله',{deadline:future(stage.rest_until)?stage.rest_until:null,deadlineKind:'preparation'});
+  case 'preparation':return out(future(stage.rest_until)?'زمان استراحت و انتظار':'در حال آماده‌سازی مرحله',name+'؛ تیم در حال آماده‌کردن مسیر است.',future(stage.rest_until)?'تیم باید آماده‌سازی را تمام کند و مدیر گزینه‌ها را تأیید کند.':'پس از تأیید گزینه‌ها، ورود در زمان مقرر باز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن ورود به مرحله',{deadline:future(stage.rest_until)?stage.rest_until:null,deadlineKind:'preparation'});
   case 'admission':
    if(!future(stage.gate_close_at))return out('مهلت ورود تمام شده است',name,'شرایط اعضا و مبالغ مشارکت بررسی می‌شود.','فعلاً کاری لازم نیست انجام دهید.','آغاز شورا یا اعلام وضعیت مرحله');
    if(active)return out('ورود شما تأیید شد',name,'پس از پایان مهلت، شرایط اعضا خودکار بررسی می‌شود.','ورود شما ثبت شده؛ اقدامی لازم نیست.','آغاز شورا یا اجرای مرحله',{deadline:stage.gate_close_at,deadlineKind:'admission',tone:'success'});
@@ -57,7 +57,7 @@ export function gameMission(project,stage,now=Date.now()){
   case 'awaiting_vote':return out('رأی‌گیری هنوز شروع نشده است',name,'با آماده بودن شرایط، رأی‌گیری خودکار آغاز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن رأی‌گیری');
   case 'voting':{
    const c=j.council;if(!c)return out('شورای بازی در جریان است',name,'دریافت وضعیت شورای ثبت‌شده.','اگر دسترسی شورا ندارید، مسیر بازی را دنبال کنید.','اعلام نتیجه شورا');
-   const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'بررسی و رأی · پنجره اول',discussion2:'گفت‌وگو و بررسی دوباره',capital2:'بررسی و رأی · پنجره دوم',locked_discussion:'گفت‌وگوی نهایی',final_vote:'رأی نهایی محرمانه',runoff:'دور دوم رأی‌گیری'};
+   const labels={discussion1:Number(stage.position)===3?'معارفه و انتخاب اولیه':'گفت‌وگو و انتخاب اولیه',capital1:'بررسی و رأی · پنجره اول',discussion2:'گفت‌وگو و بررسی دوباره',capital2:'بررسی و رأی · پنجره دوم',locked_discussion:'گفت‌وگوی نهایی',final_vote:'رأی نهایی محرمانه',runoff:'دور دوم رأی‌گیری'};
    const live=!!labels[c.phase]&&future(c.deadline);
    if(!live){const wait={settle1:'بررسی درخواست‌های افزایش مشارکت اول',settle2:'بررسی درخواست‌های افزایش مشارکت دوم',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff_due:'در انتظار اعلام نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ منتظر تصمیم نهایی هستیم'}[c.phase]||'اعلام وضعیت بعدی شورا';return out(wait,name,'بررسی شرایط و ثبت نتیجه؛ موارد استثنایی با مدیریت.','فعلاً کاری لازم نیست انجام دهید.','به‌روزرسانی وضعیت شورا');}
    const can=allowed&&c.has_seat;
@@ -65,7 +65,7 @@ export function gameMission(project,stage,now=Date.now()){
     can?(c.voted?'انتخاب شما ثبت شده؛ تا پایان فرصت مجاز می‌توانید آن را تغییر دهید.':'در صورت تمایل گزینه‌ها را بررسی و رأی خود را ثبت کنید.'):'شما در حال مشاهده شورا هستید؛ ثبت رأی برای حساب شما فعال نیست.',
     'پس از پایان مهلت، گام بعدی مشخص می‌شود.',{deadline:c.deadline,deadlineKind:c.phase,tone:can&&!c.voted?'action':c.voted?'success':'waiting',...(can?{target:'council',cta:c.voted?'مشاهده یا تغییر انتخاب':'مشاهده گزینه‌ها'}:{})});
   }
-  case 'awaiting_delivery':return out('تیم در حال اجرای مرحله است',name,'تیم باید کار این مرحله را تمام کند و مدیر گزارش آن را تأیید کند.','فعلاً اقدامی لازم نیست؛ گزارش‌های ساخت را دنبال کنید.','ثبت تکمیل مرحله و آماده‌سازی گام بعد');
+  case 'awaiting_delivery':return out(stage.rules?.decision===false?'ساخت و اجرای بازی':stage.position===3&&stage.result?.winner?'سناریو انتخاب شد':'تیم در حال اجرای مرحله است',name,'تیم باید خروجی واقعی را ثبت کند.','فعلاً اقدامی لازم نیست.','گزارش ساخت و گام بعد',{...(stage.rules?.decision===false?{target:'reports',cta:'مشاهده گزارش تولید'}:{})});
   case 'blocked':return out('مرحله نیاز به بررسی دارد',name,'مدیر باید بررسی کند چرا تعداد اعضا یا شرایط لازم برای ادامه مرحله کافی نبوده است.','مبلغ ثبت‌شده شما باقی می‌ماند. فعلاً کاری لازم نیست انجام دهید.','اعلام تصمیم مدیریت',{tone:'blocked'});
   default:return out('در انتظار وضعیت بعدی',name,'ثبت وضعیت جدید توسط سامانه.','فعلاً کاری لازم نیست انجام دهید.','به‌روزرسانی وضعیت');
  }
@@ -84,7 +84,7 @@ export function journeySections(project,stage,mission){
  const s=project?.journey?.sections;
  const completed=Number(s?.completed_stages??project?.stages?.filter(x=>x.status==='completed').length??0);
  const report=Number(s?.latest_report_id||0),missing=Number(s?.missing_reports||0);
- const reports=report>0||missing>0,club=completed>0;
+ const reports=report>0||missing>0||stage?.status==='awaiting_delivery'&&stage?.rules?.decision===false,club=completed>0;
  const auto=mission?.tone==='action'?null:report>0?'reports:'+report:club?'club:'+completed:null;
  return {reports,club,finance:true,missing,auto,stageDetails:!!stage&&!['preparation','scheduled'].includes(stage.status)};
 }
@@ -106,5 +106,5 @@ export function missionTimer(mission,now=Date.now()){
   final_vote:['تا پایان مهلت رأی‌گیری نهایی','این زمان آخرین مهلت ثبت رأی در نوبت فعلی است، نه زمان قطعی اعلام نتیجه.','پس از پایان مهلت برای دیدن نتیجه یا گام بعد سر بزنید.'],
   runoff:['تا پایان مهلت دور دوم رأی‌گیری','این زمان مربوط به دور دوم رأی‌گیری است.','پس از پایان مهلت نتیجه را بررسی کنید؛ اعلام نتیجه ممکن است نیاز به بررسی مدیر داشته باشد.']
  }[mission.deadlineKind]||['تا پایان مهلت فعلی','این زمان مربوط به همین مرحله است.','پس از پایان مهلت، وضعیت جدید را بررسی کنید.'];
- return {total,days:Math.floor(total/86400),hours:Math.floor(total/3600)%24,minutes:Math.floor(total/60)%60,seconds:total%60,title:copy[0],meaning:copy[1],returnHint:copy[2]};
+ return {total,days:Math.floor(total/86400),hours:Math.floor(total/3600)%24,minutes:Math.floor(total/60)%60,seconds:total%60,title:mission.deadlineKind==='discussion1'&&mission.title==='گفت‌وگو و انتخاب اولیه'?'تا پایان گفت‌وگوی اول':copy[0],meaning:copy[1],returnHint:copy[2]};
 }
