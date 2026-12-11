@@ -29,7 +29,7 @@ defineExpose({open});
    <section role="region" aria-label="دستاورد جدید">
     <div class="medal-stage" aria-hidden="true">
      <i v-for="i in 28" :key="i" :style="{'--angle':(i*360/28)+'deg','--delay':(i%5)*55+'ms'}"></i>
-     <img src="/play-art/merit.webp" alt="" width="620" height="620">
+     <img src="/play-art/merit-transparent.svg" alt="" width="620" height="620">
     </div>
     <b class="merit-tag">نشان شایستگی را گرفتی!</b>
     <h2 id="award-title">{{academy.market_access?'به سطح ۲ خوش آمدی!':'آکادمی را با موفقیت گذراندی!'}}</h2>

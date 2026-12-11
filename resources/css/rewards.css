@@ -3,7 +3,7 @@ body:has(.merit-reveal[open]){overflow:hidden}
 .merit-reveal::backdrop{background:#06070cee;backdrop-filter:blur(7px)}
 .merit-reveal section{position:relative;text-align:center;overflow:hidden;padding:14px clamp(16px,4vw,34px) 28px}
 .medal-stage{height:clamp(148px,32dvh,295px);position:relative;display:grid;place-items:center}
-.medal-stage img{position:absolute;height:100%;width:auto;max-width:100%;object-fit:contain;mix-blend-mode:screen}
+.medal-stage img{position:absolute;height:100%;width:auto;max-width:100%;object-fit:contain;mix-blend-mode:normal}
 .medal-stage:before{content:"";position:absolute;width:115%;aspect-ratio:1;background:repeating-conic-gradient(#ffd45525 0deg,transparent 9deg 20deg);mask-image:radial-gradient(black,transparent 68%)}
 .medal-stage i{position:absolute;width:5px;height:11px;background:#ffdf4a;opacity:0}
 .medal-stage i:nth-child(3n){background:#64e7e0;border-radius:50%}
@@ -18,7 +18,7 @@ body:has(.merit-reveal[open]){overflow:hidden}
 .merit-actions a{background:linear-gradient(100deg,#ffdd2a,#ffbe29);color:#19160c;flex:auto}
 .merit-actions button{border:1px solid #ffffff38}
 .merit-replay{display:grid;justify-items:center;font-size:12px;color:var(--gold);margin:auto}
-.merit-replay img,.badge-merit{mix-blend-mode:screen}
+.merit-replay img,.badge-merit{mix-blend-mode:normal}
 .badge-route{display:grid;gap:15px;padding:16px 20px;border-inline-start:3px solid var(--gold);background:linear-gradient(-90deg,#ffdb2010,transparent)}
 .badge-route b{color:var(--gold)}
 .club-badge-wall .club-badge{background:linear-gradient(145deg,#20222a,#141519);gap:10px;border-radius:20px}

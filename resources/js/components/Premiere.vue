@@ -1,15 +1,22 @@
 <script setup>
-import {ref,computed,onBeforeUnmount} from 'vue';
+import {ref,computed,onMounted,onBeforeUnmount,watch} from 'vue';
+import {playGameSound} from '../gameFeedback';
 import {api,fa} from '../api';
-const props=defineProps({project:Object,release:Object});
+const props=defineProps({project:Object,release:Object,memberId:[Number,String],active:{type:Boolean,default:true}});
 const dialog=ref(),count=ref(0),record=ref(),alias=ref(''),confirm=ref(false),error=ref(''),busy=ref(false);
 const profile=computed(()=>props.release.profile);
 const poster=computed(()=>profile.value.media.find(m=>m.kind==='image')?.url||'/play-art/skyline.webp');
 const trailer=computed(()=>profile.value.media.find(m=>m.kind==='video')?.url);
 const root='/projects/'+props.project.id+'/credits';
-let timer;
-function reveal(){clearInterval(timer);count.value=0}
-onBeforeUnmount(reveal);
+let timer,autoTimer;const shown=new Set();
+const celebrationKey=computed(()=>props.release.released&&props.release.released_at&&props.memberId!=null?['hivadplay.premiere.v1',props.memberId,props.project.id,props.release.released_at].join(':'):null);
+function seen(key){try{return shown.has(key)||localStorage.getItem(key)==='seen';}catch{return shown.has(key);}}
+function remember(key){if(!key)return;shown.add(key);try{localStorage.setItem(key,'seen');}catch{}}
+function reveal(sound=true){clearInterval(timer);const counting=count.value>0;count.value=0;if(counting&&sound&&dialog.value?.open)playGameSound('production');}
+function schedule(){clearTimeout(autoTimer);const key=celebrationKey.value;if(!key||seen(key)||!props.active||document.hidden||dialog.value?.open)return;autoTimer=setTimeout(()=>{if(!props.active||document.hidden||seen(key)||key!==celebrationKey.value)return;if(document.querySelector('dialog[open],.game-feedback.gf-cinematic')){schedule();return;}open();},350);}
+onMounted(()=>{document.addEventListener('visibilitychange',schedule);schedule();});
+watch([celebrationKey,()=>props.active],schedule,{flush:'post'});
+onBeforeUnmount(()=>{clearTimeout(autoTimer);reveal(false);document.removeEventListener('visibilitychange',schedule);});
 async function refresh(change=false){
  if(busy.value)return;
  busy.value=true;error.value='';
@@ -20,18 +27,19 @@ async function refresh(change=false){
  }catch(e){error.value=e.message}finally{busy.value=false}
 }
 function open(){
- dialog.value.showModal();
- refresh();
+ if(!dialog.value||dialog.value.open)return;
+ clearInterval(timer);clearTimeout(autoTimer);
+ dialog.value.showModal();remember(celebrationKey.value);refresh();
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
   count.value=3;
-  timer=setInterval(()=>{if(--count.value<=0)reveal()},800);
- }
+  timer=setInterval(()=>{if(count.value<=1)reveal();else count.value--},800);
+ }else{count.value=0;playGameSound('production');}
 }
 async function card(){
  try{
   const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1080;
   const ctx=canvas.getContext('2d'),art=new Image(),medal=new Image();
-  art.src='/play-art/skyline.webp';medal.src='/play-art/merit.webp';
+  art.src='/play-art/skyline.webp';medal.src='/play-art/merit-transparent.svg';
   await Promise.all([document.fonts.ready,art.decode(),medal.decode()]);
   ctx.fillStyle='#101119';ctx.fillRect(0,0,1080,1080);ctx.drawImage(art,0,0,1080,720);
   const fade=ctx.createLinearGradient(0,0,0,720);fade.addColorStop(0,'#10111955');fade.addColorStop(1,'#101119');ctx.fillStyle=fade;ctx.fillRect(0,0,1080,720);
@@ -46,12 +54,12 @@ async function card(){
 </script>
 <template>
 <button class="btn primary full" @click="open">جشن انتشار · کارنامه و کارت یادگاری</button>
-<Teleport to="body"><dialog ref="dialog" class="premiere" aria-label="جشن انتشار" @close="reveal();dialog.querySelector('video')?.pause()">
+<Teleport to="body"><dialog ref="dialog" class="premiere" aria-label="جشن انتشار" @close="reveal(false);dialog.querySelector('video')?.pause()">
  <button class="btn subtle premiere-close" @click="dialog.close()">بستن</button>
- <div v-if="count" class="premiere-count"><b :key="count">{{fa(count)}}</b><button class="btn subtle" @click="reveal">رد کردن شمارش</button></div>
+ <div v-if="count" class="premiere-count"><b :key="count">{{fa(count)}}</b><button class="btn subtle" @click="reveal()">رد کردن شمارش</button></div>
  <section v-else>
   <header :style="{backgroundImage:'linear-gradient(#1114,#10121b),url('+poster+')'}">
-   <img src="/play-art/merit.webp" alt=""><small>HIVAD PLAY · {{fa(project.id)}}</small>
+   <img src="/play-art/merit-transparent.svg" alt=""><small>HIVAD PLAY · {{fa(project.id)}}</small>
    <h2>نشان انتشار «{{profile.title}}»</h2><p>{{release.demo||profile.simulation?'جشن آزمایشی انتشار':'بازی منتشر شد!'}}</p>
   </header>
   <video v-if="trailer" controls playsinline preload="none" :src="trailer" aria-label="تریلر بازی"/>
@@ -75,7 +83,7 @@ async function card(){
 .premiere::backdrop{background:#040508e6}
 .premiere-close{position:absolute;top:10px;left:10px;z-index:1}
 .premiere header{background-size:cover;background-position:center;padding:40px 12px 20px;color:#ffda63}
-.premiere img{display:block;width:40%;margin:auto}
+.premiere img{display:block;width:min(40%,220px);height:auto;margin:auto;background:none;box-shadow:none;object-fit:contain}
 .premiere :is(form,.launch-gates){display:grid;gap:12px;padding:16px}
 .premiere button{margin:8px;max-width:94%;white-space:normal}
 .premiere video{width:94%;max-height:38vh}

@@ -1,8 +1,8 @@
 /* The atlas uses a black backing. Screen blend keeps the silhouette on dark surfaces. */
 .hp-prize{
  --size:76px;display:inline-block;flex:none;width:var(--size);height:var(--size);
- background:url('/play-art/awards.webp') var(--cell,0 0)/300% 300% no-repeat;
- mix-blend-mode:screen;pointer-events:none;vertical-align:middle
+ background:url('/play-art/awards-transparent.svg') var(--cell,0 0)/300% 300% no-repeat;
+ mix-blend-mode:normal;pointer-events:none;vertical-align:middle
 }
 .hp-prize[data-prize=chest]{--cell:50% 0}
 .hp-prize[data-prize=game]{--cell:100% 0}

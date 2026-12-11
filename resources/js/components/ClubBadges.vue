@@ -35,7 +35,7 @@ function equip(b){
  <div class="club-badge-wall">
   <article v-for="b in wall" :key="b.code" class="club-badge" :class="{earned:b.earned,featured:selected===b.code&&b.earned}">
    <button type="button" class="inspect-badge" :aria-label="'جزئیات نشان '+b.title" @click="examine(b)">
-    <img v-if="b.earned&&b.code==='qualified'" class="badge-merit" src="/play-art/merit.webp" alt="">
+    <img v-if="b.earned&&b.code==='qualified'" class="badge-merit" src="/play-art/merit-transparent.svg" alt="">
     <span v-else class="hp-prize" :data-prize="art[b.code]||'cup'" aria-hidden="true"></span>
    </button>
    <b>{{b.title}}</b>
@@ -51,7 +51,7 @@ function equip(b){
    <section v-if="inspected">
     <div class="medal-stage" aria-hidden="true">
      <template v-if="inspected.earned"><i v-for="i in 20" :key="i" :style="{'--angle':i*18+'deg','--delay':(i%5)*55+'ms'}"></i></template>
-     <img v-if="inspected.code==='qualified'&&inspected.earned" src="/play-art/merit.webp" alt="">
+     <img v-if="inspected.code==='qualified'&&inspected.earned" src="/play-art/merit-transparent.svg" alt="">
      <span v-else class="hp-prize" :data-prize="art[inspected.code]||'cup'" :class="{locked:!inspected.earned}"></span>
     </div>
     <b class="merit-tag">{{inspected.earned?'این نشان را به دست آوردی':'مسیر دریافت نشان'}}</b>
