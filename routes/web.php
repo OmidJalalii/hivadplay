@@ -29,6 +29,9 @@ Route::prefix('api/v1')->group(function(){
     Route::post('/auth/verify',[AuthController::class,'verify'])->block(10,10);
     Route::middleware(['auth','active'])->group(function(){
         Route::get('/me',[AuthController::class,'me']);
+        Route::post('/me/avatar',[\App\Http\Controllers\ProfileAvatarController::class,'store'])->middleware('throttle:10,1');
+        Route::delete('/me/avatar',[\App\Http\Controllers\ProfileAvatarController::class,'destroy'])->middleware('throttle:10,1');
+        Route::get('/users/{user}/avatar',[\App\Http\Controllers\ProfileAvatarController::class,'show'])->whereNumber('user');
         Route::post('/auth/logout',[AuthController::class,'logout']);
         Route::get('/dashboard',[DashboardController::class,'member']);
         Route::get('/academy',[AcademyController::class,'show']);

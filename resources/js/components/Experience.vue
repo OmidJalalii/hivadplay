@@ -1,7 +1,7 @@
 <script setup>
 import {ref,computed,onMounted} from 'vue';
 import {api,fa,dateFa} from '../api';
-const props=defineProps({memberId:Number,compact:Boolean,admin:Boolean,initials:String});
+const props=defineProps({memberId:Number,compact:Boolean,admin:Boolean,initials:String,avatarUrl:String});
 const info=ref(),error=ref(''),season=ref(),busy=ref(false),notice=ref(''),reveal=ref(false);
 const names=['تازه‌وارد','کاوشگر','ایده‌پرداز','تصمیم‌ساز','استراتژیست','معمار بازی','تهیه‌کننده','اسطورهٔ هیواد'];
 const art=['book','compass','target','game','shield','launch','cup','chest'];
@@ -47,7 +47,7 @@ onMounted(()=>sync());
 <section v-else-if="info" class="xp-card hp-tools" :style="{'--ring':colors[info.frame-1]}">
  <div v-if="reveal" class="xp-up" role="status">درجه‌ات بالا رفت! نشان {{names[info.grade-1]}} باز شد.</div>
  <div class="xp-head">
-  <div class="xp-ring"><b v-if="initials">{{initials}}</b><span v-else class="hp-prize" :data-prize="art[info.frame-1]"></span></div>
+  <div class="xp-ring"><img v-if="avatarUrl" class="xp-photo" :src="avatarUrl" alt=""/><b v-else-if="initials">{{initials}}</b><span v-else class="hp-prize" :data-prize="art[info.frame-1]"></span></div>
   <div class="xp-bar"><b>{{names[info.grade-1]}} · {{fa(info.total)}} XP</b>
    <progress aria-label="پیشرفت درجه" :value="info.total-info.thresholds[info.grade-1]+(next?0:1)" :max="next?next-info.thresholds[info.grade-1]:1"/>
    <small>{{next?fa(next-info.total)+' امتیاز تا '+names[info.grade]:'بالاترین درجهٔ باشگاه'}}</small>
@@ -85,7 +85,7 @@ onMounted(()=>sync());
 .xp-bar{flex:1;min-width:0}
 .xp-bar progress{display:block;accent-color:var(--ring);width:100%;height:11px;margin:5px 0}
 .xp-ring{display:grid;place-items:center;border:2px solid var(--ring);width:64px;height:64px;border-radius:50%;box-shadow:0 0 12px color-mix(in srgb,var(--ring),transparent 66%),inset 0 0 20px #0008;color:var(--ring);background:#181821;font-size:22px}
-.xp-card .hp-prize{--size:52px}
+.xp-photo{width:100%;height:100%;object-fit:cover;border-radius:50%;min-width:0;min-height:0}.xp-card .hp-prize{--size:52px}
 .xp-card h3,.xp-card details{margin:20px 0 12px}
 .xp-goal{border-bottom:1px solid #ffffff16;padding:12px 0;color:white;font-size:14px}
 .xp-goal strong{color:#7debd8;white-space:nowrap;direction:ltr}

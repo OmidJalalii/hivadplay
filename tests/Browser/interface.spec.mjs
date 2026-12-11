@@ -567,3 +567,28 @@ test('cinematic feedback and academy track icons have no filled backgrounds',asy
  await expect(symbol).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(symbol).toHaveCSS('background-image','none');await expect(symbol).toHaveCSS('box-shadow','none');
  await expect(page.locator('.game-feedback.gf-cinematic .gf-footer button')).toBeVisible();
 });
+
+test('profile image editor crops and saves a square image on mobile for member and staff',async({page})=>{
+ for(const role of ['member','production','admin']){
+  await mock(page,{verified:true});
+  const u={id:700,name:'کاربر تصویر',role,active:true,membership_level:2,avatar_url:null};
+  await page.route('**/api/v1/me',r=>r.fulfill({json:{user:u}}));
+  let uploaded=false;
+  await page.route('**/api/v1/me/avatar',async r=>{
+   if(r.request().method()==='POST'){expect(r.request().headers()['content-type']).toContain('multipart/form-data');expect(r.request().postDataBuffer().includes(Buffer.from('image/jpeg'))).toBe(true);uploaded=true;u.avatar_url='/avatar-test.jpg';}
+   else{u.avatar_url=null;}
+   return r.fulfill({json:{user:u}});
+  });
+  await page.setViewportSize({width:360,height:650});await page.goto('/login#/profile');
+  const editor=page.locator('.profile-avatar-editor');await expect(editor).toBeVisible();
+  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=800;c.height=400;const x=c.getContext('2d');x.fillStyle='#dbab42';x.fillRect(0,0,800,400);return c.toDataURL().split(',')[1];});
+  await editor.locator('input[type=file]').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  const crop=page.locator('dialog.hp-crop[open]');await expect(crop).toBeVisible();await expect(crop.locator('canvas')).toBeVisible();
+  await crop.getByRole('button',{name:'چرخش راست'}).click();await crop.getByRole('button',{name:'قرینه افقی'}).click();
+  await crop.getByRole('slider').focus();await crop.getByRole('slider').press('End');
+  await crop.getByRole('button',{name:'تأیید برش'}).click();await expect(crop).toHaveCount(0);
+  await editor.getByRole('button',{name:'ذخیره عکس پروفایل'}).click();await expect(editor.getByRole('button',{name:'حذف عکس پروفایل'})).toBeVisible();expect(uploaded).toBe(true);
+  await editor.getByRole('button',{name:'حذف عکس پروفایل'}).click();await expect(editor.getByRole('button',{name:'حذف عکس پروفایل'})).toHaveCount(0);await fit(page);
+  await page.unroute('**/api/v1/me');await page.unroute('**/api/v1/me/avatar');await page.unroute('**/api/v1/**');
+ }
+});
