@@ -4,7 +4,7 @@ import {Gamepad2,CarFront,Type,Dices,Compass,Lightbulb} from 'lucide-vue-next';
 const props=defineProps({game:{type:Object,required:true}});
 const conceptFiles={'demo-light':'light','demo-words':'words','demo-ludo':'ludo','demo-race':'race','demo-island':'island','demo-stage-lab':'city'};
 const concept=computed(()=>conceptFiles[props.game.code]);
-const source=computed(()=>props.game.cover_url||(concept.value?'/demo-art/'+concept.value+'.svg':null));
+const source=computed(()=>props.game.cover_url||(concept.value?'/play-art/'+concept.value+'.webp':null));
 const illustrative=computed(()=>!props.game.cover_url&&!!concept.value);
 const failed=ref(false);watch(source,()=>failed.value=false);
 const icon=computed(()=>({puzzle:Lightbulb,racing:CarFront,word:Type,board:Dices,adventure:Compass})[props.game.art]||Gamepad2);

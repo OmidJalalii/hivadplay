@@ -11,6 +11,6 @@ export function observePageMotion(root,selector){
  return ()=>{cancelAnimationFrame(frame);observer.disconnect();mutation.disconnect();preference.removeEventListener?.('change',schedule);pending.clear();};
 }
 const cleanups=new WeakMap();
-const memberSelectors='.member-home > section,.member-home > .hp-quick-grid,.member-home > .club-home-link,.member-home > details,.release-page > section,.game-summary,.journey-roadmap,.game-mission,.hp-game-tile,.member-market .game-card,.wallet-hero,.academy-entry-head';
+const memberSelectors='.content > .panel,.page-intro,.production-intro,.panel-head,.stat-card,.module-card,.package-card,.member-home > section,.member-home > .hp-quick-grid,.member-home > .club-home-link,.member-home > details,.release-page > section,.game-summary,.journey-roadmap,.game-mission,.hp-game-tile,.member-market .game-card,.wallet-hero,.academy-entry-head';
 function start(el,enabled){if(enabled&&!cleanups.has(el))cleanups.set(el,observePageMotion(el,memberSelectors));if(!enabled&&cleanups.has(el)){cleanups.get(el)();cleanups.delete(el);}}
 export const memberMotion={mounted(el,b){start(el,b.value);},updated(el,b){start(el,b.value);},unmounted(el){start(el,false);}};

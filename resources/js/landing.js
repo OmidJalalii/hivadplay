@@ -19,3 +19,52 @@ form?.addEventListener('submit',async e=>{
  catch(e){status.textContent=e.message;status.className='lp-error';}
  finally{button.disabled=false;}
 });
+
+import '../css/expedition.css';
+const missions = {
+ light:['چطور درِ معبد را باز کنیم؟',['با چرخاندن آینه‌ها','بازیکن باید مسیر پرتو را تا قفل پیدا کند.'],['با ترکیب رنگ‌ها','بازیکن باید رنگ نور را با رنگ قفل یکی کند.']],
+ ludo:['چه چیزی نتیجهٔ بازی را تغییر بدهد؟',['کارت شانس','هر کارت می‌تواند جای دو مهره را عوض کند.'],['همکاری تیمی','دو هم‌تیمی با رسیدن به یک خانه، مسیر میان‌بر باز می‌کنند.']],
+ island:['اولین سرنخ کجا باشد؟',['پشت آبشار','بازیکن با دنبال کردن صدای آب به غار مخفی می‌رسد.'],['بالای برج','بازیکن از بالای برج مسیر پنهان جنگل را می‌بیند.']]
+};
+const worlds = document.querySelectorAll('[data-world]');
+const challenge = document.querySelector('#challenge');
+const decision = document.querySelector('#decision');
+const answers = document.querySelector('#answers');
+const step = document.querySelector('#mission-step');
+function showDecision(label, title, controls) {
+ challenge.hidden = false;
+ step.textContent = label;
+ decision.textContent = title;
+ answers.replaceChildren(...controls);
+ decision.focus({preventScroll:true});
+ challenge.scrollIntoView({block:'nearest'});
+}
+function action(label, handler) {
+ const button = document.createElement('button');
+ button.type = 'button';
+ button.textContent = label;
+ button.onclick = handler;
+ return button;
+}
+for (const world of worlds) {
+ world.onclick = () => {
+  for (const other of worlds) other.setAttribute('aria-pressed', String(other === world));
+  const [question, ...choices] = missions[world.dataset.world];
+  showDecision(world.textContent + ' · تصمیم تو', question, choices.map(([label, result]) =>
+   action(label, () => {
+    const next = document.createElement('a');
+    next.href = '#journey';
+    next.textContent = 'مسیر همراهی ←';
+    showDecision('✓ مأموریت کامل شد · ' + label, result, [next, action('انتخاب دوباره', () => world.click())]);
+   })
+  ));
+ };
+}
+const art = document.querySelector('.lp-hero-art');
+const motion = matchMedia('(prefers-reduced-motion: no-preference) and (pointer:fine)');
+art.onpointermove = e => {
+ if (!motion.matches) return;
+ const box = art.getBoundingClientRect();
+ art.style.setProperty('--drift', ((e.clientX-box.left)/box.width-.5)*18+'px');
+};
+art.onpointerleave = () => art.style.removeProperty('--drift');

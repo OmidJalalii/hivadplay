@@ -120,7 +120,7 @@ test('demo concept artwork is served locally and labeled; welcome is dismissible
  await page.reload();await expect(page.locator('.hp-mission')).toBeVisible();await expect(welcome).toHaveCount(0);
  await page.goto('/login#/market');await expect(page.locator('.game-card')).toHaveCount(2);
  const img=page.locator('.game-card img').first();
- await expect(img).toHaveAttribute('src','/demo-art/light.svg');
+ await expect(img).toHaveAttribute('src','/play-art/light.webp');
  await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
  await expect(page.locator('.cover-concept').first()).toHaveText('تصویر مفهومی');
  await shot(page,info,'demo-market-art');expect(err).toEqual([]);

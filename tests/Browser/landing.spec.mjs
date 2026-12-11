@@ -5,8 +5,8 @@ test('public landing renders without horizontal overflow and links to member log
   await page.setViewportSize({width,height:900});await page.goto('/');
   await expect(page.getByRole('heading',{level:1})).toContainText('در خلقش سهیم باش');
   await expect(page.locator('.lp-hero-art img')).toBeVisible();
-  await expect(page.locator('.lp-hero-art img')).toHaveAttribute('src','/play-art/hero.webp');
-  await expect.poll(()=>page.locator('.lp-hero-art img').evaluate(img=>img.complete&&img.naturalWidth===480)).toBe(true);
+  await expect(page.locator('.lp-hero-art img')).toHaveAttribute('src','/play-art/portal.webp');
+  await expect.poll(()=>page.locator('.lp-hero-art img').evaluate(img=>img.complete&&img.naturalWidth===1536)).toBe(true);
   await expect(page.locator('.lp-step .hp-step-art')).toHaveCount(3);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
   await info.attach('landing-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
@@ -31,4 +31,20 @@ test('landing respects reduced motion and reveals sections on scroll',async({pag
  await page.locator('#journey').scrollIntoViewIfNeeded();await expect(page.locator('#journey h2')).toBeVisible();
  await page.emulateMedia({reducedMotion:'no-preference'});await page.reload();
  await page.locator('#journey .lp-step').first().scrollIntoViewIfNeeded();await expect(page.locator('#journey .lp-step').first()).toHaveClass(/hp-revealed/);
+});
+test('each world offers a reversible practice decision without submitting a vote',async({page})=>{
+ const writes=[];
+ page.on('request',r=>{if(r.method()==='POST')writes.push(r.url());});
+ await page.goto('/');
+ await page.getByRole('link',{name:/شروع مأموریت/}).click();
+ for(const world of ['light','ludo','island']){
+  await page.locator('[data-world="'+world+'"]').click();
+  await expect(page.locator('[data-world][aria-pressed=true]')).toHaveCount(1);
+  for(const i of [0,1]){
+   await page.locator('#answers button').nth(i).click();
+   await expect(page.locator('#mission-step')).toContainText('مأموریت کامل شد');
+   await page.getByRole('button',{name:'انتخاب دوباره'}).click();
+  }
+ }
+ expect(writes).toEqual([]);
 });
