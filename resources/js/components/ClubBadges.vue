@@ -1,7 +1,12 @@
 <script setup>
 import {computed,ref} from 'vue';
 import {LockKeyhole,Check} from 'lucide-vue-next';
-import {badgeIcons} from '../club';
+const art={verified:'shield',voice:'compass',milestone:'launch',helpful:'target',experienced:'cup',qualified:'book'};
+const display=ref(null),inspected=ref(null);
+function examine(badge){
+ inspected.value=badge;
+ display.value.showModal();
+}
 import {fa} from '../api';
 const props=defineProps({badges:{type:Array,default:()=>[]},stats:Object,memberId:Number});
 const goals={
@@ -29,8 +34,10 @@ function equip(b){
 <template>
  <div class="club-badge-wall">
   <article v-for="b in wall" :key="b.code" class="club-badge" :class="{earned:b.earned,featured:selected===b.code&&b.earned}">
-   <img v-if="b.earned&&b.code==='qualified'" class="badge-merit" src="/play-art/merit.webp" alt="">
-   <div v-else class="club-badge-symbol"><component :is="badgeIcons[b.code]" :size="32" :stroke-width="1.7"/></div>
+   <button type="button" class="inspect-badge" :aria-label="'جزئیات نشان '+b.title" @click="examine(b)">
+    <img v-if="b.earned&&b.code==='qualified'" class="badge-merit" src="/play-art/merit.webp" alt="">
+    <span v-else class="hp-prize" :data-prize="art[b.code]||'cup'" aria-hidden="true"></span>
+   </button>
    <b>{{b.title}}</b>
    <small><component :is="b.earned?Check:LockKeyhole" :size="13"/> {{b.earned?'به دست آمده':b.unit?fa(b.count)+' از '+fa(b.goal)+' '+b.unit:'هنوز باز نشده'}}</small>
    <p>{{b.description}}</p>
@@ -39,4 +46,22 @@ function equip(b){
   </article>
  </div>
  <p v-if="feedback" class="hp-note" role="status">{{feedback}}</p>
+ <Teleport to="body">
+  <dialog ref="display" class="merit-reveal badge-detail" :aria-label="inspected?.title">
+   <section v-if="inspected">
+    <div class="medal-stage" aria-hidden="true">
+     <template v-if="inspected.earned"><i v-for="i in 20" :key="i" :style="{'--angle':i*18+'deg','--delay':(i%5)*55+'ms'}"></i></template>
+     <img v-if="inspected.code==='qualified'&&inspected.earned" src="/play-art/merit.webp" alt="">
+     <span v-else class="hp-prize" :data-prize="art[inspected.code]||'cup'" :class="{locked:!inspected.earned}"></span>
+    </div>
+    <b class="merit-tag">{{inspected.earned?'این نشان را به دست آوردی':'مسیر دریافت نشان'}}</b>
+    <h2>{{inspected.title}}</h2><p>{{inspected.description}}</p>
+    <p v-if="inspected.unit" class="merit-score">{{fa(inspected.count)}} از {{fa(inspected.goal)}} {{inspected.unit}}</p>
+    <div class="merit-actions">
+     <button v-if="memberId&&inspected.earned" type="button" @click="equip(inspected);display.close()">{{selected===inspected.code?'حذف از خانه':'نمایش در خانه'}}</button>
+     <button type="button" autofocus @click="display.close()">بستن</button>
+    </div>
+   </section>
+  </dialog>
+ </Teleport>
 </template>

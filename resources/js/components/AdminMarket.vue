@@ -38,7 +38,7 @@ async function save(){
 onMounted(load);
 </script>
 <template>
- <section class="academy-banner"><div><div class="eyebrow"><Store :size="18"/> HIVAD PLAY / MARKET CONTROL</div><h2>مدیریت <span>بازار بازی‌ها</span></h2><p class="justify">فصل‌ها، شناسنامه پروژه، ظرفیت، زمان‌بندی و مسیر از پیش اعلام‌شده بازی‌ها را مدیریت کنید.</p></div><div class="academy-emblem"><Gamepad2 :size="56"/></div></section>
+ <section class="academy-banner"><div><div class="eyebrow"><Store :size="18"/> HIVAD PLAY / MARKET CONTROL</div><h2>مدیریت <span>بازار بازی‌ها</span></h2><p class="justify">فصل‌ها، شناسنامه پروژه، ظرفیت، زمان‌بندی و مسیر از پیش اعلام‌شده بازی‌ها را مدیریت کنید.</p></div><div class="hp-prize" data-prize="game" aria-hidden="true"></div></section>
  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success"><CheckCircle2 :size="18"/>{{notice}}</div>
  <div class="stat-grid"><div v-for="s in stats" :key="s.label" class="stat-card"><div class="stat-icon gold"><component :is="s.icon" :size="21"/></div><div><small>{{s.label}}</small><strong class="small-stat">{{data?fa(s.value):'—'}}</strong></div></div></div>
  <section class="panel" v-if="data"><div class="panel-head"><div><h3>تأمین مالی پروژه‌ها</h3><p>جمع مبالغ ثبت‌شده نسبت به ظرفیت هر پروژه؛ صرفاً آزمایشی</p></div><ChartPie :size="22"/></div><div v-for="g in data.projects" :key="g.id" class="admin-fund-row"><div><b>{{g.title}}</b><small>{{fa(g.funded)}} از {{fa(g.capacity)}} تومان</small></div><div class="academy-progress"><i :style="{width:Math.min(100,g.funded_percent)+'%'}"></i></div><strong>{{fa(g.funded_percent)}}٪</strong></div></section>

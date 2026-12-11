@@ -57,7 +57,7 @@ onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListe
    <div v-if="!selected" class="section-title"><div><h2>انتخاب مسیر</h2><p>شرایط هر مسیر را قبل از انتخاب بخوان.</p></div></div>
    <div v-if="!selected" class="package-grid">
     <article v-for="p in data.packages" :key="p.id" class="package-card" :class="{featured:p.featured,chosen:selected?.id===p.id}">
-     <div class="package-icon"><component :is="p.market?ShieldCheck:BookOpen" :size="25"/><span v-if="p.featured" class="status-tag gold">مسیر پیشنهادی</span></div>
+     <div class="package-icon"><span class="hp-prize" :data-prize="p.featured?'cup':p.training?'book':'game'" aria-hidden="true"></span><span v-if="p.featured" class="status-tag gold">مسیر پیشنهادی</span></div>
      <h3>{{p.title}}</h3><div class="package-price">{{fa(p.price)}} <small>تومان</small></div><p class="justify">{{p.description}}</p>
      <div class="package-features"><span><component :is="p.training?CheckCircle2:LockKeyhole" :size="17"/> {{p.training?'دسترسی به آموزش':'بدون دوره آموزشی'}}</span><span><component :is="p.market?CheckCircle2:LockKeyhole" :size="17"/> {{p.market?'ورود به بازار پس از قبولی و تأیید مدیر':'بدون دسترسی به بازار'}}</span><span><Wallet :size="17"/> {{p.gift?fa(p.gift)+' تومان هدیه پس از تأیید عضویت':'بدون اعتبار هدیه'}}</span></div>
      <button class="btn full" :class="p.featured?'primary':'subtle'" :disabled="!data.demo||busy" @click="selectPack(p)">انتخاب پکیج <ArrowLeft :size="17"/></button>

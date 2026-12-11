@@ -18,7 +18,7 @@ onMounted(load);
 <template>
  <div class="member-experience">
   <a href="#/dashboard" class="text-btn"><ArrowRight :size="17"/> بازگشت به خانه</a>
-  <section class="academy-entry-head club-hall-hero"><div><span class="club-eyebrow" dir="ltr">HIVAD PLAY / HALL OF CREATORS</span><h1>تالار دستاوردهای من</h1><p>هر نشان، یادگار یک قدم واقعی در مسیر یادگیری و ساخت بازی است.</p><span v-if="data" class="club-rank"><Trophy :size="16"/> {{fa(earned)}} از {{fa(data.badges.length)}} نشان</span></div><div class="club-hall-emblem"><Trophy :size="62" :stroke-width="1.3"/></div></section>
+  <section class="academy-entry-head club-hall-hero"><div><span class="club-eyebrow" dir="ltr">HIVAD PLAY / HALL OF CREATORS</span><h1>تالار دستاوردهای من</h1><p>هر نشان، یادگار یک قدم واقعی در مسیر یادگیری و ساخت بازی است.</p><span v-if="data" class="club-rank"><Trophy :size="16"/> {{fa(earned)}} از {{fa(data.badges.length)}} نشان</span></div><div class="hp-prize" data-prize="cup" aria-hidden="true"></div></section>
   <div v-if="error" class="error-box" role="alert">{{error}} <button class="text-btn" @click="load">تلاش مجدد</button></div>
   <p v-if="notice" class="academy-success" role="status">{{notice}}</p>
   <template v-if="data">

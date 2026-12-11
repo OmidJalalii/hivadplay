@@ -1,10 +1,8 @@
 /* Local illustrations and short, non-blocking motion. */
 @keyframes hp-reveal-in{from{opacity:.55;translate:0 10px}to{opacity:1;translate:0 0}}
 .hp-revealed{animation:hp-reveal-in .48s cubic-bezier(.2,.75,.25,1)}
-@keyframes hp-ambient{0%,100%{opacity:.22;transform:translateX(-10%)}50%{opacity:.72;transform:translateX(10%)}}
 @keyframes hp-art-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .lp-hero-art,.club-hero,.release-hero{isolation:isolate;position:relative;overflow:hidden}
-.lp-hero-art:after,.release-hero:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 35% 10%,#f0c86b22,transparent 70%);animation:hp-ambient 5s ease-in-out 2}
 .lp-hero .lp-art-main{width:100%;transform:none;border:0;background:transparent;box-shadow:none;overflow:visible;animation:hp-art-breathe 4s ease-in-out 2}
 .lp-hero .lp-art-main img{aspect-ratio:auto;width:100%;height:auto;max-height:480px;object-fit:contain;mask-image:radial-gradient(ellipse at 50% 52%,#000 54%,#000b 72%,transparent 99%);filter:drop-shadow(0 10px 24px #d4a83b14)}
 .lp-hero .lp-float{animation-iteration-count:2}
@@ -12,14 +10,10 @@
 .lp-hero-art .lp-float-top{top:8%;right:2%}.lp-hero-art .lp-float-bottom{bottom:10%;left:2%}
 .lp-hero-art{aspect-ratio:1.18;max-height:490px}.lp-hero-copy h1 em{color:#f0cd7a;background:linear-gradient(100deg,#d6a84b,#fff0b0,#e0b155);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .lp-step,.lp-paths article,.lp-worlds article{transition:border-color .22s ease,box-shadow .22s ease}
-.hp-step-art{display:inline-block;vertical-align:middle;width:96px;height:80px;flex:none;border-radius:12px;background-image:url('/play-art/steps.webp');background-size:384px 80px;background-repeat:no-repeat;background-position:0 0}
-.hp-step-art[data-art=people]{background-position:-96px 0}.hp-step-art[data-art=build]{background-position:-192px 0}.hp-step-art[data-art=launch]{background-position:-288px 0}
-.lp-step .hp-step-art{float:left;margin-inline-start:8px}.lp-path-icon .hp-step-art{display:block}
 .lp-worlds img{transition:transform .4s ease}.lp-gold,.play-content .btn.primary{transition:box-shadow .2s ease,background-color .2s ease}
 .login-visual:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,#101218ef 0%,#101218b5 60%,#10121883),url('/play-art/hero.webp') center bottom/contain no-repeat;pointer-events:none}
 .release-cover.release-cover-placeholder{aspect-ratio:auto;min-height:100px;padding:12px;background:radial-gradient(ellipse,#d4b15b16,transparent 72%);color:#eac66f}
-.release-cover-placeholder .hp-step-art{width:96px;height:80px;box-shadow:0 0 20px #eac66f20}
 @media(hover:hover) and (pointer:fine){.lp-step:hover,.lp-paths article:hover,.lp-worlds article:hover{border-color:#d4b15b77;box-shadow:0 8px 24px #d4b15b0c}.lp-worlds article:hover img{transform:scale(1.035)}.lp-gold:hover,.play-content .btn.primary:hover{box-shadow:0 0 20px #d4b15b35}}
 .lp-button:active,.play-content .btn:active{filter:brightness(.92)}
-@media(max-width:580px){.lp-hero-art{aspect-ratio:1.2;max-height:310px}.lp-hero .lp-art-main img{max-height:295px}.lp-hero-art .lp-float{display:none}.lp-step .hp-step-art{margin-bottom:6px}.hp-revealed{animation-duration:.32s}}
-@media(prefers-reduced-motion:reduce){.hp-revealed,.lp-hero .lp-art-main,.lp-hero .lp-float,.hp-home-art img,.lp-hero-art:after,.release-hero:after{animation:none!important}.lp-worlds img,.lp-step,.lp-paths article,.lp-worlds article,.lp-gold,.play-content .btn.primary{transition:none!important}.lp-worlds article:hover img{transform:none}}
+@media(max-width:580px){.lp-hero-art{aspect-ratio:1.2;max-height:310px}.lp-hero .lp-art-main img{max-height:295px}.lp-hero-art .lp-float{display:none}.hp-revealed{animation-duration:.32s}}
+@media(prefers-reduced-motion:reduce){.hp-revealed,.lp-hero .lp-art-main,.lp-hero .lp-float,.hp-home-art img{animation:none!important}.lp-worlds img,.lp-step,.lp-paths article,.lp-worlds article,.lp-gold,.play-content .btn.primary{transition:none!important}.lp-worlds article:hover img{transform:none}}

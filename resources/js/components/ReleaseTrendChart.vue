@@ -8,7 +8,7 @@ import {fa} from '../api';
 use([LineChart,BarChart,GridComponent,TooltipComponent,LegendComponent,CanvasRenderer]);
 const props=defineProps({rows:{type:Array,default:()=>[]},metric:{type:String,default:'downloads'},financial:Boolean});
 const el=ref(null);let chart,observer,motion;
-const colors={downloads:'#efca72',installs:'#79c8c0',sales:'#a7a6ee',revenue:'#efca72',expense:'#df9693',net:'#83c8ad'};
+const colors={downloads:'#ffce48',installs:'#43e3dd',sales:'#bca0ff',revenue:'#ffce48',expense:'#ff8874',net:'#63e9ad'};
 const labels={downloads:'دانلود',installs:'نصب',sales:'فروش',revenue:'درآمد',expense:'هزینه',net:'نتیجه عملیاتی'};
 const keys=computed(()=>props.financial?['revenue','expense','net']:props.metric==='compare'?['downloads','installs']:[props.metric]);
 const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
@@ -31,7 +31,7 @@ function draw(){
  tooltip:{trigger:'axis',confine:true,renderMode:'richText',backgroundColor:'#272930',borderColor:'#57503d',textStyle:{color:'#f4f1e9',fontFamily:'Vazirmatn',fontSize:12},axisPointer:{type:'line',lineStyle:{color:'#c6a75e',type:'dashed'}},formatter:items=>{const r=data[items[0]?.dataIndex];if(!r||r.gap)return 'هفته بدون گزارش';return [fullDate(r.week),...ks.map(k=>labels[k]+' : '+format(value(r,k)))].join('\n');}},
  xAxis:{type:'category',boundaryGap:props.financial,data:data.map(r=>r.week),axisLine:{lineStyle:{color:'#464750'}},axisTick:{show:false},axisLabel:{color:'#aeb1bc',fontSize:10,hideOverlap:true,formatter:s=>s.startsWith('gap-')?'…':shortDate(s)}},
  yAxis:{type:'value',minInterval:1,scale:false,splitNumber:4,axisLabel:{color:'#aeb1bc',fontSize:10,formatter:compact},splitLine:{lineStyle:{color:'#34353e',type:'dashed'}}},
- series:ks.map(k=>{const line=!props.financial||k==='net';const base={name:labels[k],type:line?'line':'bar',data:data.map(r=>r.gap?null:value(r,k)),itemStyle:{color:colors[k]},emphasis:{focus:'series'}};return line?{...base,connectNulls:false,showSymbol:data.length<=12,symbol:'circle',symbolSize:7,lineStyle:{width:3,color:colors[k]},...(ks.length===1?{areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:colors[k]+'55'},{offset:1,color:colors[k]+'00'}]}}}:{})}:{...base,barMaxWidth:30,itemStyle:{color:colors[k],borderRadius:[4,4,0,0]}};})
+ series:ks.map(k=>{const line=!props.financial||k==='net';const base={name:labels[k],type:line?'line':'bar',data:data.map(r=>r.gap?null:value(r,k)),itemStyle:{color:colors[k]},emphasis:{focus:'series'}};return line?{...base,connectNulls:false,showSymbol:data.length<=12,symbol:'circle',symbolSize:8,lineStyle:{width:3,color:colors[k],shadowBlur:9,shadowColor:colors[k]+'60'},...(ks.length===1?{areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:colors[k]+'55'},{offset:1,color:colors[k]+'00'}]}}}:{})}:{...base,barMaxWidth:30,itemStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:colors[k]},{offset:1,color:colors[k]+'99'}]},borderRadius:[6,6,0,0]}};})
  },{notMerge:true});
  chart.off('updateAxisPointer');chart.on('updateAxisPointer',e=>{const i=e.axesInfo?.[0]?.value;if(Number.isInteger(i)&&data[i]&&!data[i].gap)selected.value=data[i].week;});
 }

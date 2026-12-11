@@ -32,7 +32,7 @@
  .app-shell :is(.nav-item,.play-header a,.btn,.game-card,.hp-game-tile,.module-card,.package-card,.hp-quick-grid a){transition:border-color .22s,box-shadow .22s,translate .22s}
  .app-shell :is(.nav-item,.play-header a,.play-bottom-nav a) svg{transition:transform .2s}
  .app-shell :is(.nav-item,.play-header a,.play-bottom-nav a):hover svg{transform:scale(1.12) rotate(-6deg)}
- .login-card,.visual-inner,.content>.member-experience:not(.member-home){animation:hp-reveal-in .42s ease-out}
+ .login-card,.visual-inner,.content:not([data-screen=stages])>.member-experience:not(.member-home){animation:hp-reveal-in .42s ease-out}
  @media(hover:hover){
   .app-shell :is(.btn.primary,.game-card,.hp-game-tile,.module-card,.package-card,.hp-quick-grid a):hover{translate:0 -3px;border-color:#ffda2277;box-shadow:0 9px 26px #ffcc0014}
  }

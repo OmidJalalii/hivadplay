@@ -340,6 +340,7 @@ test('participation uses slider, then skippable welcome before automatic solo se
 
 test('long decision results scroll inside the dialog while the action stays visible',async({page})=>{
  await mock(page,{verified:true});await page.setViewportSize({width:360,height:560});await page.goto('/login');await expect(page.locator('.member-home')).toBeVisible();
+ await page.getByRole('region',{name:'دستاورد جدید'}).getByRole('button',{name:'متوجه شدم'}).click();
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind:'production',title:'تبریک! وارد ساخت بازی شدیم',detail:'نتایج',meta:{action:'reports',decisions:Array.from({length:6},(_,i)=>({stage_id:i+1,title:'مرحله '+(i+1),winner:'گزینه اول',own_choice:'گزینه دوم',own_weight:12,scores:[{title:'گزینه اول',votes:5,score:65},{title:'گزینه دوم',votes:3,score:30}]}))}}})));
  const dialog=page.locator('.game-feedback.gf-cinematic'),body=dialog.locator('.gf-event-body');await expect(dialog).toBeVisible();const action=dialog.getByRole('button',{name:'مشاهده گزارش تولید'});await expect(action).toBeInViewport();
  await expect.poll(()=>body.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true);await body.evaluate(el=>el.scrollTop=el.scrollHeight);await expect(body.locator('.gf-decisions article').last()).toBeInViewport();await expect(action).toBeInViewport();
@@ -412,4 +413,49 @@ test('member hero stays full bleed during entrance and after animations',async({
   expect(result.slice(1)).toEqual(['none','none']);
   await fit(page);
  }
+});
+
+test('release lighting stays fixed at start, midpoint and end of motion',async({page})=>{
+ await mock(page,{verified:true});
+ const project={id:102,title:'بازی آزمایشی',roadmap:[{title:'انتشار'}],stages:[{id:301,position:1,title:'انتشار',status:'completed',rules:{decision:false},options:[]}],journey:{member_access:true,demo:true,released_at:'2026-12-01T00:00:00Z',sections:{completed_stages:1}}};
+ await page.route('**/api/v1/stages',r=>r.fulfill({json:{projects:[project]}}));
+ await page.route('**/api/v1/projects/102/release',r=>r.fulfill({json:{
+  released:true,released_at:project.journey.released_at,profile:{title:project.title,description:'نمونه',simulation:true,version:'demo-1.0',links:[],media:[]},
+  demo:true,metrics:{weeks:0,series:[]},totals:{},personal:{}
+ }}));
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  await page.goto('/login#/stages?project=102');
+  const hero=page.locator('.release-page .release-hero');
+  await expect(hero.locator('[data-prize=launch]')).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  await hero.scrollIntoViewIfNeeded();
+  // Let adjacent cards settle so their shadows don't move across the bottom border.
+  await page.evaluate(async()=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await Promise.allSettled(document.getAnimations().filter(a=>a.animationName==='hp-reveal-in').map(a=>a.finished));
+  });
+  await expect.poll(()=>hero.evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('none');
+  const frames=[];
+  for(const t of [0,2500,5000]){
+   await hero.evaluate((el,ms)=>{
+    for(const a of el.getAnimations({subtree:true})){a.pause();a.currentTime=ms;}
+   },t);
+   frames.push(await hero.screenshot({animations:'allow'}));
+  }
+  expect(frames[0].equals(frames[1])&&frames[1].equals(frames[2])).toBe(true);
+  await fit(page);
+ }
+});
+
+test('inspect an earned badge and return to the collection',async({page})=>{
+ await mock(page,{verified:true});
+ await page.goto('/login#/club');
+ await page.getByRole('button',{name:/جزئیات نشان/}).first().click();
+ const dialog=page.getByRole('dialog',{name:'نشان شایستگی'});
+ await expect(dialog).toBeVisible();
+ await dialog.getByRole('button',{name:'نمایش در خانه'}).click();
+ await expect(dialog).not.toBeVisible();
+ await expect(page.getByRole('button',{name:'حذف از خانه'})).toBeVisible();
 });

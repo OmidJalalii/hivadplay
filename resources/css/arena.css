@@ -1,0 +1,154 @@
+/* The atlas uses a black backing. Screen blend keeps the silhouette on dark surfaces. */
+.hp-prize{
+ --size:76px;display:inline-block;flex:none;width:var(--size);height:var(--size);
+ background:url('/play-art/awards.webp') var(--cell,0 0)/300% 300% no-repeat;
+ mix-blend-mode:screen;pointer-events:none;vertical-align:middle
+}
+.hp-prize[data-prize=chest]{--cell:50% 0}
+.hp-prize[data-prize=game]{--cell:100% 0}
+.hp-prize[data-prize=book]{--cell:0 50%}
+.hp-prize[data-prize=target]{--cell:50% 50%}
+.hp-prize[data-prize=cup]{--cell:100% 50%}
+.hp-prize[data-prize=stats]{--cell:0 100%}
+.hp-prize[data-prize=shield]{--cell:50% 100%}
+.hp-prize[data-prize=compass]{--cell:100% 100%}
+.app-shell,.game-feedback,.login-shell{
+ --gold:#ffcf38;--club-gold:#ffda63;--hp-gold:#ffda63;
+ --ice:#65e6e2;--hot:#ffca46;
+ --rim:inset 0 1px #fff5c41c,0 12px 32px #0004;
+ --surface:radial-gradient(ellipse at 100% 0,#ffc03512,transparent 58%),linear-gradient(125deg,#141820,#1e1e24)
+}
+.app-shell{background:radial-gradient(ellipse 70vw 550px at 84% 0,#d6840024,transparent),radial-gradient(ellipse 45vw 600px at 0 350px,#0bb7d013,transparent),#0c0e14}
+.app-shell :is(.topbar,.play-header,.play-bottom-nav,.sidebar){
+ border-color:#ffcc5640;background:linear-gradient(105deg,#11141cfa,#1c1b1afb);box-shadow:0 8px 30px #0004
+}
+.app-shell :is(.play-desktop-nav,.play-bottom-nav,.hp-subnav) a.active,.app-shell .sidebar .nav-item.selected{
+ color:#ffde68;background:linear-gradient(180deg,#ffca4210,#ffa4002e);box-shadow:inset 0 -3px #ffcd41,0 5px 18px #ffb7000c
+}
+.app-shell :is(.avatar,.workspace-icon,.stat-icon.gold,.version-card){
+ background:radial-gradient(ellipse at top,#61441a,#211b15 82%);border:1px solid #ffd26877;
+ color:#ffe178;box-shadow:inset 0 1px #fff4,0 3px 14px #f3960018
+}
+.app-shell .avatar{border-radius:50%}
+.app-shell .brand strong,.login-shell .brand strong{letter-spacing:1.3px}
+.app-shell .brand strong span,.login-shell .brand strong span{color:#ffdc4b}
+.app-shell :is(.panel,.stage-chat,.package-card,.game-card,.hp-game-tile,.module-card,.stat-card,.hp-quick,.club-home-link,.notice-panel,.modal),.login-shell .login-card{
+ background:var(--surface);border:1px solid #ffffff1c;border-top-color:#ffda6b45;box-shadow:var(--rim);border-radius:20px
+}
+.app-shell :is(.btn.primary,.academy-tab.active,.finance-tabs button.active),.login-shell .btn.primary{
+ color:#211708;background:linear-gradient(112deg,#ffec97 0%,#ffcd34 44%,#ffb822 80%,#ffdc70);
+ border:1px solid #ffdd67;box-shadow:inset 0 2px #fff7,0 3px #895410,0 5px 18px #ffb00628;font-weight:800
+}
+.app-shell .btn.primary:active{box-shadow:inset 0 2px 6px #6d34005e}
+.app-shell .btn.subtle{background:linear-gradient(#2a2d37,#1b1e27);border-color:#ffffff26;color:#f5f3ed}
+.app-shell :is(.club-eyebrow,.hp-kicker,.eyebrow){color:#ffdc72;font-weight:800}
+.app-shell :is(.panel-head h3,.section-title){color:#ffdf89}
+.app-shell .panel-head h3{border-inline-start:4px solid #ffca38}
+.app-shell :is(.status-tag.gold,.demo-pill,.club-rank,.count-pill){background:#352816;color:#ffdf83;border:1px solid #fabe4855}
+.app-shell :is(.status-tag.success,.academy-success){background:#10312e;color:#9ef6ce;border:1px solid #4fdbae55}
+.app-shell :is(.form-stack,.filters,.form-grid,.notice-panel) :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select){background:#10121a;border-color:#40414a;box-shadow:inset 0 2px 6px #0003}
+.app-shell :is(input,textarea,select):focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.app-shell :is(.academy-progress,.version-track,.gf-meter){background:#0a0d14;box-shadow:inset 0 1px 4px #0008}
+.app-shell :is(.academy-progress,.version-track) i,.gf-meter i{background:linear-gradient(90deg,#fd9618,#ffeb74);box-shadow:0 0 12px #ffb80050}
+/* Screens share the same metal frame. Only the artwork and accent change. */
+.app-shell .content :is(.academy-entry-head,.academy-banner,.hp-hero.compact,.ops-heading,.profile-cover,.hero,.page-intro,.production-intro){
+ background:linear-gradient(100deg,#10131c59,#171923e6 44%,#211c15f7 100%),var(--scene) center/cover;
+ border:1px solid #ffc24557;box-shadow:var(--rim);border-radius:24px
+}
+.content:is([data-screen=wallet],[data-screen=finance]){--scene:url('/play-art/city.webp')}
+.content:is([data-screen=club],[data-screen=admin-club],[data-screen=admin-academy]){--scene:url('/play-art/words.webp')}
+.content:is([data-screen=admin-market],[data-screen=production],[data-screen=admin-stages]){--scene:url('/play-art/race.webp')}
+.content:is([data-screen=users],[data-screen=profile]){--scene:url('/play-art/skyline.webp')}
+.app-shell :is(.academy-banner,.club-hall-hero,.hp-hero)>.hp-prize{--size:clamp(70px,9vw,114px)}
+.app-shell :is(.club-hero,.game-cover){border-color:#ffc44560;box-shadow:var(--rim)}
+.app-shell .member-home .club-mission{
+ background:radial-gradient(ellipse at 95% 15%,#ffbd4030,transparent 65%),linear-gradient(110deg,#151921,#221d16)!important;
+ border:1px solid #ffc34475!important;box-shadow:0 9px 30px #0004,inset 0 1px #fff3
+}
+.club-mission .hp-prize{--size:90px}
+.app-shell .hp-quick,.app-shell .club-home-link{background:radial-gradient(circle at 95% 35%,#ffb81e29,transparent 38%),linear-gradient(110deg,#151924,#201d1a)}
+.app-shell .hp-quick:nth-child(2){background:radial-gradient(circle at 95% 35%,#0acce21a,transparent 45%),linear-gradient(110deg,#151924,#142226);border-color:#38effd38}
+.hp-quick .hp-prize,.club-home-link .hp-prize{--size:64px}
+.app-shell .hp-quick strong,.wallet-amount{color:#ffda66}
+.app-shell .hp-quick:nth-child(2) strong{color:var(--ice)}
+.hp-trophy-track{display:flex;gap:5px;margin-top:11px;max-width:420px}
+.hp-trophy-track i{height:7px;background:#393c46;border-radius:3px;flex:1;transform:skew(-18deg)}
+.hp-trophy-track i.lit{background:linear-gradient(90deg,#ff9d0a,#ffe775);box-shadow:0 0 8px #ffb60440}
+.app-shell .package-card.featured,.app-shell .game-mission[data-tone=action],.app-shell .club-badge.featured{
+ border-color:#ffd34c99;background:radial-gradient(ellipse at 80% 0,#f6950736,transparent 62%),#1a191d;box-shadow:var(--rim),0 0 26px #ffbd0017
+}
+.package-icon .hp-prize{--size:74px}
+.app-shell .package-price,.app-shell .club-mission h2{color:#ffdf88}
+.app-shell :is(.academy-step-track .current,.exam-question-nav .current,.game-view-tabs .active,.trend-period [aria-pressed=true]){
+ color:#ffe487;background:linear-gradient(105deg,#493418,#372811);border-color:#ffc649;box-shadow:inset 0 1px #fff2,0 4px 14px #ffbc0014
+}
+.app-shell :is(.academy-step-track .finished,.exam-question-nav .answered:not(.current)){border-color:#40ebcb60;color:#84f5df;background:#122e2b}
+.app-shell :is(.gm-symbol,.jr-levels li[data-state=current] .jr-node,.stage-chat-symbol,.outcome-emblem){
+ color:#ffda61;background:radial-gradient(circle at top,#533f1c,#211c16);border-color:#ffcf5b7a;box-shadow:inset 0 1px #fff3,0 0 18px #fcaa111e
+}
+.app-shell :is(.game-chat-header,.stage-chat-toggle,.notice-panel header,.trend-inspect){background:linear-gradient(105deg,#171c25,#2c261d);border-color:#fac54c42}
+.app-shell .chat-vote-weight{color:#ffdb66}
+.app-shell .notice-item.unread{border-inline-start:3px solid var(--hot);background:#ffcd420d}
+.app-shell .club-badge-wall .inspect-badge{display:grid;place-items:center;background:none;border:0;padding:0;border-radius:50%;mix-blend-mode:screen}
+.inspect-badge .hp-prize,.inspect-badge .badge-merit{--size:88px}
+.club-badge:not(.earned) .hp-prize,.hp-prize.locked{filter:grayscale(1);opacity:.68}
+.badge-detail .hp-prize{--size:min(205px,27dvh,60vw)}
+.gf-cinematic .hp-prize{--size:min(128px,17dvh)}
+.game-feedback.gf-cinematic{border:1px solid #ffda658c;background:radial-gradient(ellipse at top,#614111,#221d15 44%,#13151e 84%);box-shadow:0 0 60px #f2a00028,0 20px 70px #000b,inset 0 1px #fff4}
+.game-feedback.gf-cinematic .gf-halo{background:repeating-conic-gradient(#ffd65d23,transparent 10deg 22deg);mask-image:radial-gradient(black,transparent 68%);animation:none}
+.game-feedback.gf-cinematic .gf-content b{color:#ffde6e}
+/* Stable release background, independent of animation and the presence of a cover. */
+.app-shell .release-page .release-hero{
+ background:radial-gradient(ellipse at 50% 0,#db942938,transparent 70%),linear-gradient(115deg,#121723,#211d1a 52%,#121723);
+ border-color:#ffce516b;align-items:center;text-align:center;gap:12px;padding:clamp(16px,2.5vw,34px)
+}
+.release-hero .release-cover.release-cover-placeholder{padding:0;background:none;overflow:visible;min-height:0}
+.release-cover-placeholder .hp-prize{--size:clamp(110px,12vw,168px)}
+.release-page .release-hero h1{color:#ffe285;line-height:1.5;text-shadow:0 3px 15px #ffab0026}
+.release-page .release-hero .release-status>span{background:#163d34;color:#8df3ce;border-color:#53ecbc66}
+.release-stats h3 .hp-prize{--size:44px}
+.release-page .release-trend{background:#10141d;border:1px solid #7e839438;border-radius:16px;padding:12px}
+.app-shell .release-page .trend-canvas{background:radial-gradient(ellipse at bottom,#14303a52,transparent 78%)}
+/* Metric tiles, ledger rows and staff tables */
+.app-shell :is(.release-kpis,.academy-metrics,.finance-summary,.ops-metrics,.game-summary-stats)>:is(div,a){
+ --accent:#ffcf4f;background:linear-gradient(120deg,#151820 33%,#392b17);border:1px solid #ffc44736;border-top:2px solid var(--accent);border-radius:15px;box-shadow:var(--rim);padding:clamp(10px,1.2vw,17px);min-width:0
+}
+.app-shell :is(.release-kpis,.academy-metrics,.finance-summary,.ops-metrics,.game-summary-stats)>:nth-child(3n+2){--accent:#69ece2;background:linear-gradient(120deg,#121922,#103236);border-color:#4bdce23d;border-top-color:var(--accent)}
+.app-shell :is(.release-kpis,.academy-metrics,.finance-summary,.ops-metrics,.game-summary-stats)>:nth-child(3n){--accent:#c3acff;background:linear-gradient(120deg,#171923,#2b203f);border-color:#ae92ff3d;border-top-color:var(--accent)}
+.app-shell :is(.release-kpis,.academy-metrics,.finance-summary,.ops-metrics,.game-summary-stats)>* >:is(b,strong):not([class]){color:var(--accent);font-weight:800;overflow-wrap:anywhere}
+.app-shell :is(.release-kpis,.academy-metrics,.finance-summary,.ops-metrics,.game-summary-stats) small{color:#ced2df}
+.app-shell .table-wrap{border:1px solid #ffcf483b;border-radius:15px}
+.app-shell table{font-variant-numeric:tabular-nums}
+.app-shell table thead th{background:linear-gradient(#46351c,#302517);color:#ffdd76;border-bottom:1px solid #ffbd3469;padding-block:16px}
+.app-shell table tbody tr:nth-child(odd){background:#171b24}
+.app-shell table tbody tr:nth-child(even){background:#20232b}
+.app-shell table tbody tr>td{border-bottom:1px solid #ffffff0c}
+.app-shell table tbody tr>td:first-child{box-shadow:inset -3px 0 #efb7399c}
+.app-shell table tbody tr:nth-child(even)>td:first-child{box-shadow:inset -3px 0 #3ed6d899}
+.app-shell :is(.finance-row,.academy-admin-row,.admin-chat-row,.admin-fund-row,.ops-items>a,.activity-row,.hp-task-row){
+ background:linear-gradient(100deg,#161923,#232329);border:1px solid #ffffff10;border-inline-start:3px solid #ffcb4eb0;border-radius:13px;padding:13px;margin-block:6px
+}
+.app-shell :is(.finance-row,.academy-admin-row,.admin-chat-row,.admin-fund-row,.ops-items>a,.activity-row,.hp-task-row):nth-child(even){border-inline-start-color:#44dfd7a8;background:linear-gradient(100deg,#151922,#19282d)}
+@media(hover:hover){
+ .app-shell table tbody tr:hover,.app-shell table tbody tr:focus-within,.app-shell :is(.finance-row,.academy-admin-row,.admin-chat-row,.admin-fund-row,.activity-row,.hp-task-row):hover{background:#3e321f}
+ .app-shell .btn.primary:hover{filter:brightness(1.08)}
+ .app-shell :is(.game-card,.hp-game-tile,.club-home-link,.hp-quick,.package-card):hover{border-color:#ffcf5685}
+}
+@media(prefers-reduced-motion:no-preference){
+ .gf-cinematic.gf-revealed .hp-prize,.badge-detail[open] .hp-prize{animation:hp-medal .62s ease-out both}
+ .app-shell :is(.hp-quick,.club-home-link,.inspect-badge,.package-card) .hp-prize{transition:transform .24s ease}
+ @media(hover:hover){.app-shell :is(.hp-quick,.club-home-link,.inspect-badge,.package-card):hover .hp-prize{transform:scale(1.07) rotate(-4deg)}}
+}
+@media(max-width:760px){
+ .app-shell .content :is(.academy-entry-head,.academy-banner,.hp-hero.compact,.ops-heading,.profile-cover,.hero,.page-intro,.production-intro){background:linear-gradient(105deg,#10131cbd,#171923ec 60%,#211c15f2),var(--scene) center/cover}
+ .app-shell :is(.academy-banner,.club-hall-hero,.hp-hero)>.hp-prize{--size:66px}
+ .club-mission .hp-prize,.club-home-link .hp-prize{--size:48px}
+ .hp-quick .hp-prize{--size:38px}
+ .app-shell .hp-quick{flex-wrap:wrap;padding:14px}
+ .release-page .release-trend{padding:6px}
+ .app-shell .release-chart-head{flex-wrap:wrap}
+ .app-shell .release-stats{padding:13px}
+ .release-stats h3 .hp-prize{--size:34px}
+ .app-shell .member-home .club-mission{padding:16px!important}
+ .app-shell .hp-quick div{flex:1;min-width:88px}
+}

@@ -35,13 +35,15 @@ onMounted(()=>{load();loadFeatured();});
   <div v-if="error" class="error-box" role="alert">{{error}} <button class="btn subtle" @click="load"><RefreshCw :size="16"/> تلاش مجدد</button></div>
   <div v-if="loading&&!next" class="panel empty-state">در حال آماده کردن مسیر شما…</div>
   <MeritReveal :academy="academy"/>
-  <section v-if="next" class="hp-mission club-mission"><div class="hp-mission-icon"><component :is="next.icon" :size="28"/></div><div class="hp-mission-body"><span class="hp-kicker">قدم بعدی شما</span><h2>{{next.title}}</h2><p>{{next.desc}}</p><button class="btn primary" @click="proceed">{{next.cta}} <ArrowLeft :size="18"/></button></div></section>
-  <div v-if="verified" class="hp-quick-grid"><a href="#/portfolio" class="hp-quick"><Gamepad2 :size="24"/><div><small>بازی‌های من</small><strong>{{portfolio?fa(portfolio.projects.length):'—'}}</strong></div><ArrowLeft :size="17"/></a><a href="#/wallet" class="hp-quick"><Wallet :size="24"/><div><small>هدیه باقی‌مانده</small><strong>{{fa(academy.gift_balance)}} تومان</strong></div><ArrowLeft :size="17"/></a></div>
+  <section v-if="next" class="hp-mission club-mission"><span class="hp-prize" data-prize="target" aria-hidden="true"></span><div class="hp-mission-body"><span class="hp-kicker">قدم بعدی شما</span><h2>{{next.title}}</h2><p>{{next.desc}}</p><button class="btn primary" @click="proceed">{{next.cta}} <ArrowLeft :size="18"/></button></div></section>
+  <div v-if="verified" class="hp-quick-grid"><a href="#/portfolio" class="hp-quick"><span class="hp-prize" data-prize="game" aria-hidden="true"></span><div><small>بازی‌های من</small><strong>{{portfolio?fa(portfolio.projects.length):'—'}}</strong></div><ArrowLeft :size="17"/></a><a href="#/wallet" class="hp-quick"><span class="hp-prize" data-prize="chest" aria-hidden="true"></span><div><small>هدیه باقی‌مانده</small><strong>{{fa(academy.gift_balance)}} تومان</strong></div><ArrowLeft :size="17"/></a></div>
   <details v-if="academy&&!academy.order" class="panel demo-intro"><summary>هیواد پلی چطور کار می‌کند؟</summary><div class="demo-steps"><div><span>۱</span><div><b>آموزش و ارزیابی</b><small>با قواعد ساخت و ریسک‌ها آشنا شو.</small></div></div><div><span>۲</span><div><b>کشف و انتخاب بازی</b><small>پس از تأیید، فرصت‌ها و شرایط هر بازی را ببین.</small></div></div><div><span>۳</span><div><b>همراهی در ساخت</b><small>در مراحل مجاز نظر بده و گزارش تیم را دنبال کن.</small></div></div></div><p class="hp-note">مشارکت اختیاری است؛ نتیجه اقتصادی تضمین نمی‌شود.</p></details>
-  <a href="#/club" class="club-home-link"><span class="stage-chat-symbol"><Trophy :size="24"/></span><div><b>تالار دستاوردهای من</b>
+  <a href="#/club" class="club-home-link"><span class="hp-prize" data-prize="cup" aria-hidden="true"></span><div><b>تالار دستاوردهای من</b>
    <small v-if="fresh.length" class="new-trophy">نشان تازه · {{fresh.map(b=>b.title).join('، ')}}</small>
    <small v-else-if="wall.length">{{fa(collected.length)}} از {{fa(wall.length)}} نشان · {{collected.length?'نشان خانه‌ات را انتخاب کن':'شرایط دریافت نشان‌ها را ببین'}}</small>
-   <small v-else>نشان‌ها و کارنامه مسیر ساخت</small></div><ArrowLeft :size="18"/></a>
+   <small v-else>نشان‌ها و کارنامه مسیر ساخت</small>
+   <span v-if="wall.length" class="hp-trophy-track" aria-hidden="true"><i v-for="b in wall" :key="b.code" :class="{lit:b.earned}"></i></span>
+   </div><ArrowLeft :size="18"/></a>
   <section v-if="tasks.length>1" class="panel"><h3>سایر اقدام‌های در دسترس</h3><button v-for="t in tasks.slice(1)" :key="t.project.id" class="hp-task-row" @click="goToGame(t.project.id)"><div><b>{{t.project.title}}</b><small>{{t.title}}</small></div><ArrowLeft :size="18"/></button></section>
   <p class="hp-note">جایگاه و دستاوردها به تکمیل مسیر و مشارکت آگاهانه مربوط‌اند، نه مقدار پول. همه تراکنش‌های این نسخه آزمایشی هستند و سودی تضمین نمی‌شود.</p>
  </div>

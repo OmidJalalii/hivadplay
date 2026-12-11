@@ -22,7 +22,7 @@ async function publish(){if(!publishing.value)return;const id=publishing.value.i
 onMounted(init);
 </script>
 <template>
- <section class="academy-banner"><div><div class="eyebrow"><CalendarDays :size="18"/> مدیریت تولید</div><h2>گزارش ساخت <span>هر بازی</span></h2><p>گزارش هفتگی، مستندات تصویری و برنامه آینده تیم؛ حتی در هفته بدون درآمد.</p></div><div class="academy-emblem"><FileText :size="48"/></div></section>
+ <section class="academy-banner"><div><div class="eyebrow"><CalendarDays :size="18"/> مدیریت تولید</div><h2>گزارش ساخت <span>هر بازی</span></h2><p>گزارش هفتگی، مستندات تصویری و برنامه آینده تیم؛ حتی در هفته بدون درآمد.</p></div><div class="hp-prize" data-prize="launch" aria-hidden="true"></div></section>
  <div v-if="error" class="error-box" role="alert">{{error}}</div><p v-if="notice" class="academy-success" role="status">{{notice}}</p>
  <section class="panel"><div class="panel-head"><label>انتخاب بازی<select v-model="project" :disabled="busy" @change="chooseProject"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label><button class="icon-btn" aria-label="تازه‌سازی" @click="load"><RefreshCw :size="18"/></button></div><p v-if="data" class="hint">{{fa(data.coverage.missing_count)}} هفته کامل بدون گزارش منتشرشده<span v-if="data.coverage.missing_weeks.length"> · اولین هفته‌های جامانده: {{data.coverage.missing_weeks.join('، ')}}</span></p></section>
  <AdminGameRelease v-if="project" :key="'release-'+project" :project-id="Number(project)" @auth-error="e=>emit('auth-error',e)"/>

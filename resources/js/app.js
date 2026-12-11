@@ -25,3 +25,4 @@ createApp(App).directive('hivad-motion',memberMotion).mount('#app');
 import '../css/notices.css';
 import '../css/console.css';
 import '../css/rewards.css';
+import '../css/arena.css';

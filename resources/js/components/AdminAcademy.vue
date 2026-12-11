@@ -19,7 +19,7 @@ function snapshot(s){if(typeof s==='string'){try{return JSON.parse(s);}catch{ret
 onMounted(load);
 </script>
 <template>
- <section class="academy-banner"><div><div class="eyebrow"><GraduationCap :size="17"/> مدیریت آکادمی</div><h2>دروازه <span>ورود به بازار</span></h2><p class="justify">مدیریت قیمت و خدمات پکیج‌ها، محتوای آموزش، آزمون و صلاحیت اعضا.</p></div><div class="academy-emblem"><ShieldCheck :size="54"/></div></section>
+ <section class="academy-banner"><div><div class="eyebrow"><GraduationCap :size="17"/> مدیریت آکادمی</div><h2>دروازه <span>ورود به بازار</span></h2><p class="justify">مدیریت قیمت و خدمات پکیج‌ها، محتوای آموزش، آزمون و صلاحیت اعضا.</p></div><div class="hp-prize" data-prize="book" aria-hidden="true"></div></section>
  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
  <div class="academy-metrics panel"><div><small>سفارش آزمایشی</small><strong>{{fa(data?.stats?.orders)}}</strong></div><div><small>در انتظار بررسی</small><strong>{{fa(data?.stats?.pending)}}</strong></div><div><small>ارزیابی تأییدشده</small><strong>{{fa(data?.stats?.approved)}}</strong></div><div><small>اعتبار هدیه صادرشده (آزمایشی)</small><strong>{{fa(data?.stats?.gift)}} تومان</strong></div></div>
  <section class="panel">

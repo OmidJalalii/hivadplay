@@ -20,7 +20,7 @@ async function simulate(){if(busy.value)return;busy.value=true;preview.value=nul
 onMounted(init);
 </script>
 <template>
- <section class="academy-banner"><div><div class="eyebrow"><Wallet :size="18"/> امور مالی بازی‌ها</div><h2>دفتر مالی <span>مستقل هر بازی</span></h2><p>ثبت و بررسی اسناد آزمایشی، گزارش مشارکت و درخواست خروج.</p></div><div class="academy-emblem"><FileText :size="48"/></div></section>
+ <section class="academy-banner"><div><div class="eyebrow"><Wallet :size="18"/> امور مالی بازی‌ها</div><h2>دفتر مالی <span>مستقل هر بازی</span></h2><p>ثبت و بررسی اسناد آزمایشی، گزارش مشارکت و درخواست خروج.</p></div><div class="hp-prize" data-prize="stats" aria-hidden="true"></div></section>
  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success" role="status">{{notice}}</div>
  <section class="panel"><div class="panel-head"><label>انتخاب بازی<select v-model="project" :disabled="busy" @change="chooseProject"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label><button class="icon-btn" aria-label="تازه‌سازی" @click="load"><RefreshCw :size="18"/></button></div><div v-if="data" class="finance-summary"><div v-for="(name,k) in {committed:'مشارکت ثبت‌شده',gift_committed:'از هدیه',cash_committed:'از شارژ صوری',revenue:'درآمد',expense:'هزینه',operating_result:'نتیجه عملیاتی'}" :key="k"><small>{{name}}</small><b>{{fa(data.totals[k])}} تومان</b></div></div><p class="hp-note">همه مبالغ آزمایشی‌اند. مشارکت/هدیه وجه نقد یا درآمد محسوب نمی‌شود.</p></section>
  <template v-if="data">
