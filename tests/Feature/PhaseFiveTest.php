@@ -50,4 +50,16 @@ class PhaseFiveTest extends TestCase {
   $this->assertDatabaseHas('council_ballots',['user_id'=>$u->id,'stage_option_id'=>$options[1],'round'=>1]);
  }
 
+ public function test_multiple_capital_requests_share_one_user_cap_and_are_idempotent():void{
+  [$a,$p,$s,$users]=$this->setupCouncil();$u=$users[0];$this->travel(25)->hours();
+  $one=['amount'=>200000,'request_key'=>(string)Str::uuid(),'confirm'=>true];
+  $two=['amount'=>300000,'request_key'=>(string)Str::uuid(),'confirm'=>true];
+  $this->postAs($u,$s,'capital',$one)->assertOk();$this->postAs($u,$s,'capital',$one)->assertOk();
+  $this->postAs($u,$s,'capital',$two)->assertOk()->assertJsonCount(2,'council.own_requests');
+  $this->postAs($u,$s,'capital',['amount'=>500001,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertUnprocessable();
+  $this->travel(12)->hours();$this->postAs($a,$s,'settle')->assertOk();
+  $this->assertEquals(400000,DB::table('council_capital_requests')->where('user_id',$u->id)->sum('accepted'));
+  $this->actingAs($u)->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2600000);
+ }
+
 }
