@@ -15,7 +15,7 @@ final class CouncilAutomation {
     try{
      if($s->status==='preparation'&&(!$s->rest_until||!$s->rest_until->isFuture())&&$s->project->code===DemoLabService::GAME)$lab->prepareDemoOptions($admin,$s,$stages);
      if($s->status==='preparation'&&(!$s->rest_until||!$s->rest_until->isFuture())&&(!$s->rules['decision']||$s->options()->where('approved',true)->count()>=2)){$s=$stages->open($admin,$s->id);$count++;}
-     if($s->status==='admission'){$stages->autoEnrollFirst($admin,$s->id);if($s->project->code===DemoLabService::GAME)$lab->autoJoinDemoBots($s);if(!$s->gate_close_at?->isFuture()){$s=$stages->close($admin,$s->id);$count++;}}
+     if($s->status==='admission'){$stages->autoEnrollFirst($admin,$s->id);$s=$stages->closeReadyFreeGate($admin,$s->id);if($s->status==='admission'&&$s->project->code===DemoLabService::GAME)$lab->autoJoinDemoBots($s);if($s->status==='admission'&&!$s->gate_close_at?->isFuture()){$s=$stages->close($admin,$s->id);$count++;}}
      if($s->status==='awaiting_vote'){if($s->project->code===DemoLabService::GAME)$lab->startDemoCouncil($admin,$s,$svc);else $svc->start($admin,$s->id);$count++;}
     }catch(\Throwable $e){Log::warning('Automatic stage transition deferred',['stage_id'=>$s->id,'error'=>$e->getMessage()]);}
    }

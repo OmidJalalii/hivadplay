@@ -23,7 +23,7 @@ const done=computed(()=>checks.value.filter(([,v])=>v).length);
 </script>
 <template>
 <section class="panel game-mission" :data-tone="mission.tone" aria-label="مأموریت فعلی بازی">
- <div class="gm-top"><span class="gm-symbol"><component :is="mission.tone==='success'?CheckCircle2:mission.tone==='blocked'?LockKeyhole:mission.tone==='action'?Flag:Compass" :size="30" :stroke-width="1.5"/></span><div><small class="hp-kicker">مأموریت فعلی شما</small><h2>{{mission.title}}</h2></div><span class="gm-state"><span></span>{{mission.tone==='action'?'نوبت شماست':mission.tone==='blocked'?'در انتظار بررسی':mission.tone==='success'?'ثبت شده':'منتظر هستیم'}}</span></div>
+ <div class="gm-top"><span class="gm-symbol"><component :is="mission.tone==='success'?CheckCircle2:mission.tone==='blocked'?LockKeyhole:mission.tone==='action'?Flag:Compass" :size="30" :stroke-width="1.5"/></span><div><small class="hp-kicker">مأموریت فعلی شما</small><h2>{{mission.title}}</h2></div><span class="gm-state"><span></span>{{mission.tone==='action'?'نوبت شماست':mission.tone==='blocked'?'در انتظار بررسی':mission.tone==='success'?'مأموریت انجام شد':'منتظر مرحله بعد'}}</span></div>
  <p v-if="!compact" class="gm-doing">{{mission.doing}}</p>
  <section v-if="timer&&!hideTimer" class="gm-deadline gm-countdown" aria-label="زمان پایان مهلت فعلی">
   <header class="gm-count-head"><Clock3 :size="21"/><div><h3>{{timer.title}} <ContextHelp :tip-key="'timer-'+mission.deadlineKind" title="این زمان برای چیست؟">{{timer.meaning}} {{timer.returnHint}}</ContextHelp></h3></div></header>

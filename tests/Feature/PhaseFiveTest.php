@@ -9,9 +9,9 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 class PhaseFiveTest extends TestCase {
  use RefreshDatabase;
- private function setupCouncil(int $count=8):array {
+ private function setupCouncil(int $count=8,bool $compact=false):array {
   $this->seed(DemoSeeder::class);$a=User::where('mobile','09120000001')->firstOrFail();$p=GameProject::where('code','demo-stage-lab')->firstOrFail();$s=ProjectStage::where('game_project_id',$p->id)->orderBy('position')->firstOrFail();
-  $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();$stage=app(StageService::class);$stage->open($a,$s->id);if($count<8){$first=$s;$first->update(['status'=>'completed']);$s=ProjectStage::where('game_project_id',$p->id)->where('position',4)->firstOrFail();$s->update(['status'=>'preparation','rest_until'=>null,'rules'=>$first->rules]);if($s->options()->where('approved',true)->count()<2){foreach($first->options()->get() as $option){$copy=$option->replicate();$copy->project_stage_id=$s->id;$copy->save();}}$stage->open($a,$s->id);}
+  $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();$stage=app(StageService::class);if($compact)$s->update(['rules'=>array_merge($s->rules,['flow_mode'=>'compact','council_hours'=>48])]);$stage->open($a,$s->id);if($count<8){$first=$s;$first->update(['status'=>'completed']);$s=ProjectStage::where('game_project_id',$p->id)->where('position',4)->firstOrFail();$s->update(['status'=>'preparation','rest_until'=>null,'rules'=>$first->rules]);if($s->options()->where('approved',true)->count()<2){foreach($first->options()->get() as $option){$copy=$option->replicate();$copy->project_stage_id=$s->id;$copy->save();}}$stage->open($a,$s->id);}
   foreach($users->take($count) as $u)$stage->join($u,$s->id,0,(string)Str::uuid());$this->travel(49)->hours();$stage->close($a,$s->id);$this->actingAs($a)->postJson('/api/v1/admin/stages/'.$s->id.'/council/start')->assertOk()->assertJsonPath('council.phase','discussion1');
   return [$a,$p,$s,$users,$s->options()->orderBy('id')->pluck('id')];
  }
@@ -73,4 +73,19 @@ class PhaseFiveTest extends TestCase {
   $this->actingAs($u)->getJson($url)->assertJsonPath('council.phase','final_vote')->assertJsonPath('council.agreeing_peers',null);
  }
 
+
+ public function test_compact_council_has_one_optional_capital_window_and_sealed_final_vote():void{
+  [$a,$p,$s,$users,$options]=$this->setupCouncil(8,true);$u=$users[0];
+  foreach($users as $member)$this->postAs($member,$s,'vote',['option_id'=>$options[0]])->assertOk();
+  $this->postAs($u,$s,'capital',['amount'=>200000,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertOk()->assertJsonPath('council.flow_mode','compact');
+  $this->travel(24)->hours();
+  $this->actingAs($u)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonPath('council.phase','settle1');
+  $this->postAs($a,$s,'settle')->assertOk()->assertJsonPath('council.phase','final_vote');
+  $this->postAs($a,$s,'settle')->assertUnprocessable();
+  $this->postAs($u,$s,'capital',['amount'=>100000,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertUnprocessable();
+  $this->actingAs($u)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.public_support')->assertJsonPath('council.agreeing_peers',null)->assertJsonPath('council.result',null);
+  $this->travel(24)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.result.winner',$options[0]);
+  $this->assertSame('completed',$s->fresh()->status);
+  $this->assertSame(1,(int)DB::table('stage_councils')->where('project_stage_id',$s->id)->value('settled_rounds'));
+ }
 }

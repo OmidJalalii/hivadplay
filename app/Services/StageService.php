@@ -10,7 +10,7 @@ final class StageService {
  private function audit(User $actor,string $action,ProjectStage $s,array $meta=[]):void {AuditLog::create(['actor_id'=>$actor->id,'action'=>'stage.'.$action,'metadata'=>['stage_id'=>$s->id,'project_id'=>$s->game_project_id]+$meta]);}
  public function rules(array $stage,int $index):array {
   $r=$stage['rules']??[];
-  return ['rest_hours'=>(int)($r['rest_hours']??24),'gate_hours'=>(int)($r['gate_hours']??48),'council_hours'=>(int)($r['council_hours']??96),'entry_min'=>$index===0?0:(int)($r['entry_min']??0),'credit_previous'=>$index>0&&(bool)($r['credit_previous']??true),'late_return'=>$index>0&&(bool)($r['late_return']??false),'late_fee_per_stage'=>(int)($r['late_fee_per_stage']??0),'option_budget'=>(int)($r['option_budget']??0),'decision'=>(bool)($r['decision']??true)];
+  return ['rest_hours'=>(int)($r['rest_hours']??24),'gate_hours'=>(int)($r['gate_hours']??48),'council_hours'=>(int)($r['council_hours']??96),'entry_min'=>$index===0?0:(int)($r['entry_min']??0),'credit_previous'=>$index>0&&(bool)($r['credit_previous']??true),'late_return'=>$index>0&&(bool)($r['late_return']??false),'late_fee_per_stage'=>(int)($r['late_fee_per_stage']??0),'option_budget'=>(int)($r['option_budget']??0),'decision'=>(bool)($r['decision']??true)]+(isset($r['flow_mode'])?['flow_mode'=>$r['flow_mode']]:[]);
  }
  private function positions(GameProject $p){return $p->investments()->where('status','committed')->lockForUpdate()->get();}
  private function owners($positions){return $positions->groupBy('user_id')->map(fn($rows)=>(int)$rows->sum('amount'))->filter(fn($n)=>$n>0);}
@@ -65,11 +65,13 @@ final class StageService {
   });
  }
  private function enrollFirst(User $admin,GameProject $p,ProjectStage $s):void{
-  if($s->position!==3||$s->status!=='admission'||$p->paused||(int)$s->rules['entry_min']!==0)return;
+  $compact=($s->rules['flow_mode']??'legacy')==='compact';
+  if((!$compact&&($s->position!==3||(int)$s->rules['entry_min']!==0))||$s->status!=='admission'||$p->paused)return;
   $owners=$this->owners($this->positions($p));
   foreach($this->activeOwners($owners) as $uid){
    $m=$s->memberships()->where('user_id',$uid)->first();
-   if($m&&$m->status!=='active'){$m->update(['status'=>'active','entry_amount'=>0,'joined_at'=>now()]);$this->audit($admin,'first_stage_auto_joined',$s,['user_id'=>$uid,'amount'=>0]);}
+   if($compact){$quote=$this->entryQuote($s,User::findOrFail($uid));if(!$quote['allowed']||$quote['required']!==0)continue;}
+   if($m&&$m->status!=='active'){$m->update(['status'=>'active','entry_amount'=>0,'joined_at'=>now()]);$this->audit($admin,$compact?'free_stage_auto_joined':'first_stage_auto_joined',$s,['user_id'=>$uid,'amount'=>0]);}
   }
  }
  public function autoEnrollFirst(User $admin,int $id):void{
@@ -103,6 +105,14 @@ final class StageService {
     $m->update(['status'=>'active','entry_amount'=>$amount,'joined_at'=>now()]);$this->audit($u,'joined',$s,['amount'=>$amount]);return $m;
    });
   },3);
+ }
+ public function closeReadyFreeGate(User $admin,int $id):ProjectStage {
+  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){
+   if(($s->rules['flow_mode']??'legacy')!=='compact'||$s->status!=='admission'||$p->paused)return $s;
+   $this->enrollFirst($admin,$p,$s);$owners=$this->owners($this->positions($p));$eligible=$this->activeOwners($owners);$active=$s->memberships()->where('status','active')->pluck('user_id');$qualified=$eligible->intersect($active);$amounts=$owners->only($qualified->all());
+   if($qualified->count()>=7&&$qualified->count()===$eligible->count()&&$amounts->max()*100<=$amounts->sum()*$p->max_percent){$s->update(['gate_close_at'=>now()]);return $this->close($admin,$s->id);}
+   return $s;
+  });
  }
  public function close(User $admin,int $id):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){

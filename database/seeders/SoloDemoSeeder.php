@@ -15,8 +15,8 @@ class SoloDemoSeeder extends Seeder {
    $pack=MembershipPackage::where('code','complete')->firstOrFail();
    $season=MarketSeason::create(['code'=>'demo-solo-season','title'=>'آزمایشگاه تک‌نفره','description'=>'فقط برای تست؛ اعضای کمکی ربات آزمایشی هستند.','opens_at'=>now()->subDay(),'closes_at'=>now()->addDays(90),'published'=>true]);
    $roadmap=[];
-   foreach([['انتخاب ایده و داستان',true],['انتخاب ظاهر بازی',true],['طراحی امکانات بازی',true],['ساخت و آزمایش بازی',false],['انتشار و معرفی',false]] as $i=>[$title,$decision]){
-    $roadmap[]=['title'=>$title,'days'=>7,'description'=>$title.' در بازی آزمایشی','rules'=>['rest_hours'=>$i===0?0:24,'gate_hours'=>48,'council_hours'=>96,'entry_min'=>$i===1?500000:0,'credit_previous'=>true,'late_return'=>true,'late_fee_per_stage'=>125000,'option_budget'=>$decision?3000000:0,'decision'=>$decision]];
+   foreach([['انتخاب ایده و داستان',true],['طراحی بازی (ظاهر و امکانات)',true],['ساخت و آزمایش بازی',false],['انتشار و معرفی',false]] as $i=>[$title,$decision]){
+    $roadmap[]=['title'=>$title,'days'=>7,'description'=>$title.' در بازی آزمایشی','rules'=>['rest_hours'=>$i===0?0:24,'gate_hours'=>12,'council_hours'=>48,'flow_mode'=>'compact','entry_min'=>0,'credit_previous'=>true,'late_return'=>true,'late_fee_per_stage'=>125000,'option_budget'=>$decision?3000000:0,'decision'=>$decision]];
    }
    GameProject::create(['season_id'=>$season->id,'code'=>'demo-solo-lab','title'=>'شهر نورانی · تست تک‌نفره','genre'=>'پازل','description'=>'برای تجربه کامل مسیر یک سرمایه‌گذار. مبلغ پیشنهادی تست: ۲ میلیون تومان. هفت عضو کمکی فقط با دکمه شبیه‌سازی فعال می‌شوند.','art'=>'puzzle','minimum'=>2000000,'capacity'=>60000000,'funding_floor'=>12000000,'max_percent'=>15,'duration_days'=>35,'risk'=>'medium','risk_notes'=>'تمام مبالغ و اعضای کمکی این بازی آزمایشی‌اند. هیچ پرداخت یا بازده واقعی وجود ندارد.','roadmap'=>$roadmap,'opens_at'=>now()->subDay(),'closes_at'=>now()->addDays(14),'published'=>true,'paused'=>false]);
    foreach($mobiles as $i=>$mobile){

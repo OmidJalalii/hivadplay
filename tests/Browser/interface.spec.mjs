@@ -353,3 +353,13 @@ test('published game uses registered store links, media and nonfabricated report
  await page.route('**/api/v1/projects/102/release',route=>route.fulfill({json:{released:true,released_at:project.journey.released_at,profile:{title:'نسخه نهایی بازی',description:'معرفی',links:[{label:'بازی آنلاین',url:'https://example.com/game'}],media:[]},demo:true,metrics:{weeks:1,downloads:120,installs:null,install_weeks:0,sales:10,series:[{week:'2026-12-01',downloads:120,installs:null,sales:10,revenue:100,expense:50,source:'گزارش نمونه'}]},totals:{revenue:100,expense:50,operating_result:50,committed:16000000},personal:{amount:2000000,ratio:12.5}}}));
  await page.goto('/login#/stages?project=102');const released=page.locator('.release-page');await expect(released.getByRole('heading',{name:'نسخه نهایی بازی'})).toBeVisible();await expect(released.getByRole('link',{name:'بازی آنلاین'})).toHaveAttribute('href','https://example.com/game');await expect(released.locator('.release-kpis').first()).toContainText('۱۲۰');await released.getByRole('combobox',{name:'شاخص نمودار'}).selectOption('installs');await expect(released.locator('.release-chart-row')).toContainText('—');await fit(page);
 });
+
+test('compact council timeflow exposes two windows and stops at settlement',async()=>{
+ const {councilTimeline}=await import('../../resources/js/councilTimeline.js');
+ const start=Date.parse('2026-01-01T00:00:00Z'),at=h=>start+h*3600000,iso=h=>new Date(at(h)).toISOString();
+ const c={flow_mode:'compact',starts_at:iso(0),windows:[24,24,24,24,24,48].map(iso),phase:'discussion1'};
+ expect(councilTimeline(c,at(12)).steps.map(s=>s.key)).toEqual(['discussion1','final_vote']);
+ expect(councilTimeline(c,at(12)).percent).toBe(25);
+ c.phase='settle1';expect(councilTimeline(c,at(35)).percent).toBe(50);
+ c.phase='final_vote';expect(councilTimeline(c,at(36)).percent).toBe(75);
+});
