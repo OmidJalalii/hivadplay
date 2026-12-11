@@ -9,6 +9,7 @@ const props=defineProps({ballot:Object,stage:{type:Object,required:true},embedde
 const opened=ref(false),data=ref(null),messages=ref([]),draft=ref(''),reply=ref(null),error=ref(''),busy=ref(false),live=ref(false),older=ref(false),reporting=ref(null),reason=ref(''),notice=ref(''),list=ref(null),historyBefore=ref(null);
 let stopSocket=null,poller=null,refreshTimer=null,disposed=false,sequence=0,key=requestKey(),socketKey='';
 const topic=ref(''),filter=ref('');
+const failedAvatars=ref(new Set());
 const topics=computed(()=>(props.stage.options||[]).filter(o=>o.approved));
 function applyFilter(){load(null)}
 const base=computed(()=>'/stages/'+props.stage.id+'/chat');
@@ -83,9 +84,9 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
     <article v-for="m in messages" :key="m.id" class="chat-message" :class="{mine:m.mine,hidden:m.hidden}">
      <div v-if="m.hidden" class="hp-note">پیام توسط مدیریت پنهان شده است.</div>
      <template v-else>
-      <span class="social-avatar" aria-hidden="true">{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</span>
+      <span class="social-avatar" aria-hidden="true"><img v-if="m.avatar_url&&!failedAvatars.has(m.avatar_url)" :src="m.avatar_url" alt="" loading="lazy" decoding="async" @error="failedAvatars.add(m.avatar_url)"/><template v-else>{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</template></span>
       <div class="chat-bubble">
-      <small v-if="m.topic" class="gold-text">{{topics.find(o=>o.id===m.topic)?.title}}</small><div class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><ContextHelp v-if="m.vote_profile&&!m.staff" :tip-key="'chat-vote-'+stage.id+'-'+m.id" :title="'اطلاعات رأی '+(m.mine?'شما':m.author)"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status">{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight">تأثیر {{fa(m.vote_profile.influence)}}٪</span></ContextHelp></div>
+      <small v-if="m.topic" class="gold-text">{{topics.find(o=>o.id===m.topic)?.title}}</small><div class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><ContextHelp v-if="m.vote_profile&&!m.staff" anchored :tip-key="'chat-vote-'+stage.id+'-'+m.id" :title="'اطلاعات رأی '+(m.mine?'شما':m.author)"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status">{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight">تأثیر {{fa(m.vote_profile.influence)}}٪</span></ContextHelp></div>
       
       <div v-if="m.reply" class="chat-reply"><b>{{m.reply.author}}</b><small>{{m.reply.excerpt}}</small></div>
       <p class="chat-text">{{m.body}}</p>

@@ -263,3 +263,23 @@ label.toggle-row{min-height:44px;align-items:center;gap:12px;cursor:pointer}labe
 .gf-cinematic .gf-event-body{min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;align-content:start;justify-items:center;gap:10px;padding:24px 16px 16px;max-width:100%;box-sizing:border-box;scrollbar-width:thin}
 .gf-cinematic .gf-content{min-width:0;max-width:100%;overflow-wrap:anywhere}.gf-cinematic .gf-halo{inset:0;max-height:220px}.gf-cinematic .gf-close{position:absolute;top:8px;inset-inline-end:8px;z-index:4;background:#22232a;border-radius:50%}.gf-footer{flex:0 0 auto;padding:10px 16px max(10px,env(safe-area-inset-bottom));background:#202127;border-top:1px solid #ffffff15}.gf-footer .gf-action{width:100%;margin:0;min-height:44px;justify-content:center}.gf-result-row .gf-meter{direction:ltr}.gf-decisions{width:100%;min-width:0}
 @media(max-width:600px){.game-feedback.gf-cinematic{width:calc(100% - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}.gf-cinematic .gf-event-body{padding:18px 12px 12px}.gf-cinematic .gf-symbol{flex:none;width:56px;height:56px}}
+
+/* Voting first; secondary controls are compact, opt-in and never compete with the ballot. */
+.member-council .council-choice-heading{display:flex;gap:8px;align-items:center;justify-content:space-between;padding-block:2px}
+.member-council .council-choice-heading h3{font-size:16px;color:#efd28b;margin:0}
+.member-council .council-choice-heading small{display:block;color:#bfc1ca;font-size:11px;margin-top:4px}
+.member-council .option-compare:not([open]){padding:0;background:transparent;border:0;box-shadow:none;justify-self:start}
+.member-council .option-compare summary{font-size:12px;color:#e4cc91;cursor:pointer;min-height:32px}
+.member-council .option-compare summary small{font-size:10px;color:#bfc1ca;margin-inline-start:5px}
+.member-council .capital-quick{background:#ffffff03;border-color:#ffffff14;padding:10px 12px}
+.member-council .capital-quick summary{display:flex;align-items:center;gap:8px;font-size:13px;color:#d7c9a4;cursor:pointer;min-height:30px}
+.member-council .capital-quick summary:after{content:'+';margin-inline-start:auto;font-size:18px;color:#bfc1ca}
+.member-council .capital-quick[open] summary:after{content:'−'}
+.member-council .capital-quick summary small{color:#aeb0ba;font-size:10px;margin-inline-start:4px}
+.member-council .capital-quick:not([open])>*:not(summary){display:none}
+.council-read-weight{display:flex;align-items:center;gap:6px;color:#bfc1ca}
+.social-chat .social-avatar{overflow:hidden;flex:0 0 32px;width:32px;height:32px}
+.social-chat .social-avatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.context-help-bubble.context-help-anchored{position:fixed;inset:auto;transform:none;margin:0;width:min(225px,calc(100vw - 16px));padding:9px;gap:5px;border-radius:11px;font-size:11px;max-height: min(200px,45dvh);box-sizing:border-box;animation:none;z-index:12010}
+.context-help-anchored .context-help-head{gap:4px}.context-help-anchored .context-help-head b{font-size:11px}.context-help-anchored .context-help-head>svg{display:none}.context-help-anchored .context-help-head button{width:28px;height:28px;min-width:28px;min-height:28px}.context-help-anchored .context-help-copy{font-size:11px;line-height:1.6}.context-help-anchored .chat-vote-choice,.context-help-anchored .chat-vote-weight{margin:2px 0}
+@media(max-width:700px){.member-council .council-choice-heading h3{font-size:14px}.member-council .council-choice-heading small{font-size:11px}.member-council .council-options{gap:8px}.member-council .council-option{padding:12px;gap:8px}.social-chat .social-avatar{width:29px;height:29px;flex-basis:29px}}

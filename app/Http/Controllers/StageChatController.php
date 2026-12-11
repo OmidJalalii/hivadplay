@@ -19,6 +19,13 @@ class StageChatController {
   $s->notify($stage);
   return ['ok'=>true];
  }
+ public function avatar(Request $r,int $stage,int $user,StageChatService $s){
+  $p=ProjectStage::findOrFail($stage);$s->read($r->user(),$p);
+  abort_unless(DB::table('stage_messages')->where('project_stage_id',$p->id)->where('user_id',$user)->whereNull('hidden_at')->exists(),404);
+  $author=User::findOrFail($user);$disk=\Illuminate\Support\Facades\Storage::disk('local');
+  abort_unless($author->avatar_path&&$disk->exists($author->avatar_path),404);
+  return response()->file($disk->path($author->avatar_path),['Content-Type'=>'image/jpeg','Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff','Content-Security-Policy'=>"default-src 'none'; sandbox"]);
+ }
  public function index(Request $r,int $stage,StageChatService $s){
   $d=$r->validate(['topic'=>'nullable|integer|min:1','before'=>'nullable|integer|min:1']);return response()->json($s->payload(ProjectStage::findOrFail($stage),$r->user(),isset($d['before'])?(int)$d['before']:null,$d['topic']??null));
  }

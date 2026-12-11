@@ -34,7 +34,7 @@ class StageChatService {
  public function payload(ProjectStage $s,User $u,?int $before=null,?int $topic=null):array{
   $this->read($u,$s);
   $q=DB::table('stage_messages as m')->join('users as a','a.id','=','m.user_id')->leftJoin('stage_messages as reply','reply.id','=','m.reply_to_id')->leftJoin('users as ra','ra.id','=','reply.user_id')->where('m.project_stage_id',$s->id)
-    ->select('m.id','m.topic_id','m.user_id','m.body','m.reply_to_id','m.hidden_at','m.created_at','a.name','a.role','reply.body as reply_body','reply.hidden_at as reply_hidden','ra.name as reply_name');
+    ->select('m.id','m.topic_id','m.user_id','m.body','m.reply_to_id','m.hidden_at','m.created_at','a.name','a.role','a.avatar_path','reply.body as reply_body','reply.hidden_at as reply_hidden','ra.name as reply_name');
   $pin=DB::table('stage_messages')->where('project_stage_id',$s->id)->whereNull('hidden_at')->where('pinned',true)->value('body');
   if($topic)$q->where('m.topic_id',$topic);
   $highlights=(clone $q)->whereNull('m.hidden_at')->where('m.pinned',false)
@@ -46,9 +46,9 @@ class StageChatService {
   $ids=$rows->pluck('id');$reactions=DB::table('stage_message_reactions')->whereIn('stage_message_id',$ids)->selectRaw('stage_message_id,reaction,count(*) as total')->groupBy('stage_message_id','reaction')->get()->groupBy('stage_message_id');
   $own=DB::table('stage_message_reactions')->whereIn('stage_message_id',$ids)->where('user_id',$u->id)->pluck('reaction','stage_message_id');
   $profiles=$this->council->chatProfiles($s,$rows->whereNull('hidden_at')->pluck('user_id')->unique()->values()->all());
-  $messages=$rows->map(function($m)use($u,$reactions,$own,$profiles){
+  $messages=$rows->map(function($m)use($u,$s,$reactions,$own,$profiles){
    $hidden=(bool)$m->hidden_at;$r=$reactions->get($m->id,collect())->pluck('total','reaction');
-   return ['topic'=>$hidden?null:$m->topic_id,'id'=>(int)$m->id,'author'=>$hidden?'':$m->name,'staff'=>!$hidden&&$m->role==='admin','mine'=>(int)$m->user_id===$u->id,'body'=>$hidden?null:$m->body,'hidden'=>$hidden,'created_at'=>\Illuminate\Support\Carbon::parse($m->created_at)->toIso8601String(),'reply'=>$m->reply_to_id&&!$hidden?['id'=>(int)$m->reply_to_id,'author'=>$m->reply_hidden?'':$m->reply_name,'excerpt'=>$m->reply_hidden?'پیام در دسترس نیست':mb_substr((string)$m->reply_body,0,100)]:null,'helpful'=>$hidden?0:(int)($r['helpful']??0),'disagree'=>$hidden?0:(int)($r['disagree']??0),'my_reaction'=>$hidden?null:($own[$m->id]??null),'vote_profile'=>$hidden?null:($profiles[$m->user_id]??null)];
+   return ['topic'=>$hidden?null:$m->topic_id,'id'=>(int)$m->id,'author'=>$hidden?'':$m->name,'avatar_url'=>!$hidden&&$m->avatar_path?'/api/v1/stages/'.$s->id.'/chat/avatars/'.$m->user_id.'?v='.substr(hash('sha256',$m->avatar_path),0,16):null,'staff'=>!$hidden&&$m->role==='admin','mine'=>(int)$m->user_id===$u->id,'body'=>$hidden?null:$m->body,'hidden'=>$hidden,'created_at'=>\Illuminate\Support\Carbon::parse($m->created_at)->toIso8601String(),'reply'=>$m->reply_to_id&&!$hidden?['id'=>(int)$m->reply_to_id,'author'=>$m->reply_hidden?'':$m->reply_name,'excerpt'=>$m->reply_hidden?'پیام در دسترس نیست':mb_substr((string)$m->reply_body,0,100)]:null,'helpful'=>$hidden?0:(int)($r['helpful']??0),'disagree'=>$hidden?0:(int)($r['disagree']??0),'my_reaction'=>$hidden?null:($own[$m->id]??null),'vote_profile'=>$hidden?null:($profiles[$m->user_id]??null)];
   });
   $phase=$this->phase($s);$write=$this->canWrite($u,$s);$circles=[];
   // Interest groups are public, opt-in and nonbinding. Hide group counts during sealed phases.

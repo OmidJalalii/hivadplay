@@ -106,4 +106,23 @@ class PhaseSixTest extends TestCase {
    ->assertJsonPath('messages.1.vote_profile.status','private')->assertJsonPath('messages.1.vote_profile.option',null);
  }
 
+
+ public function test_chat_avatars_are_room_scoped_and_hidden_messages_do_not_expose_them():void{
+  [$a,$p,$s,$users]=$this->room();$url=$this->url($s);
+  $disk=\Illuminate\Support\Facades\Storage::fake('local');
+  $file=\Illuminate\Http\UploadedFile::fake()->image('avatar.jpg',512,512);
+  $path=$disk->putFileAs('avatars',$file,'room-avatar.jpg');
+  $users[0]->forceFill(['avatar_path'=>$path])->save();
+  $id=$this->send($users[0],$s)->assertCreated()->json('id');
+  $avatar=$this->actingAs($users[1])->getJson($url)->assertOk()->json('messages.0.avatar_url');
+  $this->assertStringStartsWith($url.'/avatars/'.$users[0]->id.'?v=',$avatar);
+  $this->get($avatar)->assertOk()->assertHeader('Content-Type','image/jpeg');
+  $this->getJson('/api/v1/users/'.$users[0]->id.'/avatar')->assertForbidden();
+  $this->getJson($url.'/avatars/'.$users[2]->id)->assertNotFound();
+  $outsider=User::where('mobile','09120000005')->firstOrFail();
+  $this->actingAs($outsider)->getJson($avatar)->assertForbidden();
+  $this->actingAs($a)->postJson('/api/v1/admin/chat/'.$s->id.'/'.$id,['action'=>'hide','reason'=>'بررسی'])->assertOk();
+  $this->actingAs($users[1])->getJson($url)->assertJsonPath('messages.0.avatar_url',null);
+  $this->getJson($avatar)->assertNotFound();
+ }
 }

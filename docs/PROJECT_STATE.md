@@ -217,3 +217,8 @@
 
 ## Remaining opaque academy merit reference
 The approved academy card still referenced /play-art/merit.webp after the shared transparent assets were introduced. Replaced it with merit-transparent.svg and explicitly removed image backgrounds, borders and shadows. Compared cinematic changes since afa8779: this was the sole remaining direct legacy merit/awards URL in added UI lines. Added a recursive source regression check and an academy badge load/alpha test. Original artwork retained for reference; Easy and all business logic unchanged. CI and visual verification pending.
+
+## Council priority and chat avatar/anchored info (cinematic)
+- Voting hierarchy: timeline, choice heading with rules Info, lightweight comparison, ballot cards, then optional contribution (collapsed even in legacy capital windows) and history. Full comparison and financial confirmation preserved; admin rules remain expanded. No voting math or financial logic changed.
+- Chat: avatar URL returned only for visible messages, image endpoint requires existing room read permission and visible author message; hidden messages return no avatar, private no-store. Original self/admin profile endpoint unchanged. No avatar file path exposed. Initial fallback for missing/failed image. Chat Info only uses a compact viewport-clamped popover anchored to message button, reposition on scrolling/resizing and close when anchor leaves chat viewport. Other help retains original top placement; sealed ballot privacy unchanged.
+- Added room access/hidden-message tests and browser avatar, fallback and anchored popover checks. CI and visual mobile acceptance pending. Easy files unchanged.
