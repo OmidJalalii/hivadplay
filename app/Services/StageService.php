@@ -108,8 +108,8 @@ final class StageService {
   });
  }
  public function stageData(ProjectStage $s,?User $u=null):array {
-  $admin=$u===null;$m=$u?$s->memberships()->where('user_id',$u->id)->first():null;$out=$s->toArray();$out['options']=$admin?$s->options()->get():(in_array($s->status,['admission','awaiting_vote','awaiting_delivery','blocked','completed','voting'],true)?$s->options()->where('approved',true)->get():[]);
-  $media=DB::table('stage_option_media')->whereIn('stage_option_id',$out['options']->pluck('id'))->orderBy('id')->get()->groupBy('stage_option_id');
+  $admin=$u===null;$m=$u?$s->memberships()->where('user_id',$u->id)->first():null;$out=$s->toArray();$out['options']=$admin?$s->options()->get():(in_array($s->status,['admission','awaiting_vote','awaiting_delivery','blocked','completed','voting'],true)?$s->options()->where('approved',true)->get():collect());
+  $media=$out['options']->isEmpty()?collect():DB::table('stage_option_media')->whereIn('stage_option_id',$out['options']->pluck('id'))->orderBy('id')->get()->groupBy('stage_option_id');
   $out['options']=$out['options']->map(function($o)use($s,$media){$data=$o->toArray();$data['media']=$media->get($o->id,collect())->map(fn($m)=>['id'=>$m->id,'name'=>$m->name,'kind'=>$m->kind,'url'=>'/api/v1/stages/'.$s->id.'/options/'.$o->id.'/media/'.$m->id])->values();return $data;});
   if($admin){$out['active_count']=$s->memberships()->where('status','active')->count();$out['observer_count']=$s->memberships()->where('status','observer')->count();}
   else{$out['membership']=$m;$out['quote']=$m&&$s->status==='admission'?$this->entryQuote($s,$u):null;}
