@@ -80,6 +80,7 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/feedback/{id}',[$lab,'review'])->whereNumber('id');
             Route::get('/image/{id}',[$lab,'image'])->whereNumber('id');
         });
+        Route::match(['GET','PUT'],'/projects/{project}/credits',[GameReleaseController::class,'credits'])->whereNumber('project');
         Route::get('/projects/{project}/release',[GameReleaseController::class,'member'])->whereNumber('project');
         Route::get('/projects/{project}/release/media/{media}',[GameReleaseController::class,'media'])->whereNumber('project')->whereUuid('media');
         Route::get('/projects/{project}/reports',[ProductionReportController::class,'member'])->whereNumber('project');

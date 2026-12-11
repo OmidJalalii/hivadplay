@@ -8,6 +8,29 @@ use Illuminate\Support\Facades\{DB,Storage};
 use Illuminate\Validation\ValidationException;
 
 class GameReleaseController {
+ public function credits(Request $r,int $project,ProjectFinanceService $finance,\App\Services\ClubService $club){
+  $u=$r->user();
+  $p=GameProject::findOrFail($project);
+  $finance->requireOwner($u,$p);
+  abort_unless($p->released_at,404);
+  $all=DB::table('release_credits')->where('project_id',$project);
+  $mine=(clone $all)->where('user_id',$u->id);
+  if($r->isMethod('put')){
+   $visible=$r->validate(['visible'=>'required|boolean'])['visible'];
+   if(!$visible)$mine->delete();
+   else{
+    $alias=$r->validate(['confirm'=>'required|accepted','alias'=>['required','string','max:40','regex:/\A[\p{L}][\p{L}\p{N} _-]{2,39}\z/u','not_regex:/\d{5,}/u']])['alias'];
+    DB::transaction(function()use($project,$u,$alias,$all){
+     GameProject::lockForUpdate()->findOrFail($project);
+     abort_if((clone $all)->where('user_id','!=',$u->id)->where('alias',$alias)->exists(),422,'این نام در بازی استفاده شده است.');
+     DB::table('release_credits')->updateOrInsert(['project_id'=>$project,'user_id'=>$u->id],['alias'=>$alias,'created_at'=>now(),'updated_at'=>now()]);
+    });
+   }
+  }
+  $stats=$club->project($u,$p)['stats'];
+  $stats['tests']=DB::table('play_feedback as f')->join('play_builds as b','b.id','=','f.build_id')->where('b.project_id',$project)->where('f.user_id',$u->id)->distinct()->count('b.id');
+  return ['stats'=>$stats,'alias'=>$mine->value('alias'),'names'=>$all->whereIn('user_id',$p->investments()->where('status','committed')->where('amount','>',0)->select('user_id'))->orderBy('alias')->pluck('alias')];
+ }
  private function ready(GameProject $p):bool {
   $q=ProjectStage::where('game_project_id',$p->id);
   return (clone $q)->count()>0&&!(clone $q)->where('status','!=','completed')->exists()&&!$p->paused;

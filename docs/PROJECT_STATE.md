@@ -190,3 +190,6 @@
 
 ## Add member playtests, private bug images and production review
 تولید ← آزمایشگاه برای انتشار و پایان لینک نسخه، بازی‌های من ← پیشرفت و مالی ← آزمایشگاه برای گزارش تصویر و ارزیابی. دسترسی به خود لینک خارجی به تنظیمات میزبان وابسته است. php -l و npm run build و npx playwright test interface.spec.mjs -g "active game|published game|game after refresh|playtest" چهار تست موفق با API نمایشی، شامل ارسال و پیگیری در عرض ۳۶۰. پایگاه آزمایشی در دسترس نبود.
+
+## Celebrate published games with optional credits and downloadable creator cards
+بازی منتشرشده ← جشن انتشار برای شمارش معکوس رونمایی، پوستر و تریلر ثبت‌شده، نشان نام‌دار هر پروژه، کارنامه، ثبت یا حذف نام و دانلود تصویر بدون اطلاعات مالی. php -l و npm run build و npx playwright test interface.spec.mjs -g "published game|release lighting" با تنظیمات محلی موفق بود. دو تست شامل دانلود PNG و نور ثابت با API نمایشی.
