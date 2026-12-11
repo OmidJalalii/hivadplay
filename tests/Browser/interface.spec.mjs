@@ -229,10 +229,10 @@ test('active game has a focused mission and opens chat directly without council 
 
 test('member vote is saved with one click and public support is not shown during sealed voting',async({page})=>{
  await mock(page,{verified:true});const err=errors(page);
- const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0;
+ const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0,peers=2;
  const stage={id:300,position:3,title:'انتخاب داستان',description:'نمونه',status:'voting',rules:{decision:true},membership:{status:'active'},options:[{id:1,title:'داستان اول',description:'مسیر اول',approved:true,cost:1000000},{id:2,title:'داستان دوم',description:'مسیر دوم',approved:true,cost:1000000}]};
  const start='2098-12-28T00:00:00Z';const windows=[24,36,48,60,84,96].map(h=>new Date(Date.parse(start)+h*3600000).toISOString());
- const data=()=>({phase,status:'running',starts_at:start,windows,own_stake:2000000,own_vote:own,own_weight:12,own_requests:[],public_support:phase==='final_vote'?{}:own===2?{1:40,2:60}:{1:60,2:40},runoff_options:[],seat_count:8,paused:false,demo:true,result:null});
+ const data=()=>({phase,status:'running',starts_at:start,windows,own_stake:2000000,own_vote:own,own_weight:12,own_requests:[],agreeing_peers:phase==='final_vote'?null:peers,public_support:phase==='final_vote'?{}:own===2?{1:40,2:60}:{1:60,2:40},runoff_options:[],seat_count:8,paused:false,demo:true,result:null});
  await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[{id:102,title:'بازی نمونه دوم',roadmap:[{title:'انتخاب داستان'}],stages:[stage],journey:{member_access:true,demo:true,own_amount:2000000,council:{phase,deadline,has_seat:true,voted:!!own}}}]}}));
  await page.route('**/api/v1/stages/300/council',route=>route.fulfill({json:{council:data()}}));
  await page.route('**/api/v1/stages/300/council/vote',route=>{posts++;own=route.request().postDataJSON().option_id;return route.fulfill({json:{council:data()}})});
@@ -253,10 +253,12 @@ test('member vote is saved with one click and public support is not shown during
  const first=page.locator('.council-option').filter({hasText:'داستان اول'});
  await first.getByRole('button',{name:'انتخاب این گزینه'}).click();
  await expect(first.getByRole('button',{name:'انتخاب شما'})).toBeVisible();expect(posts).toBe(2);
+ const sound=page.getByRole('button',{name:'قطع صدای رویدادها',exact:true});await sound.click();await expect(page.getByRole('button',{name:'فعال کردن صدای رویدادها',exact:true})).toBeVisible();expect(await page.evaluate(()=>localStorage.getItem('hivadplay.sound.v1'))).toBe('off');
+ peers=3;await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();await expect(page.locator('.game-feedback')).toContainText('هم‌نظر تازه!');
  phase='final_vote';await page.locator('.hp-subnav button[aria-label="به‌روزرسانی"]').first().click();
  await expect(page.locator('.vote-support')).toHaveCount(0);
  await expect(page.locator('.chat-vote-choice').first()).toHaveText('رأی محرمانه');
- await expect(page.locator('.council-panel')).toContainText('تا پایان رأی‌گیری نهایی');
+ await expect(page.locator('.council-panel')).toContainText('تا پایان رأی‌گیری نهایی');await expect(page.locator('.secret-vote-banner')).toBeVisible();await expect(page.locator('.game-feedback')).toContainText('لحظه تصمیم نهایی');
  await page.setViewportSize({width:390,height:844});await fit(page);expect(err).toEqual([]);
 });
 

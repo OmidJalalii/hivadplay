@@ -79,11 +79,36 @@ final class DemoLabService {
    if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$bot->id)->exists()&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$bot->id)->where('round',1)->exists())$council->vote($bot,$s->id,(int)$options[$i<5?0:1]);
   }
  }
- private function openDemoStage(User $admin,ProjectStage $s,StageService $stages):void{
+ public function prepareDemoOptions(User $admin,ProjectStage $s,StageService $stages):void{
+     abort_unless(self::enabled(true)&&$s->project->code===self::GAME&&$s->status==='preparation',403);
      if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2){
       foreach([['گزینه اول','مسیر ساده و کلاسیک'],['گزینه دوم','مسیر تازه و خلاقانه'],['گزینه سوم','ترکیبی از دو مسیر']] as [$title,$desc])$stages->saveOption($admin,$s->id,null,['title'=>$title,'description'=>$desc,'cost'=>min(1000000,$s->rules['option_budget']),'approved'=>true]);
      }
+ }
+ private function openDemoStage(User $admin,ProjectStage $s,StageService $stages):void{
+     $this->prepareDemoOptions($admin,$s,$stages);
      $s->update(['rest_until'=>now()->subSecond()]);$stages->open($admin,$s->id);
+ }
+ public function autoJoinDemoBots(ProjectStage $s):void{
+  abort_unless(self::enabled(true)&&$s->project->code===self::GAME,403);
+  if($s->status!=='admission'||!$s->gate_close_at?->isFuture())return;
+  $bots=$this->bots();$u=User::where('mobile',self::MEMBER)->firstOrFail();$allowed=$bots->pluck('id')->push($u->id)->all();
+  if($s->project->investments()->where('status','committed')->whereNotIn('user_id',$allowed)->exists())return;
+  $market=app(MarketService::class);$stages=app(StageService::class);
+  foreach($bots as $b){
+   if($s->memberships()->where('user_id',$b->id)->where('status','active')->exists())continue;
+   $q=$stages->entryQuote($s,$b);if(!$q['allowed'])continue;
+   $this->credit($b,$q['required'],$market);$stages->join($b,$s->id,$q['required'],(string)Str::uuid());
+  }
+ }
+ public function autoRunoffBots(ProjectStage $s,CouncilService $council):void{
+  abort_unless(self::enabled(true)&&$s->project->code===self::GAME,403);
+  $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->first();
+  if(!$c||$council->phase($c)!=='runoff')return;
+  $options=json_decode($c->runoff_options,true);
+  foreach($this->bots() as $i=>$b){
+   if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$b->id)->exists()&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$b->id)->where('round',2)->exists())$council->vote($b,$s->id,(int)$options[$i<5?0:1]);
+  }
  }
  public function advance(User $u,?int $beginProject=null):string{
   $this->check($u);

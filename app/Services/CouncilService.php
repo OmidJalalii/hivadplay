@@ -104,6 +104,8 @@ final class CouncilService {
    foreach($this->tally($c,$s,1)['scores']as $oid=>$row)$public[$oid]=round($row['score']/5)*5;
    if(!$admin&&$own&&$ballot)$peers=$this->t('council_ballots')->where('council_id',$c->id)->where('round',1)->where('stage_option_id',$ballot)->where('user_id','!=',$u->id)->whereIn('user_id',array_keys($stakes))->count();
   }
+  // Do not emit public counts from a request crossing a secrecy boundary.
+  $phase=$this->phase($c);if(!in_array($phase,['discussion1','capital1','discussion2','capital2','locked_discussion'],true)){$public=[];$peers=null;}
   return ['council'=>['phase'=>$phase,'status'=>$c->status,'starts_at'=>Carbon::parse($c->starts_at)->toIso8601String(),'server_now'=>now()->toIso8601String(),'ends_at'=>Carbon::parse($c->ends_at)->toIso8601String(),'windows'=>array_map(fn($d)=>$d->toIso8601String(),$this->dates($c)),'runoff_ends_at'=>$c->runoff_ends_at?Carbon::parse($c->runoff_ends_at)->toIso8601String():null,'runoff_options'=>$this->decode($c->runoff_options),'seat_count'=>count($stakes),'own_stake'=>$own,'own_weight'=>$own?65*$own/array_sum($stakes)+30/count($stakes):0,'own_vote'=>$ballot?(int)$ballot:null,'own_requests'=>$req,'public_support'=>$public,'agreeing_peers'=>$peers,'result'=>in_array($c->status,['completed','blocked','tie_break'],true)?$this->decode($c->result):null,'paused'=>$s->project->paused,'demo'=>$this->market->demo()]];
  }
 }

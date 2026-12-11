@@ -62,4 +62,15 @@ class PhaseFiveTest extends TestCase {
   $this->actingAs($u)->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2600000);
  }
 
+ public function test_public_peer_count_does_not_expose_sealed_votes():void{
+  [$a,$p,$s,$users,$options]=$this->setupCouncil();$u=$users[0];
+  $this->postAs($u,$s,'vote',['option_id'=>$options[0]])->assertOk()->assertJsonPath('council.agreeing_peers',0);
+  $this->postAs($users[1],$s,'vote',['option_id'=>$options[0]])->assertOk()->assertJsonPath('council.agreeing_peers',1);
+  $url='/api/v1/stages/'.$s->id.'/council';$this->actingAs($u)->getJson($url)->assertJsonPath('council.agreeing_peers',1);
+  $this->postAs($users[1],$s,'vote',['option_id'=>$options[1]])->assertOk();
+  $this->actingAs($u)->getJson($url)->assertJsonPath('council.agreeing_peers',0);
+  $this->travel(37)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->travel(24)->hours();$this->postAs($a,$s,'settle')->assertOk();$this->travel(24)->hours();
+  $this->actingAs($u)->getJson($url)->assertJsonPath('council.phase','final_vote')->assertJsonPath('council.agreeing_peers',null);
+ }
+
 }
