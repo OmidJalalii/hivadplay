@@ -36,7 +36,7 @@ const roleLabel=computed(()=>roleNames[user.value?.role]||'عضو');
 const level=computed(()=>user.value?.membership_level||1);
 const initials=computed(()=>user.value?.name?.trim().slice(0,1)||'ه');
 const adminNav=[{id:'dashboard',label:'مرکز مدیریت',icon:LayoutDashboard},{id:'users',label:'مدیریت کاربران',icon:Users},{id:'admin-academy',label:'مدیریت آکادمی و پکیج‌ها',icon:GraduationCap},{id:'admin-market',label:'فصل‌ها و بازی‌ها',icon:Store},{id:'admin-stages',label:'سطح‌ساز پروژه',icon:Layers3},{id:'admin-chat',label:'مدیریت گفتگوها',icon:MessagesSquare},{id:'finance',label:'امور مالی بازی‌ها',icon:Wallet},{id:'production',label:'تولید و گزارش‌ها',icon:FileText},{id:'admin-club',label:'باشگاه سازندگان',icon:Trophy},{id:'profile',label:'حساب کاربری',icon:UserRound}];
-const memberNav=computed(()=>[{id:'dashboard',label:'خانه',icon:LayoutDashboard},...(isMember.value?(Number(level.value)>=2?[{id:'market',label:'بازار بازی‌ها',icon:Store},{id:'portfolio',label:'بازی‌های من',icon:Gamepad2},{id:'wallet',label:'کیف پول',icon:Wallet}]:[{id:'academy',label:'آکادمی و ارزیابی',icon:GraduationCap}]):[]),...(isFinance.value?[{id:'finance',label:'امور مالی بازی‌ها',icon:Wallet}]:[]),...(isProduction.value?[{id:'production',label:'تولید و گزارش‌ها',icon:FileText}]:[]),{id:'profile',label:'حساب من',icon:UserRound}]);
+const memberNav=computed(()=>[{id:'dashboard',label:'خانه',icon:LayoutDashboard},...(isMember.value?(Number(level.value)>=2?[{id:'market',label:'بازار بازی‌ها',icon:Store},{id:'portfolio',label:'بازی‌های من',icon:Gamepad2},{id:'wallet',label:'کیف پول',icon:Wallet}]:[{id:'academy',label:'آکادمی و ارزیابی',icon:GraduationCap}]):[]),...(isFinance.value?[{id:'finance',label:'امور مالی بازی‌ها',icon:Wallet}]:[]),...(isProduction.value?[{id:'production',label:'تولید و گزارش‌ها',icon:FileText},{id:'production-options',label:'گزینه‌سازی بازی',icon:Layers3}]:[]),{id:'profile',label:'حساب من',icon:UserRound}]);
 const modules=[
  {label:'گفت‌وگوها',icon:MessagesSquare,phase:6,desc:'جامعه تخصصی بازی‌سازی'},
  {label:'مرکز شفافیت',icon:FileText,phase:8,desc:'پیشرفت و مستندات'},
@@ -45,14 +45,14 @@ const modules=[
 const adminModules=[];
 const demoAccounts=[{mobile:'09120000001',label:'مدیر کل'},{mobile:'09120000002',label:'مدیر تولید'},{mobile:'09120000003',label:'مدیر مالی'},{mobile:'09120000004',label:'فراگیر'},{mobile:'09120000005',label:'عضو تأییدشده'},{mobile:'09120000006',label:'حساب غیرفعال'}];
 const journey=[{n:1,title:'آغاز مسیر',desc:'آموزش و شناخت صنعت',icon:BookOpen},{n:2,title:'ورود به بازار',desc:'تأیید صلاحیت',icon:ShieldCheck},{n:3,title:'خلق یک بازی',desc:'انتخاب و تصمیم‌گیری',icon:Gamepad2},{n:4,title:'صاحب مشارکت',desc:'انتشار و درآمد',icon:Trophy}];
-const title=computed(()=>page.value==='admin-member'?'پرونده عضو':page.value==='club'?'تالار دستاوردهای من':page.value==='admin-club'?'باشگاه سازندگان':page.value==='production'?'تولید و گزارش‌ها':page.value==='finance'?'امور مالی بازی‌ها':page.value==='admin-chat'?'مدیریت گفتگوها':page.value==='stages'?'مسیر خلق بازی':page.value==='admin-stages'?'مدیریت سطح‌ساز':page.value==='market'?'بازار فصلی بازی‌ها':page.value==='portfolio'?'بازی‌های من':page.value==='admin-market'?'مدیریت فصل‌ها و بازی‌ها':page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
+const title=computed(()=>page.value==='admin-member'?'پرونده عضو':page.value==='club'?'تالار دستاوردهای من':page.value==='admin-club'?'باشگاه سازندگان':page.value==='production-options'?'گزینه‌سازی بازی':page.value==='production'?'تولید و گزارش‌ها':page.value==='finance'?'امور مالی بازی‌ها':page.value==='admin-chat'?'مدیریت گفتگوها':page.value==='stages'?'مسیر خلق بازی':page.value==='admin-stages'?'مدیریت سطح‌ساز':page.value==='market'?'بازار فصلی بازی‌ها':page.value==='portfolio'?'بازی‌های من':page.value==='admin-market'?'مدیریت فصل‌ها و بازی‌ها':page.value==='academy'?'آکادمی و ارزیابی':page.value==='admin-academy'?'مدیریت آکادمی و پکیج‌ها':page.value==='wallet'?'کیف پول':page.value==='users'?'مدیریت کاربران':page.value==='profile'?'حساب کاربری':isAdmin.value?'نمای کلی مدیریت':'داشبورد من');
 const stats=[{label:'کل کاربران',key:'total',icon:Users,kind:'gold'},{label:'حساب فعال',key:'active',icon:CheckCircle2,kind:'green'},{label:'فراگیران',key:'learners',icon:GraduationCap,kind:'blue'},{label:'اعضای تأییدشده',key:'approved',icon:ShieldCheck,kind:'gold'}];
 function toast(text){notice.value=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.value='',4000);}
 function go(p){window.location.hash='/'+p;syncPage();}
 function syncPage(){
  const requested=window.location.hash.replace(/^#\/?/,'').split('?')[0]||'dashboard';
  if(!user.value){page.value='login';return;}
- const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-stages','admin-chat','finance','production','admin-club','admin-member']:[]),...(isProduction.value?['production']:[]),...(isFinance.value?['finance']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages','club']:[])];
+ const allowed=['dashboard','profile',...(isAdmin.value?['users','admin-academy','admin-market','admin-stages','admin-chat','finance','production','admin-club','admin-member']:[]),...(isProduction.value?['production','production-options']:[]),...(isFinance.value?['finance']:[]),...(isMember.value?['academy','wallet','market','portfolio','stages','club']:[])];
  const next=allowed.includes(requested)?requested:'dashboard';
  page.value=next;mobileMenu.value=false;
  if(requested!==next)window.history.replaceState(null,'','#/'+next);
@@ -172,7 +172,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <Portfolio v-else-if="page==='portfolio'&&isMember" @auth-error="handleAuthError"/>
     <AdminMarket v-else-if="page==='admin-market'&&isAdmin" @auth-error="handleAuthError"/>
     <MemberJourney v-else-if="page==='stages'&&isMember" @auth-error="handleAuthError"/>
-    <StageWorkspace v-else-if="page==='admin-stages'&&isAdmin" :admin="true" @auth-error="handleAuthError"/>
+    <StageWorkspace v-else-if="page==='admin-stages'&&isAdmin" :admin="true" @auth-error="handleAuthError"/><StageWorkspace v-else-if="page==='production-options'&&isProduction" production @auth-error="handleAuthError"/>
     <AdminChat v-else-if="page==='admin-chat'&&isAdmin" @auth-error="handleAuthError"/>
     <AdminFinance v-else-if="page==='finance'&&(isAdmin||isFinance)" @auth-error="handleAuthError"/>
     <AdminProduction v-else-if="page==='production'&&(isAdmin||isProduction)" @auth-error="handleAuthError"/>

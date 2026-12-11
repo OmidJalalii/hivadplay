@@ -49,11 +49,11 @@ final class StageService {
  }
  private function withStage(int $id,callable $fn){return DB::transaction(function()use($id,$fn){$initial=ProjectStage::findOrFail($id);$project=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();$stage=ProjectStage::whereKey($id)->lockForUpdate()->firstOrFail();return $fn($project,$stage);},3);}
  public function saveOption(User $admin,int $id,?int $option,array $data):StageOption {
-  abort_unless($admin->isAdmin(),403);return $this->withStage($id,function($p,$s)use($admin,$option,$data){
+  abort_unless($admin->active&&in_array($admin->role,['admin','production'],true),403);return $this->withStage($id,function($p,$s)use($admin,$option,$data){
    if($s->status!=='preparation')$this->fail('گزینه‌ها فقط در زمان آماده‌سازی قابل ویرایش‌اند.');
    if($data['approved']&&(int)$data['cost']>$s->rules['option_budget'])$this->fail('هزینه گزینه از سقف مصوب مرحله بیشتر است.');
    $o=$option?$s->options()->whereKey($option)->firstOrFail():new StageOption(['project_stage_id'=>$s->id]);
-   $o->fill($data)->save();$this->audit($admin,'option_saved',$s,['option_id'=>$o->id,'approved'=>$o->approved]);return $o;
+   if(!$admin->isAdmin()){abort_unless(!$o->approved,403,'گزینه تاییدشده فقط توسط مدیر قابل ویرایش است.');$data['approved']=false;}$o->fill($data)->save();$this->audit($admin,'option_saved',$s,['option_id'=>$o->id,'approved'=>$o->approved]);return $o;
   });
  }
  public function open(User $admin,int $id):ProjectStage {
@@ -109,6 +109,8 @@ final class StageService {
  }
  public function stageData(ProjectStage $s,?User $u=null):array {
   $admin=$u===null;$m=$u?$s->memberships()->where('user_id',$u->id)->first():null;$out=$s->toArray();$out['options']=$admin?$s->options()->get():(in_array($s->status,['admission','awaiting_vote','awaiting_delivery','blocked','completed','voting'],true)?$s->options()->where('approved',true)->get():[]);
+  $media=DB::table('stage_option_media')->whereIn('stage_option_id',$out['options']->pluck('id'))->orderBy('id')->get()->groupBy('stage_option_id');
+  $out['options']=$out['options']->map(function($o)use($s,$media){$data=$o->toArray();$data['media']=$media->get($o->id,collect())->map(fn($m)=>['id'=>$m->id,'name'=>$m->name,'kind'=>$m->kind,'url'=>'/api/v1/stages/'.$s->id.'/options/'.$o->id.'/media/'.$m->id])->values();return $data;});
   if($admin){$out['active_count']=$s->memberships()->where('status','active')->count();$out['observer_count']=$s->memberships()->where('status','observer')->count();}
   else{$out['membership']=$m;$out['quote']=$m&&$s->status==='admission'?$this->entryQuote($s,$u):null;}
   return $out;

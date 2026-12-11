@@ -4,7 +4,7 @@ use App\Models\{GameProject,ProjectStage};
 use App\Services\StageService;
 use Illuminate\Http\Request;
 class AdminStageController {
- public function index(StageService $s){return response()->json(['projects'=>GameProject::where('published',true)->latest('id')->get()->map(fn($p)=>['id'=>$p->id,'title'=>$p->title,'roadmap'=>$p->roadmap,'stages'=>ProjectStage::where('game_project_id',$p->id)->orderBy('position')->get()->map(fn($stage)=>$s->stageData($stage))])]);}
+ public function index(Request $r,StageService $s){abort_unless($r->user()->active&&in_array($r->user()->role,['admin','production'],true),403);return response()->json(['projects'=>GameProject::where('published',true)->latest('id')->get()->map(fn($p)=>['id'=>$p->id,'title'=>$p->title,'roadmap'=>$p->roadmap,'stages'=>ProjectStage::where('game_project_id',$p->id)->orderBy('position')->get()->map(fn($stage)=>$s->stageData($stage))])]);}
  public function initialize(Request $r,int $project,StageService $s){return response()->json(['stage'=>$s->initialize($r->user(),$project)]);}
  public function option(Request $r,int $stage,StageService $s,?int $option=null){$d=$r->validate(['title'=>'required|string|max:150','description'=>'required|string|max:5000','image_url'=>'nullable|url:https|max:500','video_url'=>'nullable|url:https|max:500','cost'=>'required|integer|min:0|max:100000000000','approved'=>'required|boolean']);return response()->json(['option'=>$s->saveOption($r->user(),$stage,$option,$d)]);}
  public function open(Request $r,int $stage,StageService $s){return response()->json(['stage'=>$s->open($r->user(),$stage)]);}

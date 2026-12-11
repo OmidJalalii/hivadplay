@@ -9,6 +9,7 @@ use App\Http\Controllers\MarketController;
 use App\Http\Controllers\AdminMarketController;
 use App\Http\Controllers\StageController;
 use App\Http\Controllers\AdminStageController;
+use App\Http\Controllers\OptionMediaController;
 use App\Http\Controllers\CouncilController;
 use App\Http\Controllers\StageChatController;
 use App\Http\Controllers\ProjectFinanceController;
@@ -42,6 +43,9 @@ Route::prefix('api/v1')->group(function(){
         Route::post('/market/projects/{project}/invest',[MarketController::class,'invest'])->whereNumber('project');
         Route::get('/portfolio',[MarketController::class,'portfolio']);
         Route::get('/stages',[StageController::class,'index']);
+        Route::get('/stages/{stage}/options/{option}/media/{media}',[OptionMediaController::class,'show'])->whereNumber('stage')->whereNumber('option')->whereNumber('media');
+        Route::post('/stages/{stage}/options/{option}/media',[OptionMediaController::class,'upload'])->whereNumber('stage')->whereNumber('option')->middleware('throttle:20,1');
+        Route::delete('/stages/{stage}/options/{option}/media/{media}',[OptionMediaController::class,'delete'])->whereNumber('stage')->whereNumber('option')->whereNumber('media');
         Route::post('/stages/{stage}/join',[StageController::class,'join'])->whereNumber('stage');
         Route::get('/stages/{stage}/council',[CouncilController::class,'show'])->whereNumber('stage');
         Route::post('/stages/{stage}/council/vote',[CouncilController::class,'vote'])->whereNumber('stage');
@@ -66,6 +70,9 @@ Route::prefix('api/v1')->group(function(){
         Route::get('/projects/{project}/reports',[ProductionReportController::class,'member'])->whereNumber('project');
         Route::get('/projects/{project}/reports/{report}/media/{media}',[ProductionReportController::class,'image'])->whereNumber('project')->whereNumber('report')->whereNumber('media');
         Route::prefix('production')->group(function(){
+            Route::get('/stages',[AdminStageController::class,'index']);
+            Route::post('/stages/{stage}/options',[AdminStageController::class,'option'])->whereNumber('stage');
+            Route::put('/stages/{stage}/options/{option}',[AdminStageController::class,'option'])->whereNumber('stage')->whereNumber('option');
             Route::get('/projects',[ProductionReportController::class,'projects']);
             Route::get('/projects/{project}/reports',[ProductionReportController::class,'staff'])->whereNumber('project');
             Route::post('/projects/{project}/reports',[ProductionReportController::class,'create'])->whereNumber('project');
