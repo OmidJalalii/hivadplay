@@ -2,7 +2,7 @@
 import {computed,ref,watch} from 'vue';
 import {Gamepad2,CarFront,Type,Dices,Compass,Lightbulb} from 'lucide-vue-next';
 const props=defineProps({game:{type:Object,required:true}});
-const conceptFiles={'demo-light':'light','demo-words':'words','demo-ludo':'ludo','demo-race':'race','demo-island':'island','demo-stage-lab':'city'};
+const conceptFiles={'demo-light':'light','demo-words':'words','demo-ludo':'ludo','demo-race':'race','demo-island':'island','demo-stage-lab':'city','demo-build-roadmap':'city'};
 const concept=computed(()=>conceptFiles[props.game.code]);
 const source=computed(()=>props.game.cover_url||(concept.value?'/play-art/'+concept.value+'.webp':null));
 const illustrative=computed(()=>!props.game.cover_url&&!!concept.value);
