@@ -57,7 +57,7 @@ class AdminStageController {
   $data=$r->isMethod('DELETE')?null:$r->validate(['title'=>'required|string|max:150','description'=>'nullable|string|max:2000','max_choices'=>'required|integer|min:1|max:20','winner_count'=>'required|integer|min:1|max:20','position'=>'required|integer|min:1|max:100','visibility'=>'required|in:public,secret']);
   \App\Services\QuestionCouncil::save($r->user(),$stage,$question,$data);return response()->json(['ok'=>true]);
  }
- public function open(Request $r,int $stage,StageService $s){return response()->json(['stage'=>$s->open($r->user(),$stage)]);}
- public function close(Request $r,int $stage,StageService $s){return response()->json(['stage'=>$s->close($r->user(),$stage)]);}
+ public function open(Request $r,int $stage,StageService $s){$d=$r->validate(['early'=>'sometimes|boolean']);return response()->json(['stage'=>$s->open($r->user(),$stage,(bool)($d['early']??false))]);}
+ public function close(Request $r,int $stage,StageService $s){$d=$r->validate(['early'=>'sometimes|boolean']);return response()->json(['stage'=>$s->close($r->user(),$stage,(bool)($d['early']??false))]);}
  public function deliver(Request $r,int $stage,StageService $s){$d=$r->validate(['report'=>'required|string|max:10000']);return response()->json(['stage'=>$s->deliver($r->user(),$stage,$d['report'])]);}
 }

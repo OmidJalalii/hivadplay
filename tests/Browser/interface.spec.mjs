@@ -840,6 +840,45 @@ test('production staff opens the active level from the build roadmap',async({pag
  await expect(page.locator('.stage-detail').getByRole('heading',{name:/طراحی گرافیک/})).toBeVisible();
 });
 
+test('admin can advance discussion and record multi-question consensus',async({page})=>{
+ const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
+ const game={...sampleGames[1],roadmap:[{title:'طراحی بازی',days:2,description:'شرح'}]};
+ const options=[{id:11,stage_question_id:3,title:'اول',approved:true,cost:0},{id:12,stage_question_id:3,title:'دوم',approved:true,cost:0},{id:13,stage_question_id:3,title:'سوم',approved:true,cost:0}];
+ const stage={id:24,position:3,title:'طراحی بازی',status:'voting',rules:{decision:true},options};
+ const future='2099-01-01T00:00:00Z';
+ const council={phase:'discussion1',status:'running',decision_steps:[{kind:'discussion',minutes:20},{kind:'vote',minutes:15}],flow_mode:'compact',
+  can_advance:true,can_record_consensus:true,demo:true,seat_count:8,own_requests:[],own_stake:0,public_support:{},
+  windows:Array(6).fill(future),ends_at:future,starts_at:'2026-12-12T00:00:00Z',
+  questions:[{id:3,title:'کدام دو گزینه؟',winner_count:2,max_choices:2,allowed_ids:[11,12,13],own_choices:[],public_support:{},rank_order:[]}]};
+ let submitted;
+ const responses={'/me':{user},'/config':{demo:true},'/admin/market':{projects:[game],seasons:[]},'/admin/stages':{projects:[{...game,stages:[stage]}]}};
+ await page.route('**/api/v1/**',r=>{
+  const path=new URL(r.request().url()).pathname.replace('/api/v1','');
+  if(path.endsWith('/council/advance')){
+   expect(r.request().postDataJSON()).toEqual({phase:'discussion1'});
+   council.phase='final_vote';
+  }
+  if(path.endsWith('/council/consensus')){
+   submitted=r.request().postDataJSON();
+   Object.assign(council,{phase:'completed',status:'completed',can_advance:false,can_record_consensus:false,result:{method:'consensus',consensus_reason:submitted.reason}});
+   stage.status='completed';
+  }
+  return r.fulfill({json:path.includes('/council')?{council}:responses[path]||{}});
+ });
+ await page.goto('/login#/admin-game?project=102&tool=stages&level=3&section=execution');
+ await page.getByRole('button',{name:'پایان نوبت و ادامه'}).click();
+ await page.getByRole('button',{name:'تأیید پایان نوبت'}).click();
+ await expect(page.getByRole('button',{name:'پایان زودتر رأی‌گیری'})).toBeVisible();
+ await page.getByRole('button',{name:'ثبت نتیجهٔ توافق'}).click();
+ await page.getByRole('checkbox',{name:'اول',exact:true}).check();
+ await page.getByRole('checkbox',{name:'دوم',exact:true}).check();
+ await expect(page.getByRole('checkbox',{name:'سوم',exact:true})).toBeDisabled();
+ await page.getByLabel('دلیل ثبت توافق').fill('توافق اعضا در گفتگو');
+ await page.getByRole('button',{name:'تأیید و ثبت نتیجه'}).click();
+ await expect(page.getByText('نتیجه با توافق شورا ثبت شد. توافق اعضا در گفتگو')).toBeVisible();
+ expect(submitted).toEqual({phase:'final_vote',choices:{3:[11,12]},reason:'توافق اعضا در گفتگو'});
+});
+
 test('draft level list opens one editor, adds and removes a level without changing other levels',async({page})=>{
  const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
  const project={...sampleGames[1],funded:0,season_id:1,published:false,paused:false,roadmap:[{title:'ایده اولیه',days:4,description:'شرح اول'},{title:'طراحی اولیه',days:6,description:'شرح دوم'}]};

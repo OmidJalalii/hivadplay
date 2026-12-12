@@ -15,6 +15,34 @@ const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date
 const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'متوقف؛ تعداد یا شرایط اعضا کافی نیست'};
 const phase=computed(()=>c.value?.phase);const compactFlow=computed(()=>c.value?.flow_mode==='compact');const custom=computed(()=>!!c.value?.decision_steps?.length);const phaseTitle=computed(()=>custom.value&&phase.value==='discussion1'?'گفتگو':phase.value==='final_vote'&&c.value?.vote_public?'رأی نهایی شفاف':phase.value==='discussion1'&&Number(props.stage.position)!==3?'گفت‌وگو و انتخاب اولیه':labels[phase.value]);const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);
 const canVote=computed(()=>active.value&&remain.value>0&&c.value?.can_vote_now!==false&&['discussion1','capital1','discussion2','capital2','locked_discussion','final_vote','runoff'].includes(phase.value));
+const adminAction=ref(null),adminPhase=ref(null),consensusReason=ref(''),consensusChoices=ref({}),consensusOption=ref(null);
+const approvedOptions=computed(()=>props.stage.options.filter(option=>option.approved));
+const optionGroups=computed(()=>(c.value?.questions||[]).map(question=>({
+ ...question,options:approvedOptions.value.filter(option=>Number(option.stage_question_id)===Number(question.id)),
+})));
+const consensusReady=computed(()=>Boolean(consensusReason.value.trim())&&(optionGroups.value.length
+ ?optionGroups.value.every(question=>(consensusChoices.value[question.id]||[]).length===Number(question.winner_count))
+ :Boolean(consensusOption.value)));
+const voteWindow=computed(()=>['final_vote','runoff'].includes(phase.value));
+function openAdminAction(kind){
+ adminAction.value=kind;
+ adminPhase.value=phase.value;
+ consensusReason.value='';
+ consensusOption.value=null;
+ consensusChoices.value=Object.fromEntries(optionGroups.value.map(question=>[question.id,[]]));
+}
+async function submitAdminAction(){
+ const body={phase:adminPhase.value};
+ if(adminAction.value==='consensus'){
+  if(!consensusReady.value)return;
+  body.reason=consensusReason.value.trim();
+  if(optionGroups.value.length)body.choices=consensusChoices.value;
+  else body.option_id=consensusOption.value;
+ }
+ await action(adminAction.value,body);
+ if(!error.value)adminAction.value=null;
+}
+watch(phase,()=>{if(adminPhase.value!==phase.value)adminAction.value=null;});
 const round=computed(()=>phase.value==='capital1'||compactFlow.value&&!custom.value&&phase.value==='discussion1'?1:phase.value==='capital2'?2:0);
 const reserved=computed(()=>round.value?(c.value?.own_requests||[]).filter(r=>r.round===round.value).reduce((n,r)=>n+Number(r.amount),0):0);
 const capitalRemaining=computed(()=>Math.max(0,Math.floor((c.value?.own_stake||0)/2)-reserved.value));
@@ -68,6 +96,30 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
   <div v-if="c.paused" class="hint"><LockKeyhole :size="18"/> پروژه متوقف است؛ ثبت رأی و عملیات مالی مجاز نیست.</div>
   <p class="hint" v-if="phase==='final_vote'&&c.own_vote&&canVote">رأی قبلی‌ات معتبر است و تا پایان مهلت می‌توانی آن را تغییر بدهی.</p>
   <CouncilTimeline :council="c" :now="clock" :can-vote="canVote" :admin="admin" :first-stage="Number(stage.position)===3" :choice-title="stage.options.find(o=>o.id===c.own_vote)?.title"/>
+  <div v-if="admin&&!c.paused&&['settle1','settle2','final_due','runoff_due'].includes(phase)" class="council-actions"><button v-if="['settle1','settle2'].includes(phase)" class="btn primary" :disabled="busy" @click="action('settle')">بررسی همه درخواست‌های افزایش مبلغ</button><button v-if="['final_due','runoff_due'].includes(phase)" class="btn primary" :disabled="busy" @click="action('finalize')">محاسبه و ثبت نتیجه نهایی</button></div>
+  <div v-if="admin&&(c.can_advance||c.can_record_consensus)" class="council-actions">
+   <button v-if="c.can_advance" type="button" class="btn subtle" :disabled="busy" @click="openAdminAction('advance')">{{voteWindow?'پایان زودتر رأی‌گیری':'پایان نوبت و ادامه'}}</button>
+   <button v-if="c.can_record_consensus" type="button" class="btn subtle" :disabled="busy" @click="openAdminAction('consensus')">ثبت نتیجهٔ توافق</button>
+  </div>
+  <form v-if="adminAction==='advance'&&c.can_advance" class="form-stack" @submit.prevent="submitAdminAction">
+   <p>{{voteWindow?'با پایان مهلت، نتیجه از رأی‌های ثبت‌شده و طبق حد نصاب محاسبه می‌شود.':'مهلت این نوبت پایان می‌یابد و اگر درخواست افزایش مشارکت ثبت شده باشد، تسویه طبق روال انجام می‌شود.'}}</p>
+   <div class="council-actions"><button type="button" class="btn subtle" @click="adminAction=null">انصراف</button><button class="btn primary" :disabled="busy">تأیید پایان نوبت</button></div>
+  </form>
+  <form v-if="adminAction==='consensus'&&c.can_record_consensus" class="form-stack" @submit.prevent="submitAdminAction">
+   <p>گزینه‌هایی را که اعضا بر سرشان توافق کرده‌اند ثبت کنید. با تأیید، تصمیم این سطح قطعی می‌شود.</p>
+   <fieldset v-for="question in optionGroups" :key="question.id">
+    <legend>{{question.title}} · {{fa(question.winner_count)}} برنده</legend>
+    <label v-for="option in question.options" :key="option.id" class="toggle-row">
+     <input v-model="consensusChoices[question.id]" type="checkbox" :value="option.id"
+      :disabled="!consensusChoices[question.id].includes(option.id)&&consensusChoices[question.id].length>=question.winner_count">
+     {{option.title}}
+    </label>
+   </fieldset>
+   <label v-if="!optionGroups.length">گزینهٔ مورد توافق<select v-model="consensusOption" required><option :value="null" disabled>انتخاب کنید</option><option v-for="option in approvedOptions" :key="option.id" :value="option.id">{{option.title}}</option></select></label>
+   <label>دلیل ثبت توافق<textarea v-model="consensusReason" rows="2" maxlength="3000" required></textarea></label>
+   <div class="council-actions"><button type="button" class="btn subtle" @click="adminAction=null">انصراف</button><button class="btn primary" :disabled="busy||!consensusReady">تأیید و ثبت نتیجه</button></div>
+  </form>
+  <div v-if="c.result?.method==='consensus'" class="academy-success">نتیجه با توافق شورا ثبت شد. {{c.result.consensus_reason}}</div>
   <p v-if="!admin&&!c.own_stake" class="hint"><Info :size="17"/> در این شورا فقط می‌توانید وضعیت را ببینید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p>
   <section v-if="!admin&&!c.vote_public&&['final_vote','runoff'].includes(phase)" class="secret-vote-banner" :key="phase"><span class="secret-vote-icon"><LockKeyhole :size="32"/></span><div><h3>{{phase==='runoff'?'دور دوم؛ رأی محرمانه':'لحظه تصمیم نهایی'}}</h3><p>تا پایان رأی‌گیری نهایی، انتخاب دیگران مخفی است.</p></div></section><div v-else-if="admin&&!c.vote_public&&['final_vote','runoff'].includes(phase)" class="hint"><LockKeyhole :size="17"/> تا پایان رأی‌گیری نهایی، میزان رأی گزینه‌ها نمایش داده نمی‌شود.</div>
   <QuestionBallot v-if="c.questions?.length" :stage="stage" :council="c" :can-vote="canVote" :admin="admin" :busy="busy" @vote="voteQuestion" @tie="body=>action('tie',body)"/>
@@ -102,9 +154,9 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
   </details>
  
   <details v-if="c.own_requests.length"><summary>سوابق درخواست‌های من</summary><div v-for="(r,i) in c.own_requests" :key="r.id||i" class="hint">نوبت {{fa(r.round)}} · درخواست {{fa(r.amount)}} تومان · {{r.accepted===null?'رزرو شده':'پذیرفته شده '+fa(r.accepted)+' تومان'}}</div></details>
-  <div v-if="admin&&!c.paused" class="council-actions"><button v-if="['settle1','settle2'].includes(phase)" class="btn primary" :disabled="busy" @click="action('settle')">بررسی همه درخواست‌های افزایش مبلغ</button><button v-if="['final_due','runoff_due'].includes(phase)" class="btn primary" :disabled="busy" @click="action('finalize')">محاسبه و ثبت نتیجه نهایی</button><form v-if="phase==='tie_break'&&!c.questions?.length" class="form-stack" @submit.prevent="action('tie',{option_id:choice,reason})"><label>علت انتخاب در رفع تساوی<textarea v-model="reason" rows="3" required></textarea></label><button class="btn primary" :disabled="busy||!choice||!reason.trim()">ثبت رفع تساوی</button></form></div>
+  <div v-if="admin&&!c.paused&&phase==='tie_break'&&!c.questions?.length" class="council-actions"><form class="form-stack" @submit.prevent="action('tie',{option_id:choice,reason})"><label>علت انتخاب در رفع تساوی<textarea v-model="reason" rows="3" required></textarea></label><button class="btn primary" :disabled="busy||!choice||!reason.trim()">ثبت رفع تساوی</button></form></div>
   <section v-if="!admin&&c.result?.winner" class="council-outcome" :data-outcome="!c.own_vote?'neutral':c.own_vote===c.result.winner?'win':'continue'"><div class="outcome-emblem"><component :is="c.own_vote===c.result.winner?Trophy:Flag" :size="38"/></div><h2>{{!c.own_vote?'نتیجه این مرحله مشخص شد':c.own_vote===c.result.winner?'تبریک! انتخابت برنده شد!':'این بار انتخاب دیگری برنده شد'}}</h2><p>{{c.own_vote===c.result.winner?'تصمیم تو در مسیر ساخت بازی اثر گذاشت.':'مسیر ساخت ادامه دارد و فرصت‌های بعدی پیش رو هستند.'}}</p><b>گزینه برنده: {{stage.options.find(o=>o.id===c.result.winner)?.title}}</b><small>این نتیجه مربوط به انتخاب گزینه است، نه سود یا زیان مالی.</small></section>
-  <div v-if="admin&&c.result?.winner" class="academy-success"><CheckCircle2 :size="23"/> گزینه برنده: {{stage.options.find(o=>o.id===c.result.winner)?.title}} · {{c.result.hivad_tie_break?'رفع تساوی هیواد':'نتیجه رأی اعضا'}}. تیم باید گزارش اجرای تصمیم را ثبت کند.</div>
+  <div v-if="admin&&c.result?.winner" class="academy-success"><CheckCircle2 :size="23"/> گزینه برنده: {{stage.options.find(o=>o.id===c.result.winner)?.title}} · {{c.result.method==='consensus'?'توافق شورا':c.result.hivad_tie_break?'رفع تساوی هیواد':'نتیجه رأی اعضا'}}. تیم باید گزارش اجرای تصمیم را ثبت کند.</div>
   <details v-if="c.result?.scores" class="council-result" :open="admin?true:undefined"><summary>جزئیات نتیجه ثبت‌شده</summary><div v-for="(r,oid) in c.result.scores" :key="oid" class="activity-row"><b>{{stage.options.find(o=>o.id===Number(oid))?.title}}</b><strong>{{fa(Math.round(r.score*100)/100)}} امتیاز از ۹۵</strong></div><p v-if="c.result.tie_reason" class="justify">دلیل رفع تساوی: {{c.result.tie_reason}}</p></details>
   <div v-if="phase==='blocked'" class="hint">نتیجه قطعی صادر نشده است. مشارکت قبلی حذف نمی‌شود؛ مدیریت باید درباره ادامه این مرحله تصمیم بگیرد.</div>
  </template>

@@ -11,10 +11,10 @@ const steps=computed(()=>data.value?gameRoadmap(data.value,props.admin):[]);
 const next=computed(()=>steps.value.find(step=>step.state==='ready'&&(step.action||step.id==='levels')));
 const levelLabels={draft:'پیش‌نویس',scheduled:'در صف اجرا',preparation:'آماده‌سازی',admission:'ورود اعضا',awaiting_vote:'در انتظار شروع رأی',voting:'شورا',awaiting_delivery:'در انتظار خروجی',blocked:'متوقف',completed:'تکمیل شده'};
 const activeInstructions={
- preparation:'گزینه‌ها را آماده کنید. مدیر پس از پایان استراحت می‌تواند ورود اعضا را باز کند.',
- admission:'پس از پایان مهلت، مدیر ورود را می‌بندد و تعداد اعضای واجد شرایط بررسی می‌شود.',
+ preparation:'گزینه‌ها را آماده کنید. مدیر می‌تواند استراحت را پایان دهد و ورود اعضا را باز کند.',
+ admission:'مدیر پس از احراز شرایط اعضا می‌تواند ورود را زودتر ببندد.',
  awaiting_vote:'مدیر شورا را شروع می‌کند تا نوبت‌های تعریف‌شده اجرا شوند.',
- voting:'زمان‌بندی شورا را دنبال کنید و نتیجهٔ رأی را پس از پایان نوبت‌ها ثبت کنید.',
+ voting:'مدیر می‌تواند نوبت فعلی را پایان دهد، یا پیش از ثبت رأی نتیجهٔ توافق را ثبت کند.',
  awaiting_delivery:'مدیر گزارش خروجی را ثبت می‌کند تا سطح بعد آماده شود.',
  blocked:'مدیر وضعیت شورا را بررسی می‌کند تا دلیل توقف مشخص شود.',
 };

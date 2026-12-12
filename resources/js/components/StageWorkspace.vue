@@ -1,6 +1,6 @@
 <script setup>
 import {productionEstimate} from '../productionEstimate';
-import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue';
+import {ref,computed,onMounted,onBeforeUnmount,nextTick,watch} from 'vue';
 import {Layers3,Clock3,LockKeyhole,CheckCircle2,Users,Plus,Pencil,ShieldCheck,ArrowLeft,RefreshCw,Gamepad2,Eye,Wallet,Trash2} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
@@ -23,7 +23,13 @@ function pick(p){projectId.value=p.id;stageId.value=p.stages.find(s=>s.position=
 function select(s){stageId.value=s.id;editing.value=false;confirmRemoval.value=null;activeMedia.value=null;ack.value=false;report.value='';key=requestKey();}
 async function load(){try{const r=await api((props.admin?'/admin/stages':props.production?'/production/stages':'/stages')+(props.projectScope?'?project_id='+props.projectScope:''));projects.value=props.projectScope?r.projects.filter(p=>p.id===props.projectScope):r.projects;loaded.value=true;if(props.admin&&props.projectScope){const p=projects.value.find(p=>p.id===props.projectScope);if(!p){error.value='پروژه در دسترس نیست.';return;}projectId.value=p.id;stageId.value=props.levelPage?p.stages.find(s=>Number(s.position)===props.levelPosition)?.id||null:null;return;}if(initialSelection&&props.admin){initialSelection=false;const q=new URLSearchParams(location.hash.split('?')[1]||'');const pid=q.get('project'),sid=q.get('stage');if(pid&&(!props.projectScope||String(props.projectScope)===pid)){const p=projects.value.find(x=>String(x.id)===pid);if(!p){error.value='پروژه در دسترس نیست.';return;}pick(p);if(sid){const s=p.stages.find(x=>String(x.id)===sid);if(!s){stageId.value=null;error.value='مرحله در این پروژه یافت نشد.';return;}select(s);}return;}}if(!project.value&&projects.value.length)pick(projects.value[0]);else if(project.value&&!stage.value)pick(project.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
 async function perform(fn,msg){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn();notice.value=msg;editing.value=false;ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
-function action(name){const s=stage.value;const path='/admin/stages/'+s.id+'/'+name;return perform(()=>api(path,'POST',name==='deliver'?{report:report.value}:{}),'وضعیت مرحله ذخیره شد.');}
+const earlyAction=ref(null);
+watch(stageId,()=>{earlyAction.value=null;});
+function action(name,early=false){
+ const path='/admin/stages/'+stage.value.id+'/'+name;
+ earlyAction.value=null;
+ return perform(()=>api(path,'POST',name==='deliver'?{report:report.value}:{early}),'وضعیت مرحله ذخیره شد.');
+}
 const councilDuration=computed(()=>{
  const rules=stage.value?.rules;
  if(!rules)return '—';
@@ -135,7 +141,11 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
  </template>
  </QuestionEditor></div>
  <template v-if="!levelPage||levelSection==='execution'">
- <template v-if="admin"><button v-if="stage.status==='preparation'" class="btn primary" :disabled="busy||!restDone" @click="action('open')">انتشار و باز کردن دروازه</button><button v-if="stage.status==='admission'" class="btn primary" :disabled="busy||!gateDone" @click="action('close')">بستن ورود و بررسی تعداد اعضای لازم</button><form v-if="stage.status==='awaiting_delivery'" class="form-stack" @submit.prevent="action('deliver')"><label>گزارش خروجی مرحله<textarea required v-model="report" rows="4"></textarea></label><button class="btn primary" :disabled="busy">ثبت خروجی و شروع مرحله بعد</button></form></template>
+ <template v-if="admin"><button v-if="stage.status==='preparation'" class="btn primary" :disabled="busy||project.paused" @click="restDone?action('open'):earlyAction='open'">{{restDone?'باز کردن ورود اعضا':'پایان استراحت و باز کردن ورود'}}</button><button v-if="stage.status==='admission'" class="btn primary" :disabled="busy||project.paused" @click="gateDone?action('close'):earlyAction='close'">{{gateDone?'بستن ورود و بررسی اعضا':'بستن زودتر ورود اعضا'}}</button><div v-if="earlyAction&&['preparation','admission'].includes(stage.status)" class="hint">
+  <p>{{earlyAction==='open'?'استراحت پایان یابد و ورود اعضا باز شود؟':'اگر حد نصاب و سقف سهم برقرار باشد، مهلت ورود همین حالا بسته می‌شود.'}}</p>
+  <button type="button" class="btn subtle" @click="earlyAction=null">انصراف</button>
+  <button type="button" class="btn primary" :disabled="busy" @click="action(earlyAction,true)">تأیید و ادامه</button>
+ </div><form v-if="stage.status==='awaiting_delivery'" class="form-stack" @submit.prevent="action('deliver')"><label>گزارش خروجی مرحله<textarea required v-model="report" rows="4"></textarea></label><button class="btn primary" :disabled="busy">ثبت خروجی و شروع مرحله بعد</button></form></template>
  <template v-else-if="!production"><div v-if="stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> شما عضو فعال این مرحله هستید.</div><div v-else-if="stage.quote&&stage.status==='admission'&&!gateDone" class="stage-form"><div class="academy-metrics"><div><small>اعتبار افزایش مرحله قبل</small><strong>{{fa(stage.quote.previous_credit)}} تومان</strong></div><div><small>مراحل غیبت</small><strong>{{fa(stage.quote.missed)}}</strong></div><div><small>مشارکت لازم برای ورود</small><strong>{{fa(stage.quote.required)}} تومان</strong></div></div><p v-if="!stage.quote.allowed" class="hint">ورود دیرهنگام در این مرحله مجاز نیست.</p><template v-else><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و ثبت مشارکت آزمایشی را تأیید می‌کنم.</label><button class="btn primary" :disabled="!ack||busy" @click="join">ورود به مرحله <ArrowLeft :size="17"/></button></template></div><div v-else-if="stage.membership" class="hint"><Eye :size="18"/> مشاهده‌گر؛ مشارکت مالی قبلی شما محفوظ است.</div></template>
  <CouncilPanel v-if="!production&&['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" :key="stage.id" :stage="stage" :admin="admin" @updated="load" @auth-error="e=>emit('auth-error',e)"/><div v-if="stage.status==='blocked'" class="hint">تعداد اعضای فعال یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد. نتیجه‌ای ثبت نمی‌شود و مبالغ قبلی باقی می‌مانند. برای ادامه، مدیریت باید تصمیم بگیرد.</div><div v-if="stage.result?.report" class="hint justify">{{stage.result.report}}</div>
  </template>

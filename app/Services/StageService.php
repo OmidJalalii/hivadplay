@@ -99,13 +99,13 @@ final class StageService {
    if(!$admin->isAdmin()){abort_unless(!$o->approved,403,'گزینه تاییدشده فقط توسط مدیر قابل ویرایش است.');$data['approved']=false;}$o->fill($data)->save();$this->audit($admin,'option_saved',$s,['option_id'=>$o->id,'approved'=>$o->approved]);return $o;
   });
  }
- public function open(User $admin,int $id):ProjectStage {
-  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){
-   if($p->paused||$s->status!=='preparation'||$s->rest_until?->isFuture())$this->fail('مرحله هنوز آماده انتشار نیست.');
+ public function open(User $admin,int $id,bool $early=false):ProjectStage {
+  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$early){
+   if($p->paused||$s->status!=='preparation'||(!$early&&$s->rest_until?->isFuture()))$this->fail('مرحله هنوز آماده انتشار نیست.');
    if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2)$this->fail('حداقل دو گزینه تأییدشده لازم است.');
    if($s->rules['decision'])QuestionCouncil::validateReady($s);
    $owners=$this->owners($this->positions($p));foreach($owners as $uid=>$amount)StageMembership::firstOrCreate(['project_stage_id'=>$s->id,'user_id'=>$uid],['status'=>'observer']);
-   $s->update(['status'=>'admission','gate_open_at'=>now(),'gate_close_at'=>$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?now()->addMinutes(3):now()->addHours($s->rules['gate_hours'])]);$this->audit($admin,'gate_opened',$s);$this->enrollFirst($admin,$p,$s);return $s;
+   $s->update(['status'=>'admission','gate_open_at'=>now(),'gate_close_at'=>$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?now()->addMinutes(3):now()->addHours($s->rules['gate_hours'])]);$this->audit($admin,'gate_opened',$s,['early'=>$early]);$this->enrollFirst($admin,$p,$s);return $s;
   });
  }
  private function enrollFirst(User $admin,GameProject $p,ProjectStage $s):void{
@@ -158,13 +158,13 @@ final class StageService {
    return $s;
   });
  }
- public function close(User $admin,int $id):ProjectStage {
-  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){
-   if($s->status!=='admission'||$s->gate_close_at?->isFuture()||$p->paused)$this->fail('مهلت ورود هنوز پایان نیافته یا پروژه متوقف است.');
+ public function close(User $admin,int $id,bool $early=false):ProjectStage {
+  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$early){
+   if($s->status!=='admission'||(!$early&&$s->gate_close_at?->isFuture())||$p->paused)$this->fail('مهلت ورود هنوز پایان نیافته یا پروژه متوقف است.');
    $this->enrollFirst($admin,$p,$s);
    $owners=$this->owners($this->positions($p));$active=$s->memberships()->where('status','active')->pluck('user_id');$qualified=$this->activeOwners($owners)->intersect($active);$amounts=$owners->only($qualified->all());
-   if($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent){$s->update(['status'=>'blocked']);$this->audit($admin,'gate_blocked',$s,['active'=>$qualified->count()]);return $s;}
-   $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']);$this->audit($admin,'gate_closed',$s,['active'=>$qualified->count()]);return $s;
+   if($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent){if($early)$this->fail('برای بستن زودتر ورود، شرایط اعضا و سهم مشارکت باید برقرار باشد.');$s->update(['status'=>'blocked']);$this->audit($admin,'gate_blocked',$s,['active'=>$qualified->count()]);return $s;}
+   $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']+($early?['gate_close_at'=>now()]:[]));$this->audit($admin,'gate_closed',$s,['active'=>$qualified->count(),'early'=>$early]);return $s;
   });
  }
  // Only a later verified voting service may complete a decision stage; no admin override.
