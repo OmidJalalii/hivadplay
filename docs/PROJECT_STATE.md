@@ -333,3 +333,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - فصل‌ها و بازی‌ها → سطوح بازی → سطح: tabs follow configuration, questions/options, execution. Existing decision levels open on content; report-only levels open on execution. New levels show the settings form first. Saving changes to an existing level reloads the content on the same level.
 - Entry/budget rules are expandable in settings. Status, timing, participant counts and operational actions live in execution. Draft participant counts and empty media covers are omitted. Option actions wrap on mobile.
 - Verified npm run build, git diff --check, and Playwright 'draft level list' and 'admin opens project tools' using mocked APIs. No deployment.
+
+### Question-first ballot content management
+- فصل‌ها و بازی‌ها → سطح → سؤال‌ها و گزینه‌ها opens the question list. Create/save questions there, then enter مدیریت گزینه‌ها for a specific question. The option editor appears only inside that question and automatically assigns new options to it. Return to the list to choose a different question.
+- Existing options without a question appear behind گزینه‌های قبلی بدون سؤال and can be edited or assigned to a question. Creating standalone options from the managed ballot screen has been removed.
+- Verified npm run build, git diff --check and both Playwright tests 'draft level list' and 'admin opens project tools' with mocked APIs. No deployment.

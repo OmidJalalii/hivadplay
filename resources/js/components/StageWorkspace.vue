@@ -36,6 +36,11 @@ function prepareDrafts(){
 }
 function init(){return perform(()=>api('/admin/stages/projects/'+projectId.value+'/initialize','POST',{}),'مراحل مطابق نقشه راه ایجاد شدند.');}
 const editingQuestion=ref(null);
+function closeOptionEditor(){
+ editing.value=false;
+ activeMedia.value=null;
+ confirmRemoval.value=null;
+}
 async function edit(o=null,questionId=null){
  editingQuestion.value=questionId;
  form.value=o?{...o}:{...defaults(),stage_question_id:questionId};
@@ -97,9 +102,9 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
  <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{remaining(stage.gate_close_at)}}</small></div></div>
  <div v-if="admin&&stage.status!=='draft'" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>
  </template>
- <div v-show="!levelPage||levelSection==='content'"><QuestionEditor :key="stage.id" :stage="stage" :managed="(admin||production)&&stage.rules.decision" :editable="admin&&canEditOptions" @updated="load" @auth-error="e=>emit('auth-error',e)">
+ <div v-show="!levelPage||levelSection==='content'"><QuestionEditor :key="stage.id" :stage="stage" :managed="(admin||production)&&stage.rules.decision" :editable="admin&&canEditOptions" @updated="load" @change-view="closeOptionEditor" @auth-error="e=>emit('auth-error',e)">
  <template #options="{question,options,allowCreate}">
-  <div class="panel-head"><div><h4>{{question?'گزینه‌های سؤال':stage.questions?.length?'گزینه‌های بدون سؤال':'گزینه‌های مرحله'}}</h4></div><button v-if="canEditOptions&&allowCreate" type="button" class="btn subtle" @click="edit(null,question?.id??null)"><Plus :size="18"/> افزودن گزینه</button></div>
+  <div class="panel-head"><h4>{{question?'گزینه‌ها':'گزینه‌های مرحله'}}</h4><button v-if="canEditOptions&&allowCreate" type="button" class="btn subtle" @click="edit(null,question?.id??null)"><Plus :size="18"/> افزودن گزینه</button></div>
   <div v-if="!options.length&&!editing" class="empty-state">هنوز گزینه‌ای ثبت نشده است.</div>
  <form v-if="editing&&canEditOptions&&editingQuestion===(question?.id??null)" ref="optionEditor" class="form-stack stage-form" @submit.prevent="save"><h4>{{form.id?'ویرایش گزینه':'گزینهٔ جدید'}}</h4><label v-if="form.id&&stage.questions?.length">انتقال به سؤال<select v-model="form.stage_question_id" required><option :value="null" disabled>انتخاب سؤال</option><option v-for="q in stage.questions" :key="q.id" :value="q.id">{{q.title}}</option></select></label><label>عنوان<input v-model="form.title" required maxlength="150"></label><label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label><label>مزیت<textarea v-model="form.advantages" maxlength="600"/></label>
  <label>چالش یا محدودیت<textarea v-model="form.drawbacks" maxlength="600"/></label>
