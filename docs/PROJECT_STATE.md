@@ -328,3 +328,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Options grouped under each question
 - فصل‌ها و بازی‌ها → سطح: create the question, then use افزودن گزینه in its card. New options inherit the parent question automatically. Edit an existing option to move it, including options left unassigned. The legacy vote is available in گزینه‌های رأی‌گیری ساده when the level has no questions.
 - Verified npm run build, git diff --check and Playwright 'draft level list' and 'admin opens project tools' with mocked APIs. No deployment.
+
+### Admin level layout
+- فصل‌ها و بازی‌ها → سطوح بازی → سطح: tabs follow configuration, questions/options, execution. Existing decision levels open on content; report-only levels open on execution. New levels show the settings form first. Saving changes to an existing level reloads the content on the same level.
+- Entry/budget rules are expandable in settings. Status, timing, participant counts and operational actions live in execution. Draft participant counts and empty media covers are omitted. Option actions wrap on mobile.
+- Verified npm run build, git diff --check, and Playwright 'draft level list' and 'admin opens project tools' using mocked APIs. No deployment.

@@ -7,7 +7,7 @@ import {requestKey} from '../market';
 import CouncilPanel from './CouncilPanel.vue';
 import OptionMedia from './OptionMedia.vue';
 import QuestionEditor from './QuestionEditor.vue';
-const props=defineProps({admin:{type:Boolean,default:false},production:Boolean,projectScope:Number,levelPage:Boolean,levelPosition:Number,planLockReason:String}),emit=defineEmits(['auth-error','edit-plan','open-level']);
+const props=defineProps({admin:{type:Boolean,default:false},production:Boolean,projectScope:Number,levelPage:Boolean,levelPosition:Number,levelSection:String,planLockReason:String}),emit=defineEmits(['auth-error','edit-plan','open-level']);
 const projects=ref([]),projectId=ref(null),stageId=ref(null),busy=ref(false),error=ref(''),notice=ref(''),editing=ref(false),form=ref({}),ack=ref(false),report=ref(''),clock=ref(Date.now()),loaded=ref(false);
 const confirmRemoval=ref(null), activeMedia=ref(null), optionEditor=ref(null);
 const canEditOptions=computed(()=>(props.admin||props.production)&&!project.value?.paused&&stage.value?.rules?.decision&&['draft','scheduled','preparation'].includes(stage.value.status));
@@ -88,12 +88,16 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
   <p>این سطح از نسخهٔ قبلی آمده است. می‌توانید آن را برای ثبت سؤال، گزینه و رسانه آماده کنید.</p>
   <button type="button" class="btn primary" :disabled="busy" @click="prepareDrafts">آماده‌سازی برای ثبت گزینه‌ها</button>
  </section>
- <section v-if="stage&&(!admin||!projectScope||levelPage)" class="panel stage-detail"><div class="panel-head"><div><h3>سطح {{fa(stage.position)}} · {{stage.title}}</h3><p>{{labels[stage.status]}}</p></div><span class="status-tag gold">{{labels[stage.status]}}</span></div><p class="justify">{{stage.description}}</p><p v-if="stage.status==='draft'" class="hint">می‌توانید سؤال، گزینه و فایل ثبت کنید. این سطح هنوز برای اعضا باز نشده است.</p>
+ <section v-if="stage&&(!admin||!projectScope||levelPage)" class="panel stage-detail">
+ <div class="panel-head"><div><h3>{{levelPage?(levelSection==='execution'?'وضعیت اجرای سطح':'محتوای رأی‌گیری'):'سطح '+fa(stage.position)+' · '+stage.title}}</h3><p v-if="!levelPage||levelSection==='content'">{{stage.description}}</p></div><span class="status-tag gold">{{labels[stage.status]}}</span></div>
+ <template v-if="!levelPage||levelSection==='execution'">
+ <p v-if="levelPage&&stage.status==='draft'" class="hint">این سطح پیش‌نویس است و هنوز برای اعضا باز نشده.</p>
  <div class="academy-metrics"><div><small>استراحت</small><strong>{{fa(stage.rules.rest_hours)}} ساعت</strong></div><div><small>دروازه ورود</small><strong>{{fa(stage.rules.gate_hours)}} ساعت</strong></div><div v-if="stage.rules.decision"><small>زمان شورا</small><strong>{{councilDuration}}</strong></div><div v-if="project.production_estimate?.levels?.[stage.position]"><small>برآورد اجرای سطح</small><strong>{{productionEstimate(project.production_estimate.levels[stage.position])}}</strong></div><div><small>حداقل ورود</small><strong>{{fa(stage.rules.entry_min)}} تومان</strong></div><div><small>سقف هزینه گزینه</small><strong>{{fa(stage.rules.option_budget)}} تومان</strong></div></div>
  <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{remaining(stage.rest_until)}}</small></div></div>
  <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{remaining(stage.gate_close_at)}}</small></div></div>
- <div v-if="admin" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>
- <QuestionEditor :key="stage.id" :stage="stage" :managed="(admin||production)&&stage.rules.decision" :editable="admin&&canEditOptions" @updated="load" @auth-error="e=>emit('auth-error',e)">
+ <div v-if="admin&&stage.status!=='draft'" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>
+ </template>
+ <div v-show="!levelPage||levelSection==='content'"><QuestionEditor :key="stage.id" :stage="stage" :managed="(admin||production)&&stage.rules.decision" :editable="admin&&canEditOptions" @updated="load" @auth-error="e=>emit('auth-error',e)">
  <template #options="{question,options,allowCreate}">
   <div class="panel-head"><div><h4>{{question?'گزینه‌های سؤال':stage.questions?.length?'گزینه‌های بدون سؤال':'گزینه‌های مرحله'}}</h4></div><button v-if="canEditOptions&&allowCreate" type="button" class="btn subtle" @click="edit(null,question?.id??null)"><Plus :size="18"/> افزودن گزینه</button></div>
   <div v-if="!options.length&&!editing" class="empty-state">هنوز گزینه‌ای ثبت نشده است.</div>
@@ -103,12 +107,12 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
  <label>پیچیدگی<select v-model="form.difficulty"><option value="">مشخص نشده</option><option value="low">کم</option><option value="medium">متوسط</option><option value="high">زیاد</option></select></label><label>هزینه (تومان)<input v-model.number="form.cost" type="number" min="0" step="1" required></label><label>تصویر HTTPS<input v-model="form.image_url" type="url" dir="ltr"></label><img v-if="/^https:\/\//i.test(form.image_url||'')" class="stage-link-preview" :src="form.image_url" alt="پیش‌نمایش تصویر گزینه"><label>ویدئو HTTPS<input v-model="form.video_url" type="url" dir="ltr"></label><label v-if="admin" class="toggle-row"><input v-model="form.approved" type="checkbox"> تأیید امکان‌سنجی فنی و مالی</label><div class="modal-actions"><button type="button" class="btn subtle" @click="editing=false">انصراف</button><button class="btn primary" :disabled="busy">ذخیره گزینه</button></div></form>
  <div class="stage-options">
   <article v-for="o in options" :key="o.id" :id="'stage-option-'+o.id" class="module-card">
-   <div v-if="o.image_url||canEditOption(o)" class="stage-option-cover"><img v-if="o.image_url" :src="o.image_url" :alt="o.title"><div v-else class="stage-option-cover-empty"><Gamepad2 :size="30"/><small>رسانه گزینه</small></div><button v-if="canEditOption(o)" type="button" class="stage-option-cover-edit" :disabled="busy" :aria-expanded="activeMedia===o.id" @click="activeMedia=activeMedia===o.id?null:o.id"><Pencil :size="16"/> عکس، ویدئو و فایل</button></div>
-   <b>{{o.title}}</b><p class="justify">{{o.description}}</p>
-   <small>هزینه برآوردی: {{fa(o.cost)}} تومان</small>
+   <div class="level-option-title"><img v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy"><div><b>{{o.title}}</b><p class="justify">{{o.description}}</p></div></div>
+   <small>هزینه برآوردی {{fa(o.cost)}} تومان<span v-if="o.estimate_minutes"> · {{fa(o.estimate_minutes)}} دقیقه اجرا</span></small>
    <a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer" class="text-btn">ویدئو</a>
    <span v-if="admin" class="status-tag" :class="o.approved?'success':'inactive'">{{o.approved?'تأیید شده':'پیش‌نویس'}}</span>
    <div v-if="canEditOption(o)" class="inline-actions">
+    <button type="button" class="btn subtle" :disabled="busy" :aria-expanded="activeMedia===o.id" @click="activeMedia=activeMedia===o.id?null:o.id">عکس، ویدئو و فایل</button>
     <button type="button" class="btn subtle" :disabled="busy" @click="edit(o,question?.id??null)"><Pencil :size="16"/> ویرایش</button>
     <button type="button" class="btn subtle" :disabled="busy" @click="confirmRemoval=o.id"><Trash2 :size="16"/> حذف گزینه</button>
    </div>
@@ -124,9 +128,15 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
   </article>
  </div>
  </template>
- </QuestionEditor>
+ </QuestionEditor></div>
+ <template v-if="!levelPage||levelSection==='execution'">
  <template v-if="admin"><button v-if="stage.status==='preparation'" class="btn primary" :disabled="busy||!restDone" @click="action('open')">انتشار و باز کردن دروازه</button><button v-if="stage.status==='admission'" class="btn primary" :disabled="busy||!gateDone" @click="action('close')">بستن ورود و بررسی تعداد اعضای لازم</button><form v-if="stage.status==='awaiting_delivery'" class="form-stack" @submit.prevent="action('deliver')"><label>گزارش خروجی مرحله<textarea required v-model="report" rows="4"></textarea></label><button class="btn primary" :disabled="busy">ثبت خروجی و شروع مرحله بعد</button></form></template>
  <template v-else-if="!production"><div v-if="stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> شما عضو فعال این مرحله هستید.</div><div v-else-if="stage.quote&&stage.status==='admission'&&!gateDone" class="stage-form"><div class="academy-metrics"><div><small>اعتبار افزایش مرحله قبل</small><strong>{{fa(stage.quote.previous_credit)}} تومان</strong></div><div><small>مراحل غیبت</small><strong>{{fa(stage.quote.missed)}}</strong></div><div><small>مشارکت لازم برای ورود</small><strong>{{fa(stage.quote.required)}} تومان</strong></div></div><p v-if="!stage.quote.allowed" class="hint">ورود دیرهنگام در این مرحله مجاز نیست.</p><template v-else><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و ثبت مشارکت آزمایشی را تأیید می‌کنم.</label><button class="btn primary" :disabled="!ack||busy" @click="join">ورود به مرحله <ArrowLeft :size="17"/></button></template></div><div v-else-if="stage.membership" class="hint"><Eye :size="18"/> مشاهده‌گر؛ مشارکت مالی قبلی شما محفوظ است.</div></template>
  <CouncilPanel v-if="!production&&['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" :key="stage.id" :stage="stage" :admin="admin" @updated="load" @auth-error="e=>emit('auth-error',e)"/><div v-if="stage.status==='blocked'" class="hint">تعداد اعضای فعال یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد. نتیجه‌ای ثبت نمی‌شود و مبالغ قبلی باقی می‌مانند. برای ادامه، مدیریت باید تصمیم بگیرد.</div><div v-if="stage.result?.report" class="hint justify">{{stage.result.report}}</div>
+ </template>
  </section></template>
 </template>
+
+<style scoped>
+.level-option-title{display:flex;align-items:flex-start;gap:12px;min-width:0;overflow-wrap:anywhere}.level-option-title img{width:88px;aspect-ratio:4/3;object-fit:cover;border-radius:8px}.stage-options .status-tag{justify-self:start}.stage-options .module-card{min-width:0}.stage-options .inline-actions{flex-wrap:wrap}.level-option-title img{height:auto;flex-shrink:0}
+</style>

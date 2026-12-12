@@ -15,12 +15,20 @@ const isUploaded=url=>Boolean(url?.startsWith('/api/v1/market/media/'));
 function setMediaLink(field,value){form.value[field]=value.trim();}
 const props=defineProps({focused:Boolean});
 const workspaceId=ref(null), workspaceSection=ref('details');
-const levelParam=ref(null),removePending=ref(false);
+const levelParam=ref(null),removePending=ref(false),levelTab=ref(null),levelRevision=ref(0);
 const levelMode=computed(()=>workspaceSection.value==='stages'&&levelParam.value!==null);
 const newLevel=computed(()=>levelParam.value==='new');
 const levelPosition=computed(()=>newLevel.value?(form.value.roadmap?.length||1)+2:Number(levelParam.value));
 const levelIndex=computed(()=>levelPosition.value-3);
 const levelRow=computed(()=>form.value.roadmap?.[levelIndex.value]);
+const savedLevel=computed(()=>workspace.value?.roadmap?.[levelIndex.value]);
+const decisionLevel=computed(()=>savedLevel.value?.rules?.decision!==false);
+const levelTabs=computed(()=>[
+ {id:'settings',label:'تنظیمات و زمان‌بندی'},
+ ...(decisionLevel.value?[{id:'content',label:'سؤال‌ها و گزینه‌ها'}]:[]),
+ {id:'execution',label:'وضعیت اجرا'},
+]);
+const activeLevelTab=computed(()=>levelTab.value??(decisionLevel.value?'content':'execution'));
 const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||(Number(workspace.value?.funded||0)>0?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':''));
 const canChangePlan=computed(()=>!planLockReason.value);
 const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspaceId.value));
@@ -47,6 +55,11 @@ function navigateWorkspace(section){if(busy.value)return;if(props.focused){locat
 function locationToCover(game){location.hash='/admin-game?project='+game.id+'&tool=details&media=cover';}
 function navigateToGame(game,tool='details'){
  location.hash='/admin-game?project='+game.id+'&tool='+tool;
+}
+function cancelLevelSettings(){
+ if(workspace.value)edit(workspace.value,false);
+ removePending.value=false;
+ levelTab.value=null;
 }
 function openLevelList(){location.hash=levelsUrl();}
 function levelsUrl(){return '#/admin-game?project='+workspaceId.value+'&tool=stages';}
@@ -109,7 +122,11 @@ async function save(removedPosition=null){
  try{const saved=await api('/admin/market/'+editor.value+(v.id?'/'+v.id:''),method,payload);notice.value='اطلاعات ذخیره شد.';editor.value=null;if(levelMode.value){
   if(removedPosition!==null){location.hash=levelsUrl();return;}
   if(newLevel.value){openSavedLevel(v.roadmap.length+2);return;}
-  location.hash=levelsUrl();return;
+  await load();
+  if(workspace.value)await edit(workspace.value,false);
+  levelRevision.value++;
+  levelTab.value=null;
+  return;
  }await load();if(workspace.value)await edit(workspace.value,false);else if(v.id==null&&saved?.project&&tab.value==='projects')navigateToGame(saved.project,'stages');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}
 }
 onMounted(async ()=>{
@@ -155,7 +172,12 @@ onMounted(async ()=>{
   <p v-if="!error" role="status">در حال دریافت بازی…</p>
  </div>
  <section v-if="workspace" class="panel">
-  <div class="panel-head"><div><h2>{{workspace.title}}</h2><p v-if="levelMode">{{newLevel?'تعریف سطح جدید':'مدیریت سطح '+fa(levelPosition)}}</p></div><a v-if="levelMode" :href="levelsUrl()" class="btn subtle">بازگشت به فهرست سطوح</a><a v-else href="#/admin-market" class="btn subtle">بازگشت به فهرست بازی‌ها</a></div>
+  <div class="panel-head"><div><small v-if="levelMode">{{workspace.title}}</small><h2>{{levelMode?(newLevel?'تعریف سطح جدید':'سطح '+fa(levelPosition)+' · '+(savedLevel?.title||'')):workspace.title}}</h2></div><a v-if="levelMode" :href="levelsUrl()" class="btn subtle">بازگشت به فهرست سطوح</a><a v-else href="#/admin-market" class="btn subtle">بازگشت به فهرست بازی‌ها</a></div>
+  <div v-if="levelMode&&!newLevel" class="academy-tabs" aria-label="بخش‌های مدیریت سطح">
+   <button v-for="item in levelTabs" :key="item.id" type="button" class="academy-tab"
+    :class="{selected:activeLevelTab===item.id}" :aria-pressed="activeLevelTab===item.id"
+    :disabled="busy" @click="levelTab=item.id">{{item.label}}</button>
+  </div>
   <div v-if="!levelMode" class="academy-tabs" aria-label="ابزارهای مدیریت بازی">
    <button v-for="item in workspaceTabs" :key="item.id" type="button" class="academy-tab"
     :class="{selected:workspaceSection===item.id}" :aria-pressed="workspaceSection===item.id"
@@ -163,13 +185,13 @@ onMounted(async ()=>{
   </div>
  </section>
  <template v-if="workspace">
-  <StageWorkspace v-if="workspaceSection==='stages'&&!newLevel" :key="workspace.id+':'+(levelParam||'list')" admin :project-scope="workspace.id" :level-page="levelMode" :level-position="levelMode?levelPosition:undefined" :plan-lock-reason="planLockReason" @open-level="openLevel" @edit-plan="showRoadmap" @auth-error="emit('auth-error',$event)"/>
+  <StageWorkspace v-if="workspaceSection==='stages'&&!newLevel" v-show="!levelMode||activeLevelTab!=='settings'" :level-section="levelMode?activeLevelTab:undefined" :key="workspace.id+':'+(levelParam||'list')+':'+levelRevision" admin :project-scope="workspace.id" :level-page="levelMode" :level-position="levelMode?levelPosition:undefined" :plan-lock-reason="planLockReason" @open-level="openLevel" @edit-plan="showRoadmap" @auth-error="emit('auth-error',$event)"/>
   <AdminChat v-if="['chat','reports'].includes(workspaceSection)" :key="workspace.id+workspaceSection"
    :project-id="workspace.id" :reports-only="workspaceSection==='reports'" @auth-error="emit('auth-error',$event)"/>
   <AdminFinance v-if="workspaceSection==='finance'" :key="workspace.id" :project-id="workspace.id" @auth-error="emit('auth-error',$event)"/>
   <AdminProduction v-if="workspaceSection==='production'" :key="workspace.id" :project-id="workspace.id" @auth-error="emit('auth-error',$event)"/>
  </template>
- <section v-if="editor&&(!levelMode||levelRow)" ref="editEl" class="panel academy-editor market-editor"><div class="panel-head"><div><h3>{{levelMode?(newLevel?'تعریف سطح جدید':'تنظیمات سطح '+fa(levelPosition)):(form.id?'ویرایش':'تعریف')+' '+(editor==='seasons'?'فصل':'فرصت بازی')}}</h3><p v-if="!levelMode">تاریخ ورودی بر اساس ساعت ایران (میلادی) و نمایش عمومی شمسی است.</p></div><button class="icon-btn" aria-label="بستن" @click="levelMode?openLevelList():editor=null"><X :size="21"/></button></div>
+ <section v-if="editor&&(!levelMode||levelRow)" v-show="!levelMode||newLevel||activeLevelTab==='settings'" ref="editEl" class="panel academy-editor market-editor"><div class="panel-head"><div><h3>{{levelMode?(newLevel?'تعریف سطح جدید':'تنظیمات سطح '+fa(levelPosition)):(form.id?'ویرایش':'تعریف')+' '+(editor==='seasons'?'فصل':'فرصت بازی')}}</h3><p v-if="!levelMode">تاریخ ورودی بر اساس ساعت ایران (میلادی) و نمایش عمومی شمسی است.</p></div><button v-if="!levelMode" class="icon-btn" aria-label="بستن" @click="editor=null"><X :size="21"/></button></div>
  <form class="form-stack" @submit.prevent="save()">
   <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
   <div v-if="locked" class="hint"><ShieldCheck :size="18"/> {{levelMode?'تغییر ساختار و قواعد این سطح مجاز نیست؛ گزینه‌ها و رسانه‌های مجاز همچنان قابل مدیریت‌اند.':'پروژه دارای مشارکت است؛ فیلدهای قراردادی قفل هستند.'}}</div>
@@ -189,7 +211,7 @@ onMounted(async ()=>{
    <template v-if="editor==='projects'&&levelMode">
     <div v-if="!levelMode" id="game-roadmap-editor" class="panel-head"><div><h3>نقشه راه بازی</h3><p>چهار مرحله پیشنهادی؛ جزئیات فنی با تیم تولید است.</p></div><button class="btn subtle" type="button" :disabled="form.roadmap.length>=30" @click="form.roadmap.push(step())"><Plus :size="17"/> افزودن مرحله</button></div>
     <div v-if="!levelMode&&!locked" class="form-grid"><label>قالب زمانی تصمیم‌ها<select @change="chooseTiming(Number($event.target.value))"><option value="" selected disabled>انتخاب قالب</option><option value="24">کوچک · ۲۴ ساعت</option><option value="48">متوسط · ۴۸ ساعت</option><option value="96">بزرگ · ۹۶ ساعت</option></select></label><button v-if="!form.id" type="button" class="btn subtle" @click="form.roadmap=templateRoadmap()">بازنشانی قالب چهارمرحله‌ای</button></div>
-    <template v-for="(s,i) in form.roadmap" :key="i"><div v-if="!levelMode||i===levelIndex" class="roadmap-editor-row"><div class="panel-head"><b>سطح {{fa(i+3)}}</b><button v-if="!levelMode" class="icon-btn" type="button" :disabled="form.roadmap.length<=1" @click="form.roadmap.splice(i,1)" aria-label="حذف مرحله"><Trash2 :size="17"/></button></div><div class="form-grid"><label>عنوان مرحله<input v-model="s.title" required maxlength="150"></label><label>مدت پیش‌بینی‌شده سطح (ساعت)<input type="number" min="1" max="87600" step="1" :value="levelHours(s)" @input="changeLevelHours(s,$event)" required></label></div><label>موضوع تصمیم یا خروجی<textarea v-model="s.description" required rows="2"></textarea></label><button v-if="!s.rules" type="button" class="btn subtle" @click="s.rules=defaultRules()">تعریف قواعد اختصاصی</button><template v-if="s.rules"><label class="toggle-row"><input type="checkbox" v-model="s.rules.decision" @change="!s.rules.decision&&deleteDecisionSteps(s.rules)"> نیاز به شورای تصمیم‌گیری (در غیر این صورت گزارش خروجی)</label><DecisionFlowEditor v-if="s.rules.decision" v-model="s.rules" :disabled="locked"/><div class="form-grid"><label>استراحت (ساعت)<input v-model.number="s.rules.rest_hours" type="number" min="0" max="720" required></label><label>دروازه (ساعت)<input v-model.number="s.rules.gate_hours" type="number" min="1" max="720" required></label><label v-if="!s.rules.decision_steps">کل زمان تصمیم (ساعت)<input v-model.number="s.rules.council_hours" type="number" min="1" max="720" required></label><label>حداقل ورود (تومان)<input v-model.number="s.rules.entry_min" type="number" min="0" :disabled="i===0" required></label><label>سقف هزینه مرحله (تومان)<input v-model.number="s.rules.option_budget" type="number" min="0" required></label><label>مبلغ اضافه برای ورود مجدد به ازای هر مرحله از دست‌رفته (تومان)<input v-model.number="s.rules.late_fee_per_stage" type="number" min="0" required></label></div><label class="toggle-row"><input type="checkbox" v-model="s.rules.credit_previous"> کم کردن افزایش مبلغ مرحله قبل از مبلغ لازم برای ورود</label><label class="toggle-row"><input type="checkbox" v-model="s.rules.late_return"> اجازه بازگشت مشاهده‌گر</label></template></div></template>
+    <template v-for="(s,i) in form.roadmap" :key="i"><div v-if="!levelMode||i===levelIndex" class="roadmap-editor-row"><div v-if="!levelMode" class="panel-head"><b>سطح {{fa(i+3)}}</b><button class="icon-btn" type="button" :disabled="form.roadmap.length<=1" @click="form.roadmap.splice(i,1)" aria-label="حذف مرحله"><Trash2 :size="17"/></button></div><div class="form-grid"><label>عنوان مرحله<input v-model="s.title" required maxlength="150"></label><label>مدت پیش‌بینی‌شده سطح (ساعت)<input type="number" min="1" max="87600" step="1" :value="levelHours(s)" @input="changeLevelHours(s,$event)" required></label></div><label>موضوع تصمیم یا خروجی<textarea v-model="s.description" required rows="2"></textarea></label><button v-if="!s.rules" type="button" class="btn subtle" @click="s.rules=defaultRules()">تنظیم گفتگو، رأی و شرایط ورود</button><template v-if="s.rules"><label class="toggle-row"><input type="checkbox" v-model="s.rules.decision" @change="!s.rules.decision&&deleteDecisionSteps(s.rules)"> نیاز به شورای تصمیم‌گیری (در غیر این صورت گزارش خروجی)</label><DecisionFlowEditor v-if="s.rules.decision" v-model="s.rules" :disabled="locked"/><details class="level-entry-rules" @invalid.capture="$event.currentTarget.open=true"><summary>شرایط ورود و بودجه</summary><div class="form-grid"><label>استراحت (ساعت)<input v-model.number="s.rules.rest_hours" type="number" min="0" max="720" required></label><label>دروازه (ساعت)<input v-model.number="s.rules.gate_hours" type="number" min="1" max="720" required></label><label v-if="s.rules.decision&&!s.rules.decision_steps">کل زمان تصمیم (ساعت)<input v-model.number="s.rules.council_hours" type="number" min="1" max="720" required></label><label>حداقل ورود (تومان)<input v-model.number="s.rules.entry_min" type="number" min="0" :disabled="i===0" required></label><label>سقف هزینه مرحله (تومان)<input v-model.number="s.rules.option_budget" type="number" min="0" required></label><label>مبلغ اضافه برای ورود مجدد به ازای هر مرحله از دست‌رفته (تومان)<input v-model.number="s.rules.late_fee_per_stage" type="number" min="0" required></label></div><label class="toggle-row"><input type="checkbox" v-model="s.rules.credit_previous"> کم کردن افزایش مبلغ مرحله قبل از مبلغ لازم برای ورود</label><label class="toggle-row"><input type="checkbox" v-model="s.rules.late_return"> اجازه بازگشت مشاهده‌گر</label></details></template></div></template>
    </template>
    <label v-if="!levelMode" class="toggle-row"><input type="checkbox" v-model="form.published"> انتشار</label>
   </fieldset>
@@ -206,7 +228,11 @@ onMounted(async ()=>{
    <label class="toggle-row"><input type="checkbox" v-model="form.paused"> توقف موقت ثبت مشارکت</label>
   </template>
   <div v-if="levelMode&&!locked&&!newLevel&&form.roadmap.length>1" class="admin-level-removal"><button v-if="!removePending" type="button" class="btn subtle" @click="removePending=true"><Trash2 :size="17"/> حذف این سطح</button><div v-else class="hint"><span>این سطح از نقشه راه حذف شود؟</span><button type="button" class="btn subtle" @click="removePending=false">انصراف از حذف</button><button type="button" class="btn primary" :disabled="busy" @click="removeLevel">تأیید حذف سطح</button></div></div>
-  <div class="modal-actions"><button class="btn subtle" type="button" @click="levelMode?openLevelList():editor=null">{{levelMode?'بازگشت بدون ذخیره':'انصراف'}}</button><button v-if="!levelMode||!locked" class="btn primary" :disabled="busy">{{newLevel?'ذخیره و ورود به سطح':levelMode?'ذخیره سطح':!form.id&&editor==='projects'?'ذخیره و ادامه به سطوح':'ذخیره اطلاعات'}}</button></div>
+  <div class="modal-actions"><button class="btn subtle" type="button" @click="levelMode?(newLevel?openLevelList():cancelLevelSettings()):editor=null">انصراف</button><button v-if="!levelMode||!locked" class="btn primary" :disabled="busy">{{newLevel?'ذخیره و ورود به سطح':levelMode?'ذخیره سطح':!form.id&&editor==='projects'?'ذخیره و ادامه به سطوح':'ذخیره اطلاعات'}}</button></div>
  </form>
  </section>
 </template>
+
+<style scoped>
+.level-entry-rules{margin-top:12px;padding:12px;border:1px solid #ffffff20;border-radius:10px}.level-entry-rules summary{cursor:pointer}.level-entry-rules .form-grid{margin-top:12px}.academy-tabs{flex-wrap:wrap}
+</style>

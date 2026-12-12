@@ -727,7 +727,7 @@ test('game route recovers the same project from malformed data without reload',a
 
 test('admin opens project tools from the game and requests only that game reports',async({page})=>{
  const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
- const projects=sampleGames;
+ const projects=sampleGames.map(p=>p.id===102?{...p,roadmap:[...p.roadmap,{title:'مرحلهٔ آینده',days:4,description:'طراحی'}]}:p);
  const futureOption={id:42,title:'طراحی آزمایشی',description:'نمونه',cost:0,approved:false};
  const stages=[
   {id:31,position:3,title:'مرحلهٔ جاری',status:'preparation',rules:{decision:true},options:[]},
@@ -777,8 +777,8 @@ test('admin opens project tools from the game and requests only that game report
  await page.getByRole('button',{name:'سطح‌سازی و مراحل'}).click();
  await expect(page.locator('.admin-level-list')).toBeVisible();await expect(page.locator('.stage-detail')).toHaveCount(0);
  await page.getByRole('button',{name:/مرحلهٔ آینده/}).click();
- await expect(page).toHaveURL(/tool=stages&level=4/);await expect(page.locator('.admin-level-list')).toHaveCount(0);await expect(page.locator('.stage-detail')).toHaveCount(1);await expect(page.locator('.stage-detail')).toContainText('مرحلهٔ آینده');
- await page.reload();await expect(page.locator('.stage-detail')).toContainText('مرحلهٔ آینده');
+ await expect(page).toHaveURL(/tool=stages&level=4/);await expect(page.locator('.admin-level-list')).toHaveCount(0);await expect(page.locator('.stage-detail')).toHaveCount(1);await expect(page.getByRole('heading',{name:/مرحلهٔ آینده/})).toBeVisible();
+ await page.reload();await expect(page.getByRole('heading',{name:/مرحلهٔ آینده/})).toBeVisible();
  await expect(page.getByRole('button',{name:'افزودن گزینه'})).toBeVisible();
  await page.getByRole('button',{name:'ویرایش',exact:true}).click();
  await expect(page.locator('.stage-form input').first()).toHaveValue('طراحی آزمایشی');
@@ -821,8 +821,16 @@ test('draft level list opens one editor, adds and removes a level without changi
  await page.setViewportSize({width:390,height:844});await page.goto('/login#/admin-game?project=102&tool=stages');
  await expect(page.locator('.admin-level-row')).toHaveCount(2);await expect(page.locator('.roadmap-editor-row')).toHaveCount(0);await expect(page.locator('.admin-level-list').getByRole('button',{name:'افزودن سطح'})).toBeEnabled();
  await page.getByRole('button',{name:/طراحی اولیه/}).click();
+ await expect(page.getByRole('button',{name:'سؤال‌ها و گزینه‌ها',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByLabel('عنوان مرحله')).toBeHidden();
+ await page.getByRole('button',{name:'وضعیت اجرا',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'وضعیت اجرای سطح'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'افزودن سؤال',exact:true})).toBeHidden();
+ await page.getByRole('button',{name:'تنظیمات و زمان‌بندی',exact:true}).click();
  await expect(page.locator('.roadmap-editor-row')).toHaveCount(1);await expect(page.getByLabel('عنوان مرحله')).toHaveValue('طراحی اولیه');
  await expect(page.getByLabel('مدت پیش‌بینی‌شده سطح (ساعت)')).toHaveValue('144');await page.getByLabel('مدت پیش‌بینی‌شده سطح (ساعت)').fill('36');await page.getByLabel('عنوان مرحله').fill('طراحی اصلاح‌شده');await page.getByRole('button',{name:'ذخیره سطح',exact:true}).click();
+ await expect(page.getByRole('button',{name:'سؤال‌ها و گزینه‌ها',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('link',{name:'بازگشت به فهرست سطوح'}).click();
  await expect(page.locator('.admin-level-row')).toHaveCount(2);expect(requests[0][0].title).toBe('ایده اولیه');expect(requests[0][1].title).toBe('طراحی اصلاح‌شده');expect(requests[0][1].hours).toBe(36);expect(requests[0][0]).toEqual({title:'ایده اولیه',days:4,description:'شرح اول'});
  await page.getByRole('button',{name:'افزودن سطح'}).click();await expect(page.locator('.roadmap-editor-row')).toHaveCount(1);
  await page.getByLabel('مدت پیش‌بینی‌شده سطح (ساعت)').fill('5');await page.getByLabel('عنوان مرحله').fill('سطح تازه');await page.getByLabel('موضوع تصمیم یا خروجی').fill('شرح سطح تازه');
@@ -834,6 +842,7 @@ test('draft level list opens one editor, adds and removes a level without changi
  await expect(page.getByRole('button',{name:'افزودن گزینه',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'افزودن سؤال',exact:true})).toBeVisible();
  expect(requests.at(-1).at(-1).rules.decision_steps).toEqual([{kind:'discussion',minutes:25},{kind:'vote',hours:24,visibility:'public'}]);expect(requests.at(-1).at(-1).rules.council_hours).toBe(25);expect(requests.at(-1).at(-1).hours).toBe(5);
+ await page.getByRole('button',{name:'تنظیمات و زمان‌بندی',exact:true}).click();
  await page.getByRole('button',{name:'حذف این سطح'}).click();await page.getByRole('button',{name:'تأیید حذف سطح'}).click();
  await expect(page.locator('.admin-level-row')).toHaveCount(2);expect(requests.at(-1).map(x=>x.title)).toEqual(['ایده اولیه','طراحی اصلاح‌شده']);await fit(page);
  await page.getByRole('button',{name:/ایده اولیه/}).click();
