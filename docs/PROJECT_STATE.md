@@ -338,3 +338,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - فصل‌ها و بازی‌ها → سطح → سؤال‌ها و گزینه‌ها opens the question list. Create/save questions there, then enter مدیریت گزینه‌ها for a specific question. The option editor appears only inside that question and automatically assigns new options to it. Return to the list to choose a different question.
 - Existing options without a question appear behind گزینه‌های قبلی بدون سؤال and can be edited or assigned to a question. Creating standalone options from the managed ballot screen has been removed.
 - Verified npm run build, git diff --check and both Playwright tests 'draft level list' and 'admin opens project tools' with mocked APIs. No deployment.
+
+### Staff game build roadmap
+- مدیریت بازی → مسیر ساخت بازی is the landing tab after saving or opening a game. Follow the game profile, level structure, question and option preparation, market readiness, launch, execution and release. Each step lists the responsible role and links to its existing tool. Production staff use تولید و گزارش‌ها → بازی → مسیر ساخت بازی; launch remains an admin action governed by the existing demo and eligibility checks.
+- Lights reflect saved readiness, stage status and release time. The current level shows the corresponding next task. A visible guide refreshes every 30 seconds and on request. No new workflow transitions or database columns.
+- Verified npm run build, PHP syntax, direct roadmap-state assertions, git diff --check and Playwright 'admin opens project tools', 'draft level list' and 'production staff opens the active level' with mocked APIs. The authenticated roadmap endpoint has not been exercised against MySQL here. No deployment.

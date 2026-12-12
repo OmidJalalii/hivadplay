@@ -5,6 +5,7 @@ import {api,fa,dateFa} from '../api';
 import {artLabels,riskLabels,marketStatuses} from '../market';
 import CropFilePicker from './CropFilePicker.vue';
 import GameCover from './GameCover.vue';
+import GameBuildRoadmap from './GameBuildRoadmap.vue';
 import DecisionFlowEditor from './DecisionFlowEditor.vue';
 const StageWorkspace=defineAsyncComponent(()=>import('./StageWorkspace.vue'));
 const AdminChat=defineAsyncComponent(()=>import('./AdminChat.vue'));
@@ -14,7 +15,7 @@ const coverFile=ref(null),videoFile=ref(null);
 const isUploaded=url=>Boolean(url?.startsWith('/api/v1/market/media/'));
 function setMediaLink(field,value){form.value[field]=value.trim();}
 const props=defineProps({focused:Boolean});
-const workspaceId=ref(null), workspaceSection=ref('details');
+const workspaceId=ref(null), workspaceSection=ref('roadmap');
 const levelParam=ref(null),removePending=ref(false),levelTab=ref(null),levelRevision=ref(0);
 const levelMode=computed(()=>workspaceSection.value==='stages'&&levelParam.value!==null);
 const newLevel=computed(()=>levelParam.value==='new');
@@ -33,6 +34,7 @@ const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||(Number(
 const canChangePlan=computed(()=>!planLockReason.value);
 const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspaceId.value));
 const workspaceTabs=[
+ {id:'roadmap',label:'مسیر ساخت بازی'},
  {id:'details',label:'مشخصات، مبالغ و رسانه'},
  {id:'stages',label:'سطح‌سازی و مراحل'},
  {id:'chat',label:'گفتگوها'},
@@ -40,7 +42,7 @@ const workspaceTabs=[
  {id:'finance',label:'امور مالی'},
  {id:'production',label:'گزارش تولید و انتشار'},
 ];
-async function openWorkspace(game,section='details'){
+async function openWorkspace(game,section='roadmap'){
  workspaceId.value=game.id;
  await selectWorkspace(section);
 
@@ -53,13 +55,23 @@ async function selectWorkspace(section){
 }
 function navigateWorkspace(section){if(busy.value)return;if(props.focused){location.hash='/admin-game?project='+workspaceId.value+'&tool='+section;}else selectWorkspace(section);}
 function locationToCover(game){location.hash='/admin-game?project='+game.id+'&tool=details&media=cover';}
-function navigateToGame(game,tool='details'){
+function navigateToGame(game,tool='roadmap'){
  location.hash='/admin-game?project='+game.id+'&tool='+tool;
 }
 function cancelLevelSettings(){
  if(workspace.value)edit(workspace.value,false);
  removePending.value=false;
  levelTab.value=null;
+}
+function openRoadmapStep(step){
+ if(['details','market'].includes(step.id)){navigateWorkspace('details');return;}
+ if(step.id==='release'){navigateWorkspace('production');return;}
+ if(step.position){
+  const section=step.id==='options'?'content':'execution';
+  location.hash=levelsUrl()+'&level='+step.position+'&section='+section;
+  return;
+ }
+ navigateWorkspace('stages');
 }
 function openLevelList(){location.hash=levelsUrl();}
 function levelsUrl(){return '#/admin-game?project='+workspaceId.value+'&tool=stages';}
@@ -127,7 +139,7 @@ async function save(removedPosition=null){
   levelRevision.value++;
   levelTab.value=null;
   return;
- }await load();if(workspace.value)await edit(workspace.value,false);else if(v.id==null&&saved?.project&&tab.value==='projects')navigateToGame(saved.project,'stages');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}
+ }await load();if(workspace.value)await edit(workspace.value,false);else if(v.id==null&&saved?.project&&tab.value==='projects')navigateToGame(saved.project,'roadmap');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}
 }
 onMounted(async ()=>{
  await load();
@@ -148,7 +160,7 @@ onMounted(async ()=>{
     if(!canChangePlan.value||(game.roadmap||[]).length>=30){error.value=planLockReason.value||'حداکثر ۳۰ سطح قابل تعریف است.';}
     else{await edit(game,false);form.value.roadmap.push(step());levelParam.value='new';}
    }
-   else if(requested&&/^\d+$/.test(requested)&&Number(requested)>=3&&Number(requested)<=32){await edit(game,false);levelParam.value=requested;}
+   else if(requested&&/^\d+$/.test(requested)&&Number(requested)>=3&&Number(requested)<=32){await edit(game,false);levelParam.value=requested;const section=params.get('section');if(levelTabs.value.some(t=>t.id===section))levelTab.value=section;}
    else if(params.has('stage')){const r=await api('/admin/stages?project_id='+game.id).catch(()=>null);const match=r?.projects?.find(p=>p.id===game.id)?.stages?.find(s=>String(s.id)===params.get('stage'));if(match){location.replace('#/admin-game?project='+game.id+'&tool=stages&level='+match.position);}}
   }
  }else if(!error.value)error.value='بازی موردنظر پیدا نشد.';
@@ -185,6 +197,8 @@ onMounted(async ()=>{
   </div>
  </section>
  <template v-if="workspace">
+  <GameBuildRoadmap v-if="workspaceSection==='roadmap'" :key="workspace.id" :project-id="workspace.id" admin
+   @navigate="openRoadmapStep" @auth-error="emit('auth-error',$event)"/>
   <StageWorkspace v-if="workspaceSection==='stages'&&!newLevel" v-show="!levelMode||activeLevelTab!=='settings'" :level-section="levelMode?activeLevelTab:undefined" :key="workspace.id+':'+(levelParam||'list')+':'+levelRevision" admin :project-scope="workspace.id" :level-page="levelMode" :level-position="levelMode?levelPosition:undefined" :plan-lock-reason="planLockReason" @open-level="openLevel" @edit-plan="showRoadmap" @auth-error="emit('auth-error',$event)"/>
   <AdminChat v-if="['chat','reports'].includes(workspaceSection)" :key="workspace.id+workspaceSection"
    :project-id="workspace.id" :reports-only="workspaceSection==='reports'" @auth-error="emit('auth-error',$event)"/>

@@ -747,6 +747,7 @@ test('admin opens project tools from the game and requests only that game report
    scopedMarketUrl=url;
    return route.fulfill({json:{projects:[projects[1]],seasons:[]}});
   }
+  if(path==='/admin/roadmap/102')return route.fulfill({json:{plan_count:2,levels:stages.map(stage=>({...stage,decision:true})),launch:{ready:true,checks:{funding:true}},demo:true}});
   if(path==='/admin/chat'){
    chatUrl=url;
    return route.fulfill({json:{pending_reports:1,stages:[],messages:paginate([])}});
@@ -767,6 +768,21 @@ test('admin opens project tools from the game and requests only that game report
  expect(scopedMarketUrl.searchParams.get('project_id')).toBe('102');
  await page.reload();
  await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
+ const roadmap=page.getByRole('region',{name:'مسیر ساخت بازی'});
+ await expect(roadmap).toBeVisible();
+ const firstLevel=roadmap.getByRole('button',{name:/مرحلهٔ جاری/});
+ await expect(firstLevel.locator('..')).toHaveAttribute('data-state','ready');
+ stages[0].status='completed';
+ stages[1].status='preparation';
+ await roadmap.getByRole('button',{name:'به‌روزرسانی وضعیت'}).click();
+ await expect(firstLevel.locator('..')).toHaveAttribute('data-state','done');
+ await expect(roadmap.getByRole('button',{name:/مرحلهٔ آینده/}).locator('..')).toHaveAttribute('data-state','ready');
+ await firstLevel.click();
+ await expect(page).toHaveURL(/level=3&section=execution/);
+ await expect(page.getByRole('heading',{name:'وضعیت اجرای سطح'})).toBeVisible();
+ stages[1].status='scheduled';
+ await page.getByRole('link',{name:'بازگشت به فهرست سطوح'}).click();
+ await page.getByRole('button',{name:'مشخصات، مبالغ و رسانه'}).click();
  await expect(page.locator('button[aria-label="آپلود و برش تصویر کاور"]')).toBeVisible();
  await expect(page.locator('.hp-file-add').filter({hasText:'آپلود ویدئو MP4 یا WebM'})).toBeVisible();
  await page.getByRole('button',{name:'گزارش تخلف',exact:true}).click();
@@ -797,6 +813,31 @@ test('admin opens project tools from the game and requests only that game report
  await page.getByRole('link',{name:'بازگشت به فهرست سطوح'}).click();await expect(page.locator('.admin-level-list')).toBeVisible();await expect(page.locator('.stage-detail')).toHaveCount(0);await fit(page);
  await page.getByRole('link',{name:'بازگشت به فهرست بازی‌ها'}).click();
  await expect(page.locator('.admin-game-grid')).toBeVisible();
+});
+
+test('production staff opens the active level from the build roadmap',async({page})=>{
+ const user={id:8,name:'عضو تیم تولید',role:'production',active:true};
+ const game={id:102,title:'بازی نمونه',roadmap:[{title:'سناریو'},{title:'طراحی گرافیک'}]};
+ const stages=[
+  {id:31,position:3,title:'سناریو',status:'completed',rules:{decision:false},options:[]},
+  {id:32,position:4,title:'طراحی گرافیک',status:'preparation',rules:{decision:true},options:[],questions:[]},
+ ];
+ const responses={
+  '/config':{demo:true},'/me':{user},'/production/projects':{projects:[game]},
+  '/production/roadmap/102':{plan_count:2,levels:stages,launch:{ready:true},demo:true},
+  '/production/stages':{projects:[{...game,stages}]},
+ };
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/api/v1/**',r=>r.fulfill({json:responses[new URL(r.request().url()).pathname.replace('/api/v1','')]||{}}));
+ await page.goto('/login#/production?project=102');
+ const guide=page.getByRole('region',{name:'مسیر ساخت بازی'});
+ await expect(guide).toBeVisible();
+ await expect(guide.getByRole('button',{name:'شروع اجرای بازی'})).toHaveCount(0);
+ const active=guide.getByRole('button',{name:/طراحی گرافیک/});
+ await expect(active.locator('..')).toHaveAttribute('data-state','ready');
+ await fit(page);
+ await active.click();
+ await expect(page.locator('.stage-detail').getByRole('heading',{name:/طراحی گرافیک/})).toBeVisible();
 });
 
 test('draft level list opens one editor, adds and removes a level without changing other levels',async({page})=>{

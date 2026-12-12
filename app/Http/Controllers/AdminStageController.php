@@ -1,7 +1,8 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\{GameProject,ProjectStage};
-use App\Services\{StageService,ProductionEstimate};
+use App\Services\{StageService,ProductionEstimate,QuestionCouncil,MarketService};
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 class AdminStageController {
  public function index(Request $r,StageService $s){
@@ -16,6 +17,33 @@ class AdminStageController {
    'production_estimate'=>app(ProductionEstimate::class)->forProject($p),
    'stages'=>ProjectStage::where('game_project_id',$p->id)->orderBy('position')->get()->map(fn($stage)=>$s->stageData($stage)),
   ])]);
+ }
+
+ public function roadmap(Request $r,int $project,StageService $service,MarketService $market){
+  $user=$r->user();
+  abort_unless($user->active&&in_array($user->role,['admin','production'],true),403);
+  $game=GameProject::with('season')->findOrFail($project);
+  abort_unless($user->isAdmin()||$game->published,404);
+  $stages=$game->stages()->orderBy('position')->get();
+  $levels=$stages->map(function(ProjectStage $stage){
+   $problem=null;
+   if(($stage->rules['decision']??false)&&in_array($stage->status,['draft','scheduled','preparation'],true)){
+    if($stage->options()->where('approved',true)->count()<2){
+     $problem='حداقل دو گزینهٔ تأییدشده لازم است.';
+    }else{
+     try{QuestionCouncil::validateReady($stage);}
+     catch(ValidationException $error){$problem=$error->errors()['questions'][0];}
+    }
+   }
+   return ['position'=>$stage->position,'title'=>$stage->title,'description'=>$stage->description,'status'=>$stage->status,
+    'decision'=>(bool)($stage->rules['decision']??false),'option_problem'=>$problem];
+  });
+  return response()->json([
+   'levels'=>$levels,'plan_count'=>count($game->roadmap??[]),'paused'=>$game->paused,
+   'launch'=>array_intersect_key($service->launchReadiness($game),['checks'=>true,'ready'=>true]),'demo'=>$market->demo(),
+   'release_prepared'=>!empty($game->release_draft['title'])&&!empty($game->release_draft['links']),
+   'released_at'=>$game->released_at?->toIso8601String(),
+  ]);
  }
 
  public function prepareDrafts(Request $r,int $project,StageService $s){
