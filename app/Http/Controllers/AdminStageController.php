@@ -17,6 +17,10 @@ class AdminStageController {
   ])]);
  }
 
+ public function prepareDrafts(Request $r,int $project,StageService $s){
+  $s->prepareDrafts($r->user(),$project);
+  return response()->json(['ok'=>true]);
+ }
  public function initialize(Request $r,int $project,StageService $s){return response()->json(['stage'=>$s->initialize($r->user(),$project)]);}
  public function option(Request $r,int $stage,StageService $s,?int $option=null){$d=$r->validate(['stage_question_id'=>'nullable|integer|min:1','advantages'=>'nullable|string|max:600','drawbacks'=>'nullable|string|max:600',
   'difficulty'=>'nullable|in:low,medium,high','estimate_days'=>'nullable|integer|min:1|max:3650','title'=>'required|string|max:150','description'=>'required|string|max:5000','image_url'=>'nullable|url:https|max:500','video_url'=>'nullable|url:https|max:500','cost'=>'required|integer|min:0|max:100000000000','approved'=>'required|boolean']);return response()->json(['option'=>$s->saveOption($r->user(),$stage,$option,$d)]);}

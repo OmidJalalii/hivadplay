@@ -82,7 +82,14 @@ class PhaseThreeTest extends TestCase {
         $id=$this->actingAs($a)->postJson('/api/v1/admin/market/seasons',$d)->assertCreated()->json('season.id');
         $p=$this->project();$body=$p->only(['title','genre','description','reference_game','cover_url','video_url','art','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','published','paused']);
         $body['season_id']=$id;$body['opens_at']=now()->toIso8601String();$body['closes_at']=now()->addDays(7)->toIso8601String();
-        $this->postJson('/api/v1/admin/market/projects',$body)->assertCreated();
+        $gameId=$this->postJson('/api/v1/admin/market/projects',$body)->assertCreated()->json('project.id');
+        $stageId=$this->getJson('/api/v1/admin/stages?project_id='.$gameId)
+            ->assertJsonPath('projects.0.stages.0.status','draft')->json('projects.0.stages.0.id');
+        $this->postJson('/api/v1/admin/stages/'.$stageId.'/options',[
+            'title'=>'گزینهٔ قبل از اجرا','description'=>'پیش‌نویس','cost'=>0,'approved'=>false,
+        ])->assertOk();
+        $this->postJson('/api/v1/admin/stages/projects/'.$gameId.'/initialize')->assertUnprocessable();
+        $this->assertDatabaseHas('project_stages',['id'=>$stageId,'status'=>'draft']);
         $this->getJson('/api/v1/admin/market')->assertJsonPath('stats.projects',2);
     }
     public function test_contract_locked_after_first_investment_but_pause_allowed():void{

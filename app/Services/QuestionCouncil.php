@@ -11,7 +11,7 @@ final class QuestionCouncil {
   abort_unless($u->active&&$u->isAdmin(),403);
   DB::transaction(function()use($u,$stage,$id,$data){
    $initial=ProjectStage::findOrFail($stage);$p=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();$s=ProjectStage::whereKey($stage)->lockForUpdate()->firstOrFail();
-   if($p->paused||!$s->rules['decision']||!in_array($s->status,['scheduled','preparation'],true))self::fail('سؤال‌ها فقط قبل از باز شدن دروازه قابل ویرایش‌اند.');
+   if($p->paused||!$s->rules['decision']||!in_array($s->status,['draft','scheduled','preparation'],true))self::fail('سؤال‌ها فقط قبل از باز شدن دروازه قابل ویرایش‌اند.');
    if($id&&!self::questions($s)->where('id',$id)->exists())abort(404);
    if($data===null){if($s->options()->where('stage_question_id',$id)->exists())self::fail('ابتدا گزینه‌های این سؤال را منتقل یا حذف کنید.');self::questions($s)->where('id',$id)->delete();}
    elseif($id){self::questions($s)->where('id',$id)->update($data+['updated_at'=>now()]);}

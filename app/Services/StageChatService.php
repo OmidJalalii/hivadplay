@@ -10,6 +10,7 @@ class StageChatService {
  public function canRead(User $u,ProjectStage $s):bool {
   if(!$u->active)return false;
   if($u->isAdmin())return true;
+  if($s->status==='draft')return false;
   return $this->market->access($u)&&GameInvestment::where('game_project_id',$s->game_project_id)->where('user_id',$u->id)->where('status','committed')->where('amount','>',0)->exists();
  }
  public function read(User $u,ProjectStage $s):void{abort_unless($this->canRead($u,$s),403,'این اتاق مختص اعضای همان بازی است.');}

@@ -10,7 +10,7 @@ class StageController {
   $ids=GameInvestment::where('user_id',$u->id)->where('status','committed')->where('amount','>',0)->select('game_project_id');
   $projects=GameProject::whereIn('id',$ids)->with('season')->get();$access=$market->access($u);
   return response()->json(['projects'=>$projects->map(function($p)use($s,$u,$market,$council,$access,$reports){
-   $stages=ProjectStage::where('game_project_id',$p->id)->orderBy('position')->get();
+   $stages=ProjectStage::where('game_project_id',$p->id)->where('status','!=','draft')->orderBy('position')->get();
    $current=$stages->first(fn($x)=>!in_array($x->status,['scheduled','completed'],true));
    $latestReport=DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('state','published')->orderByDesc('published_at')->orderByDesc('id')->value('id');
    $coverage=$reports->coverage($p);

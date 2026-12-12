@@ -142,6 +142,7 @@ Route::prefix('api/v1')->group(function(){
             Route::get('/academy',[AdminAcademyController::class,'show']);
             Route::get('/market',[AdminMarketController::class,'index']);
             Route::get('/stages',[AdminStageController::class,'index']);
+            Route::post('/stages/projects/{project}/drafts',[AdminStageController::class,'prepareDrafts'])->whereNumber('project');
             Route::post('/stages/projects/{project}/initialize',[AdminStageController::class,'initialize'])->whereNumber('project');
             Route::post('/stages/{stage}/options',[AdminStageController::class,'option'])->whereNumber('stage');
             Route::put('/stages/{stage}/options/{option}',[AdminStageController::class,'option'])->whereNumber('stage')->whereNumber('option');

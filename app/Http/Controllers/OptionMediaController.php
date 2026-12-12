@@ -9,11 +9,12 @@ use Illuminate\Validation\ValidationException;
 class OptionMediaController {
  private function staff($u):bool{return $u->active&&in_array($u->role,['admin','production'],true);}
  private function edit(Request $r,int $stage,int $option,callable $fn){
-  abort_unless($this->staff($r->user())&&app(MarketService::class)->demo(),403);
+  abort_unless($this->staff($r->user()),403);
   return DB::transaction(function()use($r,$stage,$option,$fn){
    $initial=ProjectStage::findOrFail($stage);$p=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();
    $s=ProjectStage::whereKey($stage)->lockForUpdate()->firstOrFail();$o=$s->options()->whereKey($option)->firstOrFail();
-   abort_unless(in_array($s->status,['scheduled','preparation'],true)&&$s->rules['decision']&&!$p->paused&&($r->user()->isAdmin()||!$o->approved),409,'رسانهٔ گزینه پیش از باز شدن دروازهٔ مرحله قابل تغییر است.');
+   abort_unless($s->status==='draft'||app(MarketService::class)->demo(),403);
+   abort_unless(in_array($s->status,['draft','scheduled','preparation'],true)&&$s->rules['decision']&&!$p->paused&&($r->user()->isAdmin()||!$o->approved),409,'رسانهٔ گزینه پیش از باز شدن دروازهٔ مرحله قابل تغییر است.');
    return $fn($o,$s);
   });
  }

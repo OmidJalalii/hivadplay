@@ -51,7 +51,7 @@ class ProductionReportService {
   $q=DB::table('project_finance_entries')->where('game_project_id',$p->id)->where('state','posted')->whereBetween('occurred_on',[$start,$end]);
   $sums=(clone $q)->selectRaw('kind,SUM(CASE WHEN reverses_id IS NULL THEN CAST(amount AS SIGNED) ELSE -CAST(amount AS SIGNED) END) AS total')->groupBy('kind')->pluck('total','kind');
   $income=(int)($sums['revenue']??0);$expense=(int)($sums['expense']??0);
-  $stages=ProjectStage::where('game_project_id',$p->id)->orderBy('position')->get();
+  $stages=ProjectStage::where('game_project_id',$p->id)->where('status','!=','draft')->orderBy('position')->get();
   $completed=$stages->filter(fn($s)=>$s->status==='completed');
   return ['revenue'=>$income,'expense'=>$expense,'operating_result'=>$income-$expense,'finance_entry_count'=>(clone $q)->count(),'finance_as_of'=>now()->toIso8601String(),'completed_stages'=>$completed->count(),'total_stages'=>$stages->count()?:count($p->roadmap??[]),'stage_status_as_of'=>now()->toIso8601String()];
  }

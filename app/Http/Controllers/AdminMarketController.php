@@ -14,7 +14,7 @@ class AdminMarketController {
         if (!empty($filter['project_id'])) {
             $game=GameProject::with('season')->findOrFail($filter['project_id']);
             return response()->json([
-                'projects'=>[array_merge($s->data($game),['roadmap_lock_reason'=>$game->investments()->exists()?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':(ProjectStage::where('game_project_id',$game->id)->exists()?'مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نیازمند گردش کار جداگانه است.':null)])],
+                'projects'=>[array_merge($s->data($game),['roadmap_lock_reason'=>$game->investments()->exists()?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':(ProjectStage::where('game_project_id',$game->id)->where('status','!=','draft')->exists()?'مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نیازمند گردش کار جداگانه است.':null)])],
                 'seasons'=>MarketSeason::latest('id')->get(),
             ]);
         }
@@ -79,6 +79,7 @@ class AdminMarketController {
             'roadmap.*.rules.decision_steps.*.hours'=>'required|integer|min:1|max:720',
             'roadmap.*.rules.decision_steps.*.visibility'=>'sometimes|in:secret,public',
             'opens_at'=>'required|date','closes_at'=>'required|date|after:opens_at','published'=>'required|boolean','paused'=>'required|boolean']);
+        $removedPosition=$r->validate(['removed_level'=>'nullable|integer|min:3|max:32'])['removed_level']??null;
         if((int)$d['minimum']>intdiv((int)$d['capacity']*(int)$d['max_percent'],100))$this->fail('حداقل مشارکت از سقف مجاز هر عضو بیشتر است.');
         foreach($d['roadmap'] as &$plan){if(isset($plan['rules']['decision_steps'])){
             $rules=&$plan['rules'];$steps=array_values($rules['decision_steps']);$kinds=array_column($steps,'kind');$expected=array_values(array_intersect(['discussion','capital','vote'],$kinds));
@@ -94,7 +95,7 @@ class AdminMarketController {
         $uploads = [];
         $previous = [];
         try {
-            $result = DB::transaction(function()use($r,$d,$id,&$uploads,&$previous){
+            $result = DB::transaction(function()use($r,$d,$id,$removedPosition,&$uploads,&$previous){
             $initial=$id?GameProject::findOrFail($id):null;
             $seasonIds=array_values(array_unique(array_filter([$initial?->season_id,$d['season_id']])));
             $seasons=MarketSeason::whereIn('id',$seasonIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -103,11 +104,17 @@ class AdminMarketController {
             if($d['published']&&!$season->published)$this->fail('ابتدا فصل را منتشر کنید.');
             $p=$id?GameProject::whereKey($id)->lockForUpdate()->firstOrFail():new GameProject(['code'=>'game-'.Str::random(12)]);
             if($initial&&$p->season_id!==$initial->season_id)$this->fail('فصل پروژه هم‌زمان تغییر کرده است؛ دوباره تلاش کنید.');
-            if($id&&$p->roadmap!=$d['roadmap']&&ProjectStage::where('game_project_id',$p->id)->exists())$this->fail('مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نقشه راه مجاز نیست.');
+            if($id&&$p->roadmap!=$d['roadmap']&&ProjectStage::where('game_project_id',$p->id)->where('status','!=','draft')->exists())$this->fail('مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نقشه راه مجاز نیست.');
             if($id&&$p->investments()->lockForUpdate()->first(['id'])){
                 foreach(['season_id','title','genre','description','reference_game','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','published'] as $k)
                     if($p->$k!=$d[$k])$this->fail('شرایط پروژه پس از اولین مشارکت قفل است؛ تنها رسانه و توقف موقت قابل ویرایش‌اند.');
                 if($p->opens_at->ne(Carbon::parse($d['opens_at']))||$p->closes_at->ne(Carbon::parse($d['closes_at'])))$this->fail('زمان پروژه دارای مشارکت قفل است.');
+            }
+            if($removedPosition!==null){
+                $expected=$p->roadmap??[];
+                if(!isset($expected[$removedPosition-3]))$this->fail('سطح موردنظر پیدا نشد.');
+                array_splice($expected,$removedPosition-3,1);
+                if($expected!=$d['roadmap'])$this->fail('ابتدا تغییرات سطح را جداگانه ذخیره کنید.');
             }
             foreach (['cover','video'] as $kind) {
                 $field = $kind.'_url';
@@ -136,6 +143,7 @@ class AdminMarketController {
                 }
             }
             $p->fill($d)->save();
+            app(\App\Services\StageService::class)->syncDrafts($p,$removedPosition);
             AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'market.admin_project','metadata'=>['project_id'=>$p->id,'paused'=>$p->paused]]);
             return response()->json(['project'=>$p],$id?200:201);
             });

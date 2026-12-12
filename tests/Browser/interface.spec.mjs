@@ -725,8 +725,8 @@ test('admin opens project tools from the game and requests only that game report
  expect(scopedMarketUrl.searchParams.get('project_id')).toBe('102');
  await page.reload();
  await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'آپلود و برش تصویر کاور'})).toBeVisible();
- await expect(page.getByRole('button',{name:'آپلود ویدئو MP4 یا WebM'})).toBeVisible();
+ await expect(page.locator('button[aria-label="آپلود و برش تصویر کاور"]')).toBeVisible();
+ await expect(page.locator('.hp-file-add').filter({hasText:'آپلود ویدئو MP4 یا WebM'})).toBeVisible();
  await page.getByRole('button',{name:'گزارش تخلف',exact:true}).click();
  await expect(page.getByText('۱ گزارش در انتظار بررسی')).toBeVisible();
  expect(chatUrl.searchParams.get('project_id')).toBe('102');
@@ -742,7 +742,7 @@ test('admin opens project tools from the game and requests only that game report
  await expect(page.locator('.stage-form input').first()).toHaveValue('طراحی آزمایشی');
  await page.getByRole('button',{name:'انصراف',exact:true}).click();
  await page.getByRole('button',{name:'عکس، ویدئو و فایل'}).click();
- await expect(page.getByRole('button',{name:'افزودن عکس، ویدئو یا PDF'})).toBeVisible();
+ await expect(page.locator('.hp-file-add').filter({hasText:'افزودن عکس، ویدئو یا PDF'})).toBeVisible();
  await page.getByRole('button',{name:'حذف گزینه',exact:true}).click();
  expect(removed).toBe(false);
  await page.getByRole('button',{name:'تأیید حذف گزینه',exact:true}).click();
@@ -758,12 +758,16 @@ test('draft level list opens one editor, adds and removes a level without changi
  const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
  const project={...sampleGames[1],funded:0,season_id:1,published:false,paused:false,roadmap:[{title:'ایده اولیه',days:4,description:'شرح اول'},{title:'طراحی اولیه',days:6,description:'شرح دوم'}]};
  const requests=[];
+ const stages=()=>project.roadmap.map((plan,index)=>({
+  id:1020+index,position:index+3,title:plan.title,description:plan.description,status:'draft',
+  rules:{decision:true,option_budget:0},options:[],questions:[],
+ }));
  await page.route('**/api/v1/**',r=>{
   const path=new URL(r.request().url()).pathname.replace('/api/v1','');
   if(path==='/admin/market/projects/102'&&r.request().method()==='PUT'){
    const body=r.request().postDataJSON();requests.push(body.roadmap);Object.assign(project,body);return r.fulfill({json:{project}});
   }
-  const data={'/me':{user},'/config':{demo:true},'/admin/market':{projects:[project],seasons:[]},'/admin/stages':{projects:[{...project,stages:[]}]}};
+  const data={'/me':{user},'/config':{demo:true},'/admin/market':{projects:[project],seasons:[]},'/admin/stages':{projects:[{...project,stages:stages()}]}};
   return r.fulfill({json:data[path]||{}});
  });
  await page.setViewportSize({width:390,height:844});await page.goto('/login#/admin-game?project=102&tool=stages');
@@ -777,10 +781,12 @@ test('draft level list opens one editor, adds and removes a level without changi
  const flow=page.locator('.level-flow-builder');await expect(flow.locator('.level-flow-step')).toHaveCount(2);
  await flow.getByRole('button',{name:'حذف گفتگو'}).click();await expect(flow.locator('.level-flow-step')).toHaveCount(1);
  await flow.getByRole('button',{name:'افزودن گفتگو'}).click();await flow.getByLabel('نمایش رأی').selectOption('public');await flow.getByLabel('مدت (ساعت)').first().fill('6');
- await page.getByRole('button',{name:'ذخیره سطح',exact:true}).click();
+ await page.getByRole('button',{name:'ذخیره و ورود به سطح',exact:true}).click();
+ await expect(page).toHaveURL(/level=5/);
+ await expect(page.getByRole('button',{name:'افزودن گزینه',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'افزودن سؤال',exact:true})).toBeVisible();
  expect(requests.at(-1).at(-1).rules.decision_steps).toEqual([{kind:'discussion',hours:6},{kind:'vote',hours:24,visibility:'public'}]);expect(requests.at(-1).at(-1).rules.council_hours).toBe(30);expect(requests.at(-1).at(-1).hours).toBe(5);
- await expect(page.locator('.admin-level-row')).toHaveCount(3);
- await page.getByRole('button',{name:/سطح تازه/}).click();await page.getByRole('button',{name:'حذف این سطح'}).click();await page.getByRole('button',{name:'تأیید حذف سطح'}).click();
+ await page.getByRole('button',{name:'حذف این سطح'}).click();await page.getByRole('button',{name:'تأیید حذف سطح'}).click();
  await expect(page.locator('.admin-level-row')).toHaveCount(2);expect(requests.at(-1).map(x=>x.title)).toEqual(['ایده اولیه','طراحی اصلاح‌شده']);await fit(page);
  await page.getByRole('button',{name:/ایده اولیه/}).click();await page.goBack();await expect(page.locator('.admin-level-list')).toBeVisible();
 });

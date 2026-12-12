@@ -156,7 +156,7 @@ final class DemoLabService {
    if($p->investments()->where('status','committed')->whereNotIn('user_id',$allowed)->exists())$this->fail('عضو دیگری در این بازی وجود دارد؛ شبیه‌سازی انجام نشد.');
    $stages=app(StageService::class);$council=app(CouncilService::class);
    if($beginProject!==null&&ProjectStage::where('game_project_id',$p->id)->exists())return 'مسیر ساخت قبلاً آماده شده است.';
-   $s=ProjectStage::where('game_project_id',$p->id)->whereNotIn('status',['scheduled','completed'])->orderBy('position')->lockForUpdate()->first();
+   $s=ProjectStage::where('game_project_id',$p->id)->whereNotIn('status',['draft','scheduled','completed'])->orderBy('position')->lockForUpdate()->first();
    if(!$s){
     if(ProjectStage::where('game_project_id',$p->id)->exists())return $this->releaseDemo($admin,$p);
     if($own>6000000)$this->fail('برای آزمایش کامل، مبلغ مشارکت اولیه بین ۲ تا ۶ میلیون تومان باشد. با بازنشانی می‌توانید دوباره شروع کنید.');

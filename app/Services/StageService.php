@@ -31,26 +31,63 @@ final class StageService {
   $deadline=$season&&$season->closes_at->lt($p->closes_at)?$season->closes_at:$p->closes_at;
   return ['market_status'=>$status,'funded'=>$funded,'funding_floor'=>$p->funding_floor,'eligible_members'=>$eligible,'required_members'=>7,'checks'=>$checks,'ready'=>!$p->paused&&!in_array(false,$checks,true),'closes_at'=>$deadline?->toIso8601String()];
  }
+ /** Prepare editable stage records without opening participation or starting any clocks. */
+ public function syncDrafts(GameProject $project, ?int $removedPosition=null):void {
+  $stages=ProjectStage::where('game_project_id',$project->id)->orderBy('position')->lockForUpdate()->get();
+  if($stages->contains(fn($stage)=>$stage->status!=='draft'))return;
+  if($removedPosition!==null){
+   $removed=$stages->firstWhere('position',$removedPosition);
+   if($removed){
+    if($removed->options()->exists()||QuestionCouncil::has($removed)){
+     $this->fail('برای حذف این سطح، ابتدا سؤال‌ها و گزینه‌های پیش‌نویس آن را حذف کنید.');
+    }
+    $removed->delete();
+   }
+   foreach($stages->where('position','>',$removedPosition) as $stage)$stage->decrement('position');
+  }
+  if(ProjectStage::where('game_project_id',$project->id)->where('position','>',count($project->roadmap)+2)->exists()){
+   $this->fail('برای حذف سطح از دکمهٔ «حذف این سطح» در صفحهٔ همان سطح استفاده کنید.');
+  }
+  $drafts=ProjectStage::where('game_project_id',$project->id)->get()->keyBy('position');
+  foreach($project->roadmap as $index=>$plan){
+   $position=$index+3;
+   $rules=$this->rules($plan,$index);
+   $draft=$drafts->get($position);
+   if(!$rules['decision']&&$draft&&($draft->options()->exists()||QuestionCouncil::has($draft))){
+    $this->fail('پیش از تبدیل سطح به گزارش، سؤال‌ها و گزینه‌های آن را حذف کنید.');
+   }
+   ProjectStage::updateOrCreate(['game_project_id'=>$project->id,'position'=>$position],[
+    'title'=>$plan['title'],'description'=>$plan['description'],'rules'=>$rules,'status'=>'draft',
+   ]);
+  }
+ }
+ public function prepareDrafts(User $admin,int $projectId):void {
+  abort_unless($admin->active&&$admin->isAdmin(),403);
+  DB::transaction(function()use($projectId){
+   $project=GameProject::whereKey($projectId)->lockForUpdate()->firstOrFail();
+   $this->syncDrafts($project);
+  });
+ }
  public function initialize(User $admin,int $projectId):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);
   return DB::transaction(function()use($admin,$projectId){
    $initial=GameProject::findOrFail($projectId);$season=MarketSeason::whereKey($initial->season_id)->lockForUpdate()->firstOrFail();$p=GameProject::whereKey($projectId)->lockForUpdate()->firstOrFail();
    if($p->season_id!==$season->id)$this->fail('فصل تغییر کرده است.');
-   $existing=ProjectStage::where('game_project_id',$p->id)->orderBy('position')->first();if($existing)return $existing;
+   $existing=ProjectStage::where('game_project_id',$p->id)->where('status','!=','draft')->orderBy('position')->first();if($existing)return $existing;
    $owners=$this->owners($this->positions($p));$funded=(int)$owners->sum();$eligible=$this->activeOwners($owners);
    if(!$p->published||!$season->published||$p->paused||!in_array($this->market->status($p,$funded,$season),['closed','full'],true))$this->fail('ابتدا فرصت باید پایان یابد یا ظرفیت تکمیل شود.');
    if($funded<$p->funding_floor||$eligible->count()<7)$this->fail('کف تأمین مالی و حداقل ۷ حساب تأییدشده لازم است.');
    if($owners->max()*100>$funded*$p->max_percent)$this->fail('تمرکز واقعی سرمایه از سقف پروژه بیشتر است.');
    if(!$p->roadmap)$this->fail('نقشه راه مشخص نشده است.');
    $first=null;
-   foreach($p->roadmap as $i=>$plan){$rules=$this->rules($plan,$i);$s=ProjectStage::create(['game_project_id'=>$p->id,'position'=>$i+3,'title'=>$plan['title'],'description'=>$plan['description'],'rules'=>$rules,'status'=>$i===0?'preparation':'scheduled','rest_until'=>$i===0?now()->addHours($rules['rest_hours']):null]);$first??=$s;}
+   foreach($p->roadmap as $i=>$plan){$rules=$this->rules($plan,$i);$s=ProjectStage::updateOrCreate(['game_project_id'=>$p->id,'position'=>$i+3],['title'=>$plan['title'],'description'=>$plan['description'],'rules'=>$rules,'status'=>$i===0?'preparation':'scheduled','rest_until'=>$i===0?now()->addHours($rules['rest_hours']):null]);$first??=$s;}
    $this->audit($admin,'initialized',$first,['funded'=>$funded,'eligible_accounts'=>$eligible->count()]);return $first;
   },3);
  }
  private function withStage(int $id,callable $fn){return DB::transaction(function()use($id,$fn){$initial=ProjectStage::findOrFail($id);$project=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();$stage=ProjectStage::whereKey($id)->lockForUpdate()->firstOrFail();return $fn($project,$stage);},3);}
  public function saveOption(User $admin,int $id,?int $option,array $data):StageOption {
   abort_unless($admin->active&&in_array($admin->role,['admin','production'],true),403);return $this->withStage($id,function($p,$s)use($admin,$option,$data){
-   if($p->paused||!$s->rules['decision']||!in_array($s->status,['scheduled','preparation'],true))$this->fail('گزینه‌های مرحلهٔ تصمیم‌گیری تا پیش از باز شدن دروازه قابل ویرایش‌اند.');
+   if($p->paused||!$s->rules['decision']||!in_array($s->status,['draft','scheduled','preparation'],true))$this->fail('گزینه‌های مرحلهٔ تصمیم‌گیری تا پیش از باز شدن دروازه قابل ویرایش‌اند.');
    if($data['approved']&&(int)$data['cost']>$s->rules['option_budget'])$this->fail('هزینه گزینه از سقف مصوب مرحله بیشتر است.');
    $o=$option?$s->options()->whereKey($option)->firstOrFail():new StageOption(['project_stage_id'=>$s->id]);
    $qid=array_key_exists('stage_question_id',$data)?$data['stage_question_id']:$o->stage_question_id;if($qid&&!QuestionCouncil::questions($s)->where('id',$qid)->exists())$this->fail('سؤال متعلق به این سطح نیست.');if(QuestionCouncil::has($s)&&!$qid&&$data['approved'])$this->fail('ابتدا سؤال گزینه را مشخص کنید.');
