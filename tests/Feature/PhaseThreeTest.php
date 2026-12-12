@@ -129,9 +129,12 @@ class PhaseThreeTest extends TestCase {
         $d=$p->only(['season_id','title','genre','description','reference_game','cover_url','video_url','art','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','published','paused']);
         $d['opens_at']=$p->opens_at->toIso8601String();$d['closes_at']=$p->closes_at->toIso8601String();
         $rules=['rest_hours'=>0,'gate_hours'=>12,'council_hours'=>48,'entry_min'=>0,'credit_previous'=>false,'late_return'=>false,'late_fee_per_stage'=>0,'option_budget'=>0,'decision'=>true,'flow_mode'=>'compact','decision_steps'=>[['kind'=>'discussion','hours'=>6],['kind'=>'vote','hours'=>9,'visibility'=>'public']]];
-        $d['roadmap'][0]['rules']=$rules;$url='/api/v1/admin/market/projects/'.$p->id;
-        $this->actingAs($a)->putJson($url,$d)->assertOk()->assertJsonPath('project.roadmap.0.rules.council_hours',15)->assertJsonPath('project.roadmap.0.rules.decision_steps.1.visibility','public');
+        $d['roadmap'][0]['rules']=$rules;$d['roadmap'][0]['hours']=5;unset($d['roadmap'][0]['days']);$url='/api/v1/admin/market/projects/'.$p->id;
+        $this->actingAs($a)->putJson($url,$d)->assertOk()->assertJsonPath('project.roadmap.0.hours',5)->assertJsonPath('project.roadmap.0.days',1)->assertJsonPath('project.roadmap.0.rules.council_hours',15)->assertJsonPath('project.roadmap.0.rules.decision_steps.1.visibility','public');
         $d['roadmap'][0]['rules']['decision_steps']=array_reverse($rules['decision_steps']);$this->putJson($url,$d)->assertUnprocessable();
-        $this->assertSame(15,$p->fresh()->roadmap[0]['rules']['council_hours']);
+        $this->assertSame(15,$p->fresh()->roadmap[0]['rules']['council_hours']);$this->assertSame(5,$p->fresh()->roadmap[0]['hours']);
+        $d['roadmap'][0]['rules']=$rules;$d['roadmap'][0]['hours']=0;$this->putJson($url,$d)->assertUnprocessable();
+        $d['roadmap'][0]['hours']=36;$this->putJson($url,$d)->assertOk()->assertJsonPath('project.roadmap.0.hours',36)->assertJsonPath('project.roadmap.0.days',2);
+        $this->assertDatabaseHas('audit_logs',['actor_id'=>$a->id,'action'=>'market.admin_project']);
     }
 }
