@@ -275,3 +275,6 @@ Admin → game → سطح‌سازی و مراحل is a compact level list. Each
 - Test: npm run build, Playwright interface.spec.mjs -g "image previews|admin opens project tools". Test added; build/browser execution and visual acceptance pending.
 
 - Game list cover has a direct edit shortcut to the focused game cover; it does not trigger upload on public cards. Browser test checks crop, pending preview, cancel preserving the previous selection and removal without a server write.
+
+### Level creation discoverability and lock explanation
+Add level moved inside the level list header, visible even when disabled; focused admin API reports lock reason from any investment record (same as update restriction) or initialized stages. New-level URL displays explicit reason if locked. Backend blocks roadmap changes after operational stages exist to avoid plan/runtime mismatch. Existing funds and stages are never reset. Draft add/delete/save still uses existing endpoint. Browser tests: interface.spec.mjs -g "draft level list|level list shows the add action"; PHP lint and build pending, no deployment/Easy changes.

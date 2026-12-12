@@ -20,7 +20,8 @@ const newLevel=computed(()=>levelParam.value==='new');
 const levelPosition=computed(()=>newLevel.value?(form.value.roadmap?.length||1)+2:Number(levelParam.value));
 const levelIndex=computed(()=>levelPosition.value-3);
 const levelRow=computed(()=>form.value.roadmap?.[levelIndex.value]);
-const canChangePlan=computed(()=>!Number(workspace.value?.funded||0));
+const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||(Number(workspace.value?.funded||0)>0?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':''));
+const canChangePlan=computed(()=>!planLockReason.value);
 const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspaceId.value));
 const workspaceTabs=[
  {id:'details',label:'مشخصات، مبالغ و رسانه'},
@@ -56,7 +57,7 @@ const emit=defineEmits(['auth-error']);
 const data=ref(null),tab=ref('projects'),error=ref(''),notice=ref(''),busy=ref(false),editor=ref(null),form=ref({}),editEl=ref(null),page=ref(1);
 const tabs=[{id:'projects',label:'بازی‌ها و فرصت‌ها',icon:Gamepad2},{id:'seasons',label:'فصل‌ها',icon:CalendarDays},{id:'investments',label:'مشارکت‌ها',icon:Users}];
 const stats=computed(()=>[{label:'کل پروژه‌ها',value:data.value?.stats.projects,icon:Gamepad2},{label:'فرصت باز',value:data.value?.stats.open,icon:Store},{label:'مشارکت‌کنندگان',value:data.value?.stats.investors,icon:Users},{label:'تأمین‌شده آزمایشی (تومان)',value:data.value?.stats.funded,icon:Wallet}]);
-const locked=computed(()=>editor.value==='projects'&&Number(form.value.funded||0)>0);
+const locked=computed(()=>editor.value==='projects'&&(Number(form.value.funded||0)>0||(levelMode.value&&!!planLockReason.value)));
 const localTime=v=>{if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);const m=Object.fromEntries(parts.map(x=>[x.type,x.value]));return m.year+'-'+m.month+'-'+m.day+'T'+m.hour+':'+m.minute+':'+m.second;};
 const datePayload=v=>v?v+(v.length===16?':00':'')+'+03:30':null;
 function clone(v){return JSON.parse(JSON.stringify(v));}
@@ -116,7 +117,10 @@ onMounted(async ()=>{
   if(params.get('media')==='cover'&&workspaceSection.value==='details'){await nextTick();document.querySelector('.admin-cover-edit')?.scrollIntoView({block:'start'});document.querySelector('.admin-cover-edit .hp-image-replace')?.focus({preventScroll:true});}
   if(section?.id==='stages'){
    const requested=params.get('level');
-   if(requested==='new'&&!Number(game.funded||0)&&(game.roadmap||[]).length<30){await edit(game,false);form.value.roadmap.push(step());levelParam.value='new';}
+   if(requested==='new'){
+    if(!canChangePlan.value||(game.roadmap||[]).length>=30){error.value=planLockReason.value||'حداکثر ۳۰ سطح قابل تعریف است.';}
+    else{await edit(game,false);form.value.roadmap.push(step());levelParam.value='new';}
+   }
    else if(requested&&/^\d+$/.test(requested)&&Number(requested)>=3&&Number(requested)<=32){await edit(game,false);levelParam.value=requested;}
    else if(params.has('stage')){const r=await api('/admin/stages?project_id='+game.id).catch(()=>null);const match=r?.projects?.find(p=>p.id===game.id)?.stages?.find(s=>String(s.id)===params.get('stage'));if(match){location.replace('#/admin-game?project='+game.id+'&tool=stages&level='+match.position);}}
   }
@@ -149,8 +153,7 @@ onMounted(async ()=>{
   </div>
  </section>
  <template v-if="workspace">
-  <div v-if="workspaceSection==='stages'&&!levelMode" class="inline-actions admin-level-list-actions"><button type="button" class="btn primary" :disabled="!canChangePlan||(workspace.roadmap||[]).length>=30" @click="openLevel('new')"><Plus :size="18"/> افزودن سطح</button><small v-if="!canChangePlan">ساختار نقشه راه پس از مشارکت قفل است.</small></div>
-  <StageWorkspace v-if="workspaceSection==='stages'&&!newLevel" :key="workspace.id+':'+(levelParam||'list')" admin :project-scope="workspace.id" :level-page="levelMode" :level-position="levelMode?levelPosition:undefined" @open-level="openLevel" @edit-plan="showRoadmap" @auth-error="emit('auth-error',$event)"/>
+  <StageWorkspace v-if="workspaceSection==='stages'&&!newLevel" :key="workspace.id+':'+(levelParam||'list')" admin :project-scope="workspace.id" :level-page="levelMode" :level-position="levelMode?levelPosition:undefined" :plan-lock-reason="planLockReason" @open-level="openLevel" @edit-plan="showRoadmap" @auth-error="emit('auth-error',$event)"/>
   <AdminChat v-if="['chat','reports'].includes(workspaceSection)" :key="workspace.id+workspaceSection"
    :project-id="workspace.id" :reports-only="workspaceSection==='reports'" @auth-error="emit('auth-error',$event)"/>
   <AdminFinance v-if="workspaceSection==='finance'" :key="workspace.id" :project-id="workspace.id" @auth-error="emit('auth-error',$event)"/>
@@ -159,7 +162,7 @@ onMounted(async ()=>{
  <section v-if="editor&&(!levelMode||levelRow)" ref="editEl" class="panel academy-editor market-editor"><div class="panel-head"><div><h3>{{levelMode?(newLevel?'تعریف سطح جدید':'تنظیمات سطح '+fa(levelPosition)):(form.id?'ویرایش':'تعریف')+' '+(editor==='seasons'?'فصل':'فرصت بازی')}}</h3><p v-if="!levelMode">تاریخ ورودی بر اساس ساعت ایران (میلادی) و نمایش عمومی شمسی است.</p></div><button class="icon-btn" aria-label="بستن" @click="levelMode?openLevelList():editor=null"><X :size="21"/></button></div>
  <form class="form-stack" @submit.prevent="save">
   <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
-  <div v-if="locked" class="hint"><ShieldCheck :size="18"/> {{levelMode?'قواعد اعلام‌شده پس از مشارکت قفل هستند؛ گزینه‌ها و رسانه‌های مجاز این سطح همچنان قابل مدیریت‌اند.':'پروژه دارای مشارکت است؛ فیلدهای قراردادی قفل هستند.'}}</div>
+  <div v-if="locked" class="hint"><ShieldCheck :size="18"/> {{levelMode?'تغییر ساختار و قواعد این سطح مجاز نیست؛ گزینه‌ها و رسانه‌های مجاز همچنان قابل مدیریت‌اند.':'پروژه دارای مشارکت است؛ فیلدهای قراردادی قفل هستند.'}}</div>
   <fieldset :disabled="locked" class="market-fieldset">
    <template v-if="!levelMode">
    <label v-if="editor==='projects'">فصل<select v-model.number="form.season_id" required @change="seasonChanged"><option disabled value="">انتخاب فصل</option><option v-for="s in data?.seasons||[]" :key="s.id" :value="s.id">{{s.title}}</option></select></label>

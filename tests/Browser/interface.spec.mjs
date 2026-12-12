@@ -767,7 +767,7 @@ test('draft level list opens one editor, adds and removes a level without changi
   return r.fulfill({json:data[path]||{}});
  });
  await page.setViewportSize({width:390,height:844});await page.goto('/login#/admin-game?project=102&tool=stages');
- await expect(page.locator('.admin-level-row')).toHaveCount(2);await expect(page.locator('.roadmap-editor-row')).toHaveCount(0);
+ await expect(page.locator('.admin-level-row')).toHaveCount(2);await expect(page.locator('.roadmap-editor-row')).toHaveCount(0);await expect(page.locator('.admin-level-list').getByRole('button',{name:'افزودن سطح'})).toBeEnabled();
  await page.getByRole('button',{name:/طراحی اولیه/}).click();
  await expect(page.locator('.roadmap-editor-row')).toHaveCount(1);await expect(page.getByLabel('عنوان مرحله')).toHaveValue('طراحی اولیه');
  await page.getByLabel('عنوان مرحله').fill('طراحی اصلاح‌شده');await page.getByRole('button',{name:'ذخیره سطح',exact:true}).click();
@@ -803,4 +803,13 @@ test('image previews: game cover selection opens crop and previews the new file 
  const first=await preview.getAttribute('src');
  await cover.getByRole('button',{name:'ویرایش و برش تصویر'}).click();await expect(crop).toBeVisible();await crop.getByRole('button',{name:'انصراف',exact:true}).click();await expect(preview).toHaveAttribute('src',first);
  await cover.getByRole('button',{name:'حذف فایل انتخابی'}).click();await expect(preview).toHaveCount(0);await expect(cover.locator('.game-cover')).toBeVisible();await fit(page);
+});
+
+test('level list shows the add action and explains server-reported roadmap lock',async({page})=>{
+ const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
+ const project={...sampleGames[1],funded:0,roadmap_lock_reason:'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.'};
+ await page.route('**/api/v1/**',r=>{const path=new URL(r.request().url()).pathname.replace('/api/v1','');const data={'/me':{user},'/config':{demo:true},'/admin/market':{projects:[project],seasons:[]},'/admin/stages':{projects:[{...project,stages:[]}]}};return r.fulfill({json:data[path]||{}});});
+ await page.setViewportSize({width:390,height:844});await page.goto('/login#/admin-game?project=102&tool=stages');
+ const list=page.locator('.admin-level-list');await expect(list.getByRole('button',{name:'افزودن سطح'})).toBeVisible();await expect(list.getByRole('button',{name:'افزودن سطح'})).toBeDisabled();await expect(list.locator('.admin-level-lock-note')).toContainText('اولین مشارکت');await fit(page);
+ await page.goto('/login#/admin-game?project=102&tool=stages&level=new');await expect(page.locator('.admin-level-lock-note')).toBeVisible();await expect(page.locator('.roadmap-editor-row')).toHaveCount(0);
 });

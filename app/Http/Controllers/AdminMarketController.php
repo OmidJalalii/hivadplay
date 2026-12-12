@@ -1,6 +1,6 @@
 <?php
 namespace App\Http\Controllers;
-use App\Models\{MarketSeason,GameProject,GameInvestment,AuditLog};
+use App\Models\{MarketSeason,GameProject,GameInvestment,AuditLog,ProjectStage};
 use App\Services\MarketService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB,Storage};
@@ -14,7 +14,7 @@ class AdminMarketController {
         if (!empty($filter['project_id'])) {
             $game=GameProject::with('season')->findOrFail($filter['project_id']);
             return response()->json([
-                'projects'=>[$s->data($game)],
+                'projects'=>[array_merge($s->data($game),['roadmap_lock_reason'=>$game->investments()->exists()?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':(ProjectStage::where('game_project_id',$game->id)->exists()?'مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نیازمند گردش کار جداگانه است.':null)])],
                 'seasons'=>MarketSeason::latest('id')->get(),
             ]);
         }
@@ -92,6 +92,7 @@ class AdminMarketController {
             if($d['published']&&!$season->published)$this->fail('ابتدا فصل را منتشر کنید.');
             $p=$id?GameProject::whereKey($id)->lockForUpdate()->firstOrFail():new GameProject(['code'=>'game-'.Str::random(12)]);
             if($initial&&$p->season_id!==$initial->season_id)$this->fail('فصل پروژه هم‌زمان تغییر کرده است؛ دوباره تلاش کنید.');
+            if($id&&$p->roadmap!=$d['roadmap']&&ProjectStage::where('game_project_id',$p->id)->exists())$this->fail('مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نقشه راه مجاز نیست.');
             if($id&&$p->investments()->lockForUpdate()->first(['id'])){
                 foreach(['season_id','title','genre','description','reference_game','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','published'] as $k)
                     if($p->$k!=$d[$k])$this->fail('شرایط پروژه پس از اولین مشارکت قفل است؛ تنها رسانه و توقف موقت قابل ویرایش‌اند.');
