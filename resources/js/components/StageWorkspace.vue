@@ -49,7 +49,7 @@ async function save(){
  await perform(async()=>{
   const result=await api(endpoint,v.id?'PUT':'POST',{
    stage_question_id:v.stage_question_id||null,title:v.title,advantages:v.advantages,drawbacks:v.drawbacks,difficulty:v.difficulty||null,
-   estimate_days:v.estimate_days||null,description:v.description,image_url:v.image_url||null,
+   estimate_minutes:v.estimate_minutes||null,description:v.description,image_url:v.image_url||null,
    video_url:v.video_url||null,cost:Number(v.cost),approved:props.production?false:v.approved,
   });
   activeMedia.value=result.option.id;
@@ -98,7 +98,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
  <div v-if="!stage.options.length" class="empty-state">هنوز گزینه‌ای برای نمایش وجود ندارد.</div>
  <form v-if="editing&&canEditOptions" ref="optionEditor" class="form-stack stage-form" @submit.prevent="save"><h4>{{form.id?'ویرایش گزینه':'گزینهٔ جدید'}}</h4><label v-if="stage.questions?.length">سؤال مربوط<select v-model="form.stage_question_id" required><option :value="null" disabled>انتخاب سؤال</option><option v-for="q in stage.questions" :key="q.id" :value="q.id">{{q.title}}</option></select></label><label>عنوان<input v-model="form.title" required maxlength="150"></label><label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label><label>مزیت<textarea v-model="form.advantages" maxlength="600"/></label>
  <label>چالش یا محدودیت<textarea v-model="form.drawbacks" maxlength="600"/></label>
- <label>زمان اجرا (روز)<input type="number" v-model.number="form.estimate_days" min="1" max="3650"></label>
+ <label>زمان اجرا (دقیقه)<input type="number" v-model.number="form.estimate_minutes" min="1" max="5256000"></label>
  <label>پیچیدگی<select v-model="form.difficulty"><option value="">مشخص نشده</option><option value="low">کم</option><option value="medium">متوسط</option><option value="high">زیاد</option></select></label><label>هزینه (تومان)<input v-model.number="form.cost" type="number" min="0" step="1" required></label><label>تصویر HTTPS<input v-model="form.image_url" type="url" dir="ltr"></label><img v-if="/^https:\/\//i.test(form.image_url||'')" class="stage-link-preview" :src="form.image_url" alt="پیش‌نمایش تصویر گزینه"><label>ویدئو HTTPS<input v-model="form.video_url" type="url" dir="ltr"></label><label v-if="admin" class="toggle-row"><input v-model="form.approved" type="checkbox"> تأیید امکان‌سنجی فنی و مالی</label><div class="modal-actions"><button type="button" class="btn subtle" @click="editing=false">انصراف</button><button class="btn primary" :disabled="busy">ذخیره گزینه</button></div></form>
  <div class="stage-options">
   <article v-for="o in stage.options.filter(o=>!questionFilter||Number(o.stage_question_id)===Number(questionFilter))" :key="o.id" :id="'stage-option-'+o.id" class="module-card">

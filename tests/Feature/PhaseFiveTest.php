@@ -114,10 +114,10 @@ class PhaseFiveTest extends TestCase {
   [$a,$p,$s,$users,$options]=$this->setupCouncil(8,true,[['kind'=>'vote','hours'=>4,'visibility'=>'public']],true);
   $qs=DB::table('stage_questions')->where('project_stage_id',$s->id)->orderBy('position')->get();$q=$qs[0];$secret=$qs[1];
   $ids=$s->options()->where('stage_question_id',$q->id)->orderBy('id')->pluck('id')->all();$hidden=$s->options()->where('stage_question_id',$secret->id)->orderBy('id')->pluck('id')->all();
-  foreach($ids as $i=>$id)$s->options()->whereKey($id)->update(['estimate_days'=>[8,3,15][$i]??15]);
-  foreach($hidden as $i=>$id)$s->options()->whereKey($id)->update(['estimate_days'=>[20,24][$i]]);
+  foreach($ids as $i=>$id)$s->options()->whereKey($id)->update(['estimate_minutes'=>[8*1440+25,3*1440,15*1440][$i]??15*1440]);
+  foreach($hidden as $i=>$id)$s->options()->whereKey($id)->update(['estimate_minutes'=>[20*1440,24*1440][$i]]);
   $estimate=app(\App\Services\ProductionEstimate::class);
-  $this->assertSame(['min_minutes'=>31*1440,'max_minutes'=>47*1440,'uses_plan'=>false],$estimate->forProject($p)['levels'][$s->position]);
+  $this->assertSame(['min_minutes'=>31*1440+25,'max_minutes'=>47*1440+25,'uses_plan'=>false],$estimate->forProject($p)['levels'][$s->position]);
   $this->postAs($users[0],$s,'vote',['option_id'=>$ids[0]])->assertUnprocessable();
   $this->postAs($users[0],$s,'vote',['question_id'=>$q->id,'option_ids'=>[$hidden[0]]])->assertUnprocessable();
   $this->postAs($users[0],$s,'vote',['question_id'=>$q->id,'option_ids'=>[$ids[0],$ids[0]]])->assertUnprocessable();
@@ -128,7 +128,7 @@ class PhaseFiveTest extends TestCase {
   }
   $this->actingAs($a)->getJson('/api/v1/stages/'.$s->id.'/council')->assertOk()->assertJsonCount(0,'council.questions.1.public_support')->assertJsonCount(0,'council.questions.1.own_choices');
   $this->travel(5)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.status','completed');
-  $this->assertSame(['min_minutes'=>31*1440,'max_minutes'=>31*1440,'uses_plan'=>false],$estimate->forProject($p)['levels'][$s->position]);
+  $this->assertSame(['min_minutes'=>31*1440+25,'max_minutes'=>31*1440+25,'uses_plan'=>false],$estimate->forProject($p)['levels'][$s->position]);
   $result=$s->fresh()->result;$this->assertEqualsCanonicalizing([$ids[0],$ids[1]],$result['questions'][$q->id]['winner_ids']);$this->assertSame([$hidden[0]],$result['questions'][$secret->id]['winner_ids']);
  }
 }

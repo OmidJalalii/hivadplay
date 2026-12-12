@@ -12,7 +12,7 @@ final class ProductionEstimate
     public function forProject(GameProject $project): array
     {
         $stages = $project->stages()->with(['options' => fn($q) => $q->where('approved', true)
-            ->select('id', 'project_stage_id', 'stage_question_id', 'estimate_days')])->get()->keyBy('position');
+            ->select('id', 'project_stage_id', 'stage_question_id', 'estimate_minutes')])->get()->keyBy('position');
         $questions = DB::table('stage_questions')->whereIn('project_stage_id', $stages->pluck('id'))
             ->select('id', 'project_stage_id', 'winner_count')->get()->groupBy('project_stage_id');
         $levels = [];
@@ -45,30 +45,30 @@ final class ProductionEstimate
     {
         $groups = [];
         foreach ($options as $option) {
-            $groups[$option['stage_question_id'] ?? 0][(int)$option['id']] = $option['estimate_days'];
+            $groups[$option['stage_question_id'] ?? 0][(int)$option['id']] = $option['estimate_minutes'];
         }
 
         $minimum = $maximum = 0;
         foreach ($winnerCounts as $questionId => $count) {
-            $days = $groups[$questionId] ?? [];
+            $minutes = $groups[$questionId] ?? [];
             $locked = !empty($result['locked_at']);
             if ($locked) {
                 $winners = $questionId
                     ? ($result['questions'][$questionId]['winner_ids'] ?? [])
                     : (isset($result['winner']) ? [$result['winner']] : []);
-                $days = array_intersect_key($days, array_flip($winners));
-                if (count($days) !== (int)$count) {
+                $minutes = array_intersect_key($minutes, array_flip($winners));
+                if (count($minutes) !== (int)$count) {
                     return null;
                 }
             }
-            if (count($days) < ($locked ? $count : max(2, $count)) || in_array(null, $days, true)) {
+            if (count($minutes) < ($locked ? $count : max(2, $count)) || in_array(null, $minutes, true)) {
                 return null;
             }
-            sort($days, SORT_NUMERIC);
-            $minimum += array_sum(array_slice($days, 0, $count));
-            $maximum += array_sum(array_slice($days, -$count));
+            sort($minutes, SORT_NUMERIC);
+            $minimum += array_sum(array_slice($minutes, 0, $count));
+            $maximum += array_sum(array_slice($minutes, -$count));
         }
 
-        return [$minimum * self::MINUTES_PER_DAY, $maximum * self::MINUTES_PER_DAY];
+        return [$minimum, $maximum];
     }
 }

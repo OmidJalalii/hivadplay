@@ -89,6 +89,11 @@ final class StageService {
   abort_unless($admin->active&&in_array($admin->role,['admin','production'],true),403);return $this->withStage($id,function($p,$s)use($admin,$option,$data){
    if($p->paused||!$s->rules['decision']||!in_array($s->status,['draft','scheduled','preparation'],true))$this->fail('گزینه‌های مرحلهٔ تصمیم‌گیری تا پیش از باز شدن دروازه قابل ویرایش‌اند.');
    if($data['approved']&&(int)$data['cost']>$s->rules['option_budget'])$this->fail('هزینه گزینه از سقف مصوب مرحله بیشتر است.');
+   if(array_key_exists('estimate_minutes',$data)){
+    $data['estimate_days']=$data['estimate_minutes']===null?null:(int)ceil($data['estimate_minutes']/1440);
+   }elseif(array_key_exists('estimate_days',$data)){
+    $data['estimate_minutes']=$data['estimate_days']===null?null:(int)$data['estimate_days']*1440;
+   }
    $o=$option?$s->options()->whereKey($option)->firstOrFail():new StageOption(['project_stage_id'=>$s->id]);
    $qid=array_key_exists('stage_question_id',$data)?$data['stage_question_id']:$o->stage_question_id;if($qid&&!QuestionCouncil::questions($s)->where('id',$qid)->exists())$this->fail('سؤال متعلق به این سطح نیست.');if(QuestionCouncil::has($s)&&!$qid&&$data['approved'])$this->fail('ابتدا سؤال گزینه را مشخص کنید.');
    if(!$admin->isAdmin()){abort_unless(!$o->approved,403,'گزینه تاییدشده فقط توسط مدیر قابل ویرایش است.');$data['approved']=false;}$o->fill($data)->save();$this->audit($admin,'option_saved',$s,['option_id'=>$o->id,'approved'=>$o->approved]);return $o;
