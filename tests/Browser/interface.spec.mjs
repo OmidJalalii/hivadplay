@@ -725,8 +725,8 @@ test('admin opens project tools from the game and requests only that game report
  expect(scopedMarketUrl.searchParams.get('project_id')).toBe('102');
  await page.reload();
  await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
- await expect(page.getByLabel('آپلود و برش تصویر کاور')).toBeVisible();
- await expect(page.getByLabel('آپلود ویدئو MP4 یا WebM')).toBeVisible();
+ await expect(page.getByRole('button',{name:'آپلود و برش تصویر کاور'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'آپلود ویدئو MP4 یا WebM'})).toBeVisible();
  await page.getByRole('button',{name:'گزارش تخلف',exact:true}).click();
  await expect(page.getByText('۱ گزارش در انتظار بررسی')).toBeVisible();
  expect(chatUrl.searchParams.get('project_id')).toBe('102');
@@ -742,7 +742,7 @@ test('admin opens project tools from the game and requests only that game report
  await expect(page.locator('.stage-form input').first()).toHaveValue('طراحی آزمایشی');
  await page.getByRole('button',{name:'انصراف',exact:true}).click();
  await page.getByRole('button',{name:'عکس، ویدئو و فایل'}).click();
- await expect(page.getByLabel('افزودن عکس، ویدئو یا PDF')).toBeVisible();
+ await expect(page.getByRole('button',{name:'افزودن عکس، ویدئو یا PDF'})).toBeVisible();
  await page.getByRole('button',{name:'حذف گزینه',exact:true}).click();
  expect(removed).toBe(false);
  await page.getByRole('button',{name:'تأیید حذف گزینه',exact:true}).click();
@@ -778,4 +778,29 @@ test('draft level list opens one editor, adds and removes a level without changi
  await page.getByRole('button',{name:/سطح تازه/}).click();await page.getByRole('button',{name:'حذف این سطح'}).click();await page.getByRole('button',{name:'تأیید حذف سطح'}).click();
  await expect(page.locator('.admin-level-row')).toHaveCount(2);expect(requests.at(-1).map(x=>x.title)).toEqual(['ایده اولیه','طراحی اصلاح‌شده']);await fit(page);
  await page.getByRole('button',{name:/ایده اولیه/}).click();await page.goBack();await expect(page.locator('.admin-level-list')).toBeVisible();
+});
+
+test('image previews: game cover selection opens crop and previews the new file before saving',async({page})=>{
+ const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
+ const project={...sampleGames[1],funded:0,season_id:1,published:false,paused:false};
+ let writes=0;
+ await page.route('**/api/v1/**',r=>{
+  const path=new URL(r.request().url()).pathname.replace('/api/v1','');
+  if(r.request().method()!=='GET')writes++;
+  const data={'/me':{user},'/config':{demo:true},'/admin/market':{projects:[project],seasons:[]}};
+  return r.fulfill({json:data[path]||{}});
+ });
+ await page.setViewportSize({width:390,height:844});await page.goto('/login#/admin-game?project=102');
+ const cover=page.locator('.admin-cover-edit');
+ await expect(cover.locator('.game-cover')).toBeVisible();
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=800;c.height=450;const x=c.getContext('2d');x.fillStyle='#cb9b40';x.fillRect(0,0,800,450);return c.toDataURL().split(',')[1];});
+ const file={name:'cover.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')};
+ const chooser=page.waitForEvent('filechooser');await cover.getByRole('button',{name:'آپلود و برش تصویر کاور'}).click();await (await chooser).setFiles(file);
+ const crop=page.locator('dialog.hp-crop[open]');await expect(crop.locator('canvas')).toBeVisible();
+ await crop.getByRole('button',{name:'تأیید برش'}).click();
+ const preview=cover.getByAltText('پیش‌نمایش کاور انتخابی');await expect(preview).toBeVisible();await expect.poll(()=>preview.evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
+ expect(writes).toBe(0);
+ const first=await preview.getAttribute('src');
+ await cover.getByRole('button',{name:'ویرایش و برش تصویر'}).click();await expect(crop).toBeVisible();await crop.getByRole('button',{name:'انصراف',exact:true}).click();await expect(preview).toHaveAttribute('src',first);
+ await cover.getByRole('button',{name:'حذف فایل انتخابی'}).click();await expect(preview).toHaveCount(0);await expect(cover.locator('.game-cover')).toBeVisible();await fit(page);
 });

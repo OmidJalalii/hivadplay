@@ -42,6 +42,7 @@ async function selectWorkspace(section){
  if(section==='details'&&workspace.value)await edit(workspace.value,false);
 }
 function navigateWorkspace(section){if(busy.value)return;if(props.focused){location.hash='/admin-game?project='+workspaceId.value+'&tool='+section;}else selectWorkspace(section);}
+function locationToCover(game){location.hash='/admin-game?project='+game.id+'&tool=details&media=cover';}
 function navigateToGame(game){
  location.hash='/admin-game?project='+game.id;
 }
@@ -112,6 +113,7 @@ onMounted(async ()=>{
  const section=workspaceTabs.find(item=>item.id===params.get('tool'));
  if(game){
   await openWorkspace(game,section?.id);
+  if(params.get('media')==='cover'&&workspaceSection.value==='details'){await nextTick();document.querySelector('.admin-cover-edit')?.scrollIntoView({block:'start'});document.querySelector('.admin-cover-edit .hp-image-replace')?.focus({preventScroll:true});}
   if(section?.id==='stages'){
    const requested=params.get('level');
    if(requested==='new'&&!Number(game.funded||0)&&(game.roadmap||[]).length<30){await edit(game,false);form.value.roadmap.push(step());levelParam.value='new';}
@@ -129,7 +131,7 @@ onMounted(async ()=>{
  <section class="panel" v-if="data"><div class="panel-head"><div><h3>تأمین مالی پروژه‌ها</h3><p>جمع مبالغ ثبت‌شده نسبت به ظرفیت هر پروژه؛ صرفاً آزمایشی</p></div><ChartPie :size="22"/></div><div v-for="g in data.projects" :key="g.id" class="admin-fund-row"><div><b>{{g.title}}</b><small>{{fa(g.funded)}} از {{fa(g.capacity)}} تومان</small></div><div class="academy-progress"><i :style="{width:Math.min(100,g.funded_percent)+'%'}"></i></div><strong>{{fa(g.funded_percent)}}٪</strong></div></section>
  <section class="panel"><div class="academy-tabs"><button v-for="t in tabs" :key="t.id" class="academy-tab" :class="{selected:tab===t.id}" @click="changeTab(t.id)"><component :is="t.icon" :size="18"/>{{t.label}}</button></div>
  <div class="panel-head"><div><h3>{{tabs.find(t=>t.id===tab)?.label}}</h3><p>پس از ثبت اولین مشارکت، شرایط اصلی بازی قابل تغییر نیست. هنوز می‌توانید بازی را متوقف کنید یا تصاویر و ویدئو را تغییر دهید.</p></div><div class="inline-actions"><button class="icon-btn" aria-label="به‌روزرسانی" @click="load"><RefreshCw :size="18"/></button><button v-if="tab!=='investments'" class="btn primary" @click="closeWorkspace();edit()"><Plus :size="17"/> افزودن</button></div></div>
- <template v-if="tab==='projects'"><div class="admin-game-grid"><article v-for="g in data?.projects||[]" :key="g.id" class="admin-game"><GameCover :game="g"/><div class="game-content"><div class="game-badges"><span class="status-tag gold">{{marketStatuses[g.status]}}</span><span v-if="g.funded" class="status-tag inactive">شرایط قفل</span></div><h3>{{g.title}}</h3><p class="muted">{{g.season?.title}} · {{fa(g.capacity)}} تومان</p><small>{{dateFa(g.opens_at)}} تا {{dateFa(g.closes_at)}}</small><button class="btn subtle full" @click="navigateToGame(g)"><Pencil :size="17"/> مدیریت بازی</button></div></article></div><div v-if="!data?.projects?.length" class="empty-state">پروژه‌ای ثبت نشده است.</div></template>
+ <template v-if="tab==='projects'"><div class="admin-game-grid"><article v-for="g in data?.projects||[]" :key="g.id" class="admin-game"><div class="admin-game-cover"><GameCover :game="g"/><button type="button" class="stage-option-cover-edit" :aria-label="'ویرایش کاور بازی '+g.title" @click="locationToCover(g)"><Pencil :size="16"/> تغییر کاور</button></div><div class="game-content"><div class="game-badges"><span class="status-tag gold">{{marketStatuses[g.status]}}</span><span v-if="g.funded" class="status-tag inactive">شرایط قفل</span></div><h3>{{g.title}}</h3><p class="muted">{{g.season?.title}} · {{fa(g.capacity)}} تومان</p><small>{{dateFa(g.opens_at)}} تا {{dateFa(g.closes_at)}}</small><button class="btn subtle full" @click="navigateToGame(g)"><Pencil :size="17"/> مدیریت بازی</button></div></article></div><div v-if="!data?.projects?.length" class="empty-state">پروژه‌ای ثبت نشده است.</div></template>
  <template v-else-if="tab==='seasons'"><article v-for="s in data?.seasons||[]" :key="s.id" class="academy-admin-row"><div><b>{{s.title}}</b><small>{{dateFa(s.opens_at)}} تا {{dateFa(s.closes_at)}}</small></div><span class="status-tag" :class="s.published?'success':'inactive'">{{s.published?'منتشر شده':'پیش‌نویس'}}</span><button class="icon-btn edit-btn" @click="edit(s)" aria-label="ویرایش فصل"><Pencil :size="18"/></button></article></template>
  <template v-else><article v-for="i in data?.investments?.data||[]" :key="i.id" class="academy-admin-row"><div><b>{{i.name}} · {{i.project_title}}</b><small>{{i.mobile}} · {{dateFa(i.created_at)}} · هدیه {{fa(i.gift_used)}} / شارژ {{fa(i.cash_used)}}</small></div><strong>{{fa(i.amount)}} تومان</strong><span class="status-tag gold">آزمایشی</span></article><div v-if="!data?.investments?.data?.length" class="empty-state">هنوز مشارکتی ثبت نشده است.</div><div v-if="data?.investments?.last_page>1" class="pagination"><span>صفحه {{fa(page)}}</span><div><button class="btn subtle" :disabled="page<=1" @click="page--;load()">قبلی</button><button class="btn subtle" :disabled="page>=data.investments.last_page" @click="page++;load()">بعدی</button></div></div></template>
  </section>
@@ -156,6 +158,7 @@ onMounted(async ()=>{
  </template>
  <section v-if="editor&&(!levelMode||levelRow)" ref="editEl" class="panel academy-editor market-editor"><div class="panel-head"><div><h3>{{levelMode?(newLevel?'تعریف سطح جدید':'تنظیمات سطح '+fa(levelPosition)):(form.id?'ویرایش':'تعریف')+' '+(editor==='seasons'?'فصل':'فرصت بازی')}}</h3><p v-if="!levelMode">تاریخ ورودی بر اساس ساعت ایران (میلادی) و نمایش عمومی شمسی است.</p></div><button class="icon-btn" aria-label="بستن" @click="levelMode?openLevelList():editor=null"><X :size="21"/></button></div>
  <form class="form-stack" @submit.prevent="save">
+  <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
   <div v-if="locked" class="hint"><ShieldCheck :size="18"/> {{levelMode?'قواعد اعلام‌شده پس از مشارکت قفل هستند؛ گزینه‌ها و رسانه‌های مجاز این سطح همچنان قابل مدیریت‌اند.':'پروژه دارای مشارکت است؛ فیلدهای قراردادی قفل هستند.'}}</div>
   <fieldset :disabled="locked" class="market-fieldset">
    <template v-if="!levelMode">
@@ -177,17 +180,11 @@ onMounted(async ()=>{
    <label v-if="!levelMode" class="toggle-row"><input type="checkbox" v-model="form.published"> انتشار</label>
   </fieldset>
   <template v-if="editor==='projects'&&!levelMode">
-   <label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label>
    <fieldset class="form-grid">
     <legend>رسانهٔ معرفی بازی در بازار</legend>
     <div class="form-stack">
-     <label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" @input="setMediaLink('cover_url',$event.target.value)"></label>
-     <CropFilePicker v-model="coverFile" :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"/>
-     <div v-if="isUploaded(form.cover_url)"><a :href="form.cover_url" target="_blank" rel="noopener">تصویر ذخیره‌شده</a> <button type="button" class="btn subtle" @click="form.cover_url=null">حذف تصویر</button></div>
-    </div>
-    <div class="form-stack">
      <label>لینک ویدئو HTTPS<input type="url" dir="ltr" :value="isUploaded(form.video_url)?'':form.video_url" @input="setMediaLink('video_url',$event.target.value)"></label>
-     <CropFilePicker v-model="videoFile" :disabled="busy" label="آپلود ویدئو MP4 یا WebM" accept="video/mp4,video/webm"/>
+     <CropFilePicker v-model="videoFile" :source="form.video_url" source-kind="video" :disabled="busy" label="آپلود ویدئو MP4 یا WebM" accept="video/mp4,video/webm"/>
      <div v-if="isUploaded(form.video_url)"><a :href="form.video_url" target="_blank" rel="noopener">ویدئوی ذخیره‌شده</a> <button type="button" class="btn subtle" @click="form.video_url=null">حذف ویدئو</button></div>
     </div>
     <small>در صورت انتخاب فایل و ثبت لینک برای یک رسانه، فایل استفاده می‌شود.</small>
