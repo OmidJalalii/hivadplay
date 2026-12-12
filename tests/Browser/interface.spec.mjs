@@ -879,6 +879,32 @@ test('admin can advance discussion and record multi-question consensus',async({p
  expect(submitted).toEqual({phase:'final_vote',choices:{3:[11,12]},reason:'توافق اعضا در گفتگو'});
 });
 
+test('admin sees missing quorum and reopens the blocked ballot',async({page})=>{
+ const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
+ const game={...sampleGames[1],roadmap:[{title:'انتخاب سناریو',days:2}]};
+ const stage={id:24,position:3,title:'انتخاب سناریو',status:'blocked',rules:{decision:true},options:[]};
+ const future='2099-01-01T00:00:00Z';
+ const council={phase:'blocked',status:'blocked',flow_mode:'compact',demo:true,seat_count:8,own_requests:[],
+  public_support:{},windows:Array(6).fill(future),ends_at:future,starts_at:'2026-12-12T00:00:00Z',
+  recovery:{eligible:8,seats:8,required:7,can_reopen:true,ballots:[{title:'سناریو',voters:6},{title:'مکانیک',voters:7}]}};
+ const responses={'/me':{user},'/config':{demo:true},'/admin/market':{projects:[game],seasons:[]},'/admin/stages':{projects:[{...game,stages:[stage]}]}};
+ await page.route('**/api/v1/**',r=>{
+  const path=new URL(r.request().url()).pathname.replace('/api/v1','');
+  if(path.endsWith('/council/reopen')){
+   expect(r.request().postDataJSON()).toEqual({minutes:20});
+   stage.status='voting';
+   Object.assign(council,{status:'running',phase:'final_vote',recovery:null,can_advance:true});
+  }
+  return r.fulfill({json:path.includes('/council')?{council}:responses[path]||{}});
+ });
+ await page.goto('/login#/admin-game?project=102&tool=stages&level=3&section=execution');
+ await expect(page.getByText('سناریو · ۶ رأی از حداقل ۷ رأی لازم')).toBeVisible();
+ await page.getByLabel('مهلت جدید رأی‌گیری (دقیقه)').fill('20');
+ await page.getByRole('button',{name:'بازگشایی رأی‌گیری'}).click();
+ await expect(page.getByRole('button',{name:'پایان زودتر رأی‌گیری'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'بازگشایی رأی‌گیری'})).toHaveCount(0);
+});
+
 test('draft level list opens one editor, adds and removes a level without changing other levels',async({page})=>{
  const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
  const project={...sampleGames[1],funded:0,season_id:1,published:false,paused:false,roadmap:[{title:'ایده اولیه',days:4,description:'شرح اول'},{title:'طراحی اولیه',days:6,description:'شرح دوم'}]};

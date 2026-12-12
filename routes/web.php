@@ -155,6 +155,7 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/stages/{stage}/deliver',[AdminStageController::class,'deliver'])->whereNumber('stage');
             Route::post('/stages/{stage}/council/start',[CouncilController::class,'start'])->whereNumber('stage');
             Route::post('/stages/{stage}/council/advance',[CouncilController::class,'advance'])->whereNumber('stage');
+            Route::post('/stages/{stage}/council/reopen',[CouncilController::class,'reopen'])->whereNumber('stage');
             Route::post('/stages/{stage}/council/consensus',[CouncilController::class,'consensus'])->whereNumber('stage');
             Route::post('/stages/{stage}/council/settle',[CouncilController::class,'settle'])->whereNumber('stage');
             Route::post('/stages/{stage}/council/finalize',[CouncilController::class,'finalize'])->whereNumber('stage');

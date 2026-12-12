@@ -12,7 +12,7 @@ import ContextHelp from './ContextHelp.vue';
 import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
 const props=defineProps({stage:{type:Object,required:true},admin:Boolean,compact:Boolean,refreshToken:String});const emit=defineEmits(['updated','auth-error']);
 const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(500000),ack=ref(false),reason=ref('');let key=requestKey(),serial=0,timer;const pendingVote=ref(null),offset=ref(0);function setCouncil(value){const time=Date.parse(value?.server_now);offset.value=Number.isFinite(time)?time-Date.now():0;clock.value=Date.now()+offset.value;const previous=c.value;c.value=value;if(!props.admin&&value){if(previous)feedbackForChange(previous,value);else if(value.status==='completed'&&(value.result?.winner||value.result?.questions))revealResult(value);}}
-const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'متوقف؛ تعداد یا شرایط اعضا کافی نیست'};
+const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'رأی‌گیری متوقف شده'};
 const phase=computed(()=>c.value?.phase);const compactFlow=computed(()=>c.value?.flow_mode==='compact');const custom=computed(()=>!!c.value?.decision_steps?.length);const phaseTitle=computed(()=>custom.value&&phase.value==='discussion1'?'گفتگو':phase.value==='final_vote'&&c.value?.vote_public?'رأی نهایی شفاف':phase.value==='discussion1'&&Number(props.stage.position)!==3?'گفت‌وگو و انتخاب اولیه':labels[phase.value]);const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);
 const canVote=computed(()=>active.value&&remain.value>0&&c.value?.can_vote_now!==false&&['discussion1','capital1','discussion2','capital2','locked_discussion','final_vote','runoff'].includes(phase.value));
 const adminAction=ref(null),adminPhase=ref(null),consensusReason=ref(''),consensusChoices=ref({}),consensusOption=ref(null);
@@ -23,6 +23,11 @@ const optionGroups=computed(()=>(c.value?.questions||[]).map(question=>({
 const consensusReady=computed(()=>Boolean(consensusReason.value.trim())&&(optionGroups.value.length
  ?optionGroups.value.every(question=>(consensusChoices.value[question.id]||[]).length===Number(question.winner_count))
  :Boolean(consensusOption.value)));
+const reopenMinutes=ref(15);
+async function reopenVote(){
+ if(!c.value?.recovery?.can_reopen)return;
+ await action('reopen',{minutes:Number(reopenMinutes.value)});
+}
 const voteWindow=computed(()=>['final_vote','runoff'].includes(phase.value));
 function openAdminAction(kind){
  adminAction.value=kind;
@@ -120,6 +125,18 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
    <div class="council-actions"><button type="button" class="btn subtle" @click="adminAction=null">انصراف</button><button class="btn primary" :disabled="busy||!consensusReady">تأیید و ثبت نتیجه</button></div>
   </form>
   <div v-if="c.result?.method==='consensus'" class="academy-success">نتیجه با توافق شورا ثبت شد. {{c.result.consensus_reason}}</div>
+  <section v-if="admin&&c.recovery" class="form-stack">
+   <h4>برای ادامهٔ این سطح</h4>
+   <p v-if="c.recovery.eligible<c.recovery.seats">اکنون {{fa(c.recovery.eligible)}} نفر از {{fa(c.recovery.seats)}} عضو شورا واجد شرایط‌اند. ابتدا دسترسی اعضا را بررسی کنید.</p>
+   <ul v-if="c.recovery.ballots.length">
+    <li v-for="row in c.recovery.ballots" :key="row.title">{{row.title}} · {{fa(row.voters)}} رأی از حداقل {{fa(c.recovery.required)}} رأی لازم</li>
+   </ul>
+   <form v-if="c.recovery.can_reopen" class="form-stack" @submit.prevent="reopenVote">
+    <p>برای اینکه اعضا بتوانند رأی‌های ناقص را تکمیل کنند، مهلت جدید تعیین کنید. رأی‌های قبلی باقی می‌مانند.</p>
+    <label>مهلت جدید رأی‌گیری (دقیقه)<input v-model.number="reopenMinutes" type="number" min="1" max="43200" required></label>
+    <button class="btn primary" :disabled="busy">بازگشایی رأی‌گیری</button>
+   </form>
+  </section>
   <p v-if="!admin&&!c.own_stake" class="hint"><Info :size="17"/> در این شورا فقط می‌توانید وضعیت را ببینید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p>
   <section v-if="!admin&&!c.vote_public&&['final_vote','runoff'].includes(phase)" class="secret-vote-banner" :key="phase"><span class="secret-vote-icon"><LockKeyhole :size="32"/></span><div><h3>{{phase==='runoff'?'دور دوم؛ رأی محرمانه':'لحظه تصمیم نهایی'}}</h3><p>تا پایان رأی‌گیری نهایی، انتخاب دیگران مخفی است.</p></div></section><div v-else-if="admin&&!c.vote_public&&['final_vote','runoff'].includes(phase)" class="hint"><LockKeyhole :size="17"/> تا پایان رأی‌گیری نهایی، میزان رأی گزینه‌ها نمایش داده نمی‌شود.</div>
   <QuestionBallot v-if="c.questions?.length" :stage="stage" :council="c" :can-vote="canVote" :admin="admin" :busy="busy" @vote="voteQuestion" @tie="body=>action('tie',body)"/>
@@ -158,7 +175,7 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
   <section v-if="!admin&&c.result?.winner" class="council-outcome" :data-outcome="!c.own_vote?'neutral':c.own_vote===c.result.winner?'win':'continue'"><div class="outcome-emblem"><component :is="c.own_vote===c.result.winner?Trophy:Flag" :size="38"/></div><h2>{{!c.own_vote?'نتیجه این مرحله مشخص شد':c.own_vote===c.result.winner?'تبریک! انتخابت برنده شد!':'این بار انتخاب دیگری برنده شد'}}</h2><p>{{c.own_vote===c.result.winner?'تصمیم تو در مسیر ساخت بازی اثر گذاشت.':'مسیر ساخت ادامه دارد و فرصت‌های بعدی پیش رو هستند.'}}</p><b>گزینه برنده: {{stage.options.find(o=>o.id===c.result.winner)?.title}}</b><small>این نتیجه مربوط به انتخاب گزینه است، نه سود یا زیان مالی.</small></section>
   <div v-if="admin&&c.result?.winner" class="academy-success"><CheckCircle2 :size="23"/> گزینه برنده: {{stage.options.find(o=>o.id===c.result.winner)?.title}} · {{c.result.method==='consensus'?'توافق شورا':c.result.hivad_tie_break?'رفع تساوی هیواد':'نتیجه رأی اعضا'}}. تیم باید گزارش اجرای تصمیم را ثبت کند.</div>
   <details v-if="c.result?.scores" class="council-result" :open="admin?true:undefined"><summary>جزئیات نتیجه ثبت‌شده</summary><div v-for="(r,oid) in c.result.scores" :key="oid" class="activity-row"><b>{{stage.options.find(o=>o.id===Number(oid))?.title}}</b><strong>{{fa(Math.round(r.score*100)/100)}} امتیاز از ۹۵</strong></div><p v-if="c.result.tie_reason" class="justify">دلیل رفع تساوی: {{c.result.tie_reason}}</p></details>
-  <div v-if="phase==='blocked'" class="hint">نتیجه قطعی صادر نشده است. مشارکت قبلی حذف نمی‌شود؛ مدیریت باید درباره ادامه این مرحله تصمیم بگیرد.</div>
+  <div v-if="phase==='blocked'&&!c.recovery" class="hint">نتیجه هنوز قطعی نشده است. اگر رأی‌گیری دوباره باز شود، می‌توانید رأی خود را ثبت یا تکمیل کنید.</div>
  </template>
 </section>
 </template>

@@ -15,6 +15,12 @@ class CouncilController {
   app(\App\Services\StageChatService::class)->notify($stage);
   return $this->show($r,$stage,$s);
  }
+ public function reopen(Request $r,int $stage,CouncilService $s){
+  $d=$r->validate(['minutes'=>'required|integer|min:1|max:43200']);
+  $s->reopenVote($r->user(),$stage,(int)$d['minutes']);
+  app(\App\Services\StageChatService::class)->notify($stage);
+  return $this->show($r,$stage,$s);
+ }
  public function consensus(Request $r,int $stage,CouncilService $s){
   $d=$r->validate(['phase'=>'required|string|max:30','reason'=>'required|string|max:3000',
    'option_id'=>'nullable|integer|min:1','choices'=>'sometimes|array|max:20',

@@ -55,6 +55,13 @@ final class CouncilService {
   $this->withStage($id,function($project,$stage,$c)use($admin,$expectedPhase){
    if(!$c||$project->paused||$this->phase($c)!==$expectedPhase)$this->fail('وضعیت شورا تغییر کرده است. صفحه را به‌روز کنید.');
    $position=self::TIMED_PHASES[$expectedPhase]??null;
+   if(in_array($expectedPhase,['final_vote','runoff'],true)){
+    $round=$expectedPhase==='runoff'?2:1;
+    $status=$this->votingAttendance($c,$stage,$round);
+    if($status['eligible']<$status['seats']||$status['eligible']<7||collect($status['ballots'])->contains(fn($row)=>$row['voters']<7)){
+     $this->fail('برای پایان زودتر رأی‌گیری، شرایط اعضا و حداقل ۷ رأی در هر سؤال لازم است. مهلت رأی‌گیری همچنان باز است.');
+    }
+   }
    if($position===null&&$expectedPhase!=='runoff')$this->fail('این نوبت مهلت قابل پایان ندارد.');
    $now=now()->startOfSecond();
    if($expectedPhase==='runoff'){
@@ -71,6 +78,61 @@ final class CouncilService {
    }
    $stage->update(['council_close_at'=>$end]);
    $this->audit($admin,'phase_ended_early',$stage,['phase'=>$expectedPhase]);
+  });
+ }
+
+ private function votingAttendance($c,ProjectStage $stage,int $round):array{
+  $seats=$this->seats($c);
+  $eligible=User::whereIn('id',array_keys($seats))->get()
+   ->filter(fn($user)=>$this->market->access($user))->pluck('id');
+  $questions=QuestionCouncil::questions($stage)->get();
+  $ballots=[];
+  if($questions->isEmpty()){
+   $ballots[]=['title'=>$stage->title,'voters'=>$this->t('council_ballots')->where(['council_id'=>$c->id,'round'=>$round])->whereIn('user_id',$eligible)->count()];
+  }else{
+   foreach($questions as $question){
+    if($round===2&&!QuestionCouncil::allowed($c,$stage,$question->id,$round))continue;
+    $ballots[]=['title'=>$question->title,'voters'=>$this->t('question_ballots')->where([
+     'council_id'=>$c->id,'stage_question_id'=>$question->id,'round'=>$round,
+    ])->whereIn('user_id',$eligible)->count()];
+   }
+  }
+  return ['eligible'=>$eligible->count(),'seats'=>count($seats),'required'=>7,'ballots'=>$ballots];
+ }
+
+ private function recoverBlockedBallot($c,ProjectStage $stage):array{
+  $previous=$this->decode($c->result);
+  $round=(int)($previous['round']??1);
+  if($round===2&&QuestionCouncil::has($stage)){
+   $previous=['round'=>1,'questions'=>QuestionCouncil::results($c,$stage,1,$this->seats($c))];
+   $c=clone $c;
+   $c->result=json_encode($previous,JSON_THROW_ON_ERROR);
+  }
+  return [$round,$c];
+ }
+
+ public function reopenVote(User $admin,int $id,int $minutes):void{
+  $this->admin($admin);
+  $this->withStage($id,function($project,$stage,$c)use($admin,$minutes){
+   if(!$c||$c->status!=='blocked'||$stage->status!=='blocked'||$project->paused){
+    $this->fail('فقط رأی‌گیری متوقف‌شده قابل بازگشایی است.');
+   }
+   [$round,$restored]=$this->recoverBlockedBallot($c,$stage);
+   $attendance=$this->votingAttendance($restored,$stage,$round);
+   if($attendance['eligible']<7||$attendance['eligible']!==$attendance['seats']){
+    $this->fail('ابتدا دسترسی و شرایط اعضای ثبت‌شدهٔ شورا را بررسی کنید.');
+   }
+   $end=now()->addMinutes($minutes);
+   if($round===2){
+    $this->update($c,['status'=>'runoff','runoff_ends_at'=>$end,'result'=>QuestionCouncil::has($stage)?$restored->result:null]);
+   }else{
+    $windows=$this->dates($c);
+    $windows[5]=$end;
+    $this->update($c,['status'=>'running','ends_at'=>$end,'result'=>null,
+     'window_overrides'=>json_encode(array_map(fn($date)=>$date->toIso8601String(),$windows),JSON_THROW_ON_ERROR)]);
+   }
+   $stage->update(['status'=>'voting','council_close_at'=>$end]);
+   $this->audit($admin,'vote_reopened',$stage,['round'=>$round,'minutes'=>$minutes,'attendance'=>$attendance]);
   });
  }
 
@@ -246,9 +308,21 @@ final class CouncilService {
   $phase=$this->phase($c);if(!$this->publicPhase($c,$phase)){$public=[];$peers=null;}
   $questions=$multi?QuestionCouncil::view($c,$s,$u,$phase,$this->publicPhase($c,$phase),$stakes):[];
   if($questions&&!$this->publicPhase($c,$this->phase($c)))foreach($questions as &$q){$q['public_support']=[];$q['rank_order']=[];$q['vote_public']=false;}unset($q);
-  return ['council'=>['questions'=>$questions,
+  $recovery=null;
+  if($admin&&$c->status==='blocked'&&$s->status==='blocked'){
+   [$blockedRound,$restored]=$this->recoverBlockedBallot($c,$s);
+   $recovery=$this->votingAttendance($restored,$s,$blockedRound);
+   $recovery['can_reopen']=!$s->project->paused&&$this->market->demo()&&$recovery['eligible']>=7&&$recovery['eligible']===$recovery['seats'];
+  }
+  if(!$admin&&$c->status==='blocked'){
+   foreach($questions as &$question){
+    if($question['result'])$question['result']=array_intersect_key($question['result'],['blocked'=>true]);
+   }
+   unset($question);
+  }
+  return ['council'=>['questions'=>$questions,'recovery'=>$recovery,
     'can_advance'=>$admin&&!$s->project->paused&&$this->market->demo()&&(isset(self::TIMED_PHASES[$phase])||$phase==='runoff'),
     'can_record_consensus'=>$admin&&!$s->project->paused&&$this->market->demo()&&$this->consensusAllowed($c,$phase),
-    'flow_mode'=>$this->compact($c)?'compact':'legacy','phase'=>$phase,'decision_steps'=>$this->customSteps($c),'vote_public'=>$this->publicPhase($c,$phase),'can_vote_now'=>$this->canVotePhase($c,$phase),'status'=>$c->status,'starts_at'=>Carbon::parse($c->starts_at)->toIso8601String(),'server_now'=>now()->toIso8601String(),'ends_at'=>Carbon::parse($c->ends_at)->toIso8601String(),'windows'=>array_map(fn($d)=>$d->toIso8601String(),$this->dates($c)),'runoff_ends_at'=>$c->runoff_ends_at?Carbon::parse($c->runoff_ends_at)->toIso8601String():null,'runoff_options'=>$this->decode($c->runoff_options),'seat_count'=>count($stakes),'own_stake'=>$own,'own_weight'=>$own?65*$own/array_sum($stakes)+30/count($stakes):0,'own_vote'=>$ballot?(int)$ballot:null,'own_requests'=>$req,'public_support'=>$public,'agreeing_peers'=>$peers,'result'=>in_array($c->status,['completed','blocked','tie_break'],true)?$this->decode($c->result):null,'paused'=>$s->project->paused,'demo'=>$this->market->demo()]];
+    'flow_mode'=>$this->compact($c)?'compact':'legacy','phase'=>$phase,'decision_steps'=>$this->customSteps($c),'vote_public'=>$this->publicPhase($c,$phase),'can_vote_now'=>$this->canVotePhase($c,$phase),'status'=>$c->status,'starts_at'=>Carbon::parse($c->starts_at)->toIso8601String(),'server_now'=>now()->toIso8601String(),'ends_at'=>Carbon::parse($c->ends_at)->toIso8601String(),'windows'=>array_map(fn($d)=>$d->toIso8601String(),$this->dates($c)),'runoff_ends_at'=>$c->runoff_ends_at?Carbon::parse($c->runoff_ends_at)->toIso8601String():null,'runoff_options'=>$this->decode($c->runoff_options),'seat_count'=>count($stakes),'own_stake'=>$own,'own_weight'=>$own?65*$own/array_sum($stakes)+30/count($stakes):0,'own_vote'=>$ballot?(int)$ballot:null,'own_requests'=>$req,'public_support'=>$public,'agreeing_peers'=>$peers,'result'=>in_array($c->status,['completed','tie_break'],true)||($admin&&$c->status==='blocked')?$this->decode($c->result):null,'paused'=>$s->project->paused,'demo'=>$this->market->demo()]];
  }
 }
