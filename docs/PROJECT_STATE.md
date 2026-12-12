@@ -308,3 +308,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Chat header shows the investors icon and server-provided participant count. Removed live/read-only labels and the repeated phase description. Investor roster and moderation reports open as native dialogs. Sort investor influence and wins at the table headers in either direction.
 - Active seated members can set, replace or remove reactions outside the discussion window. Message composition keeps the existing phase restriction. Observers, outsiders, hidden messages and self-reactions retain the existing restrictions.
 - npm run build, PHP lint, git diff --check and two focused Playwright interface tests passed with mocked APIs. PhaseSixTest includes a backend regression for out-of-discussion reactions on hivadplay_v2_test. It was not executed here because MySQL and Composer dependencies are unavailable.
+
+### Column sorting for users and weekly reports
+- مدیریت کاربران: use the arrows on name, mobile, role, level, status or last-login headers. Sorting runs before pagination, keeps active filters, and returns to the first page. Users with no recorded login stay at the bottom when sorting last login.
+- نسخه نهایی بازی → جدول اعداد و جزئیات: use the week or numeric column headers. Missing values stay at the bottom. The chart retains chronological order.
+- Verified with npm run build, PHP lint, git diff --check and Playwright interface.spec.mjs ('opens chat directly', 'member vote is saved', 'published game uses registered') using mocked APIs. The live MySQL user listing and reaction persistence still require an environment with installed Laravel dependencies. No deployment or migration.

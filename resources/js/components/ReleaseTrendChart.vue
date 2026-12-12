@@ -4,6 +4,7 @@ import {init,use} from 'echarts/core';
 import {LineChart,BarChart} from 'echarts/charts';
 import {GridComponent,TooltipComponent,LegendComponent} from 'echarts/components';
 import {CanvasRenderer} from 'echarts/renderers';
+import TableSortButton from './TableSortButton.vue';
 import {fa} from '../api';
 use([LineChart,BarChart,GridComponent,TooltipComponent,LegendComponent,CanvasRenderer]);
 const props=defineProps({rows:{type:Array,default:()=>[]},metric:{type:String,default:'downloads'},financial:Boolean});
@@ -13,6 +14,25 @@ const labels={downloads:'دانلود',installs:'نصب',sales:'فروش',revenu
 const keys=computed(()=>props.financial?['revenue','expense','net']:props.metric==='compare'?['downloads','installs']:[props.metric]);
 const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
 const value=(r,k)=>k==='net'?(num(r.revenue)===null||num(r.expense)===null?null:num(r.revenue)-num(r.expense)):num(r[k]);
+const tableSort=ref('week'),tableDirection=ref('ascending');
+const tableColumns=computed(()=>['week',...keys.value]);
+const activeSort=computed(()=>tableColumns.value.includes(tableSort.value)?tableSort.value:'week');
+const activeDirection=computed(()=>activeSort.value===tableSort.value?tableDirection.value:'ascending');
+const sortedRows=computed(()=>{
+ const key=activeSort.value;
+ const direction=activeDirection.value==='ascending'?1:-1;
+ return [...props.rows].sort((a,b)=>{
+  if(key==='week')return direction*a.week.localeCompare(b.week);
+  const left=value(a,key),right=value(b,key);
+  if(left===null)return right===null?0:1;
+  if(right===null)return -1;
+  return direction*(left-right);
+ });
+});
+function sortTable(column){
+ tableDirection.value=activeSort.value===column&&activeDirection.value==='ascending'?'descending':'ascending';
+ tableSort.value=column;
+}
 const hasData=computed(()=>props.rows.some(r=>keys.value.some(k=>value(r,k)!==null)));
 const fullDate=s=>{try{return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(s+'T00:00:00Z'));}catch{return s;}};
 const shortDate=s=>{try{return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{month:'numeric',day:'numeric',timeZone:'UTC'}).format(new Date(s+'T00:00:00Z'));}catch{return s;}};
@@ -45,5 +65,7 @@ onBeforeUnmount(()=>{motion?.removeEventListener('change',draw);observer?.discon
  <div v-show="hasData" ref="el" class="trend-canvas" role="img" :aria-label="financial?'نمودار مقایسه درآمد و هزینه هفتگی':'نمودار روند عملکرد بازی'"></div>
  <p v-if="!hasData" class="trend-empty">{{rows.length?'برای این شاخص هنوز داده ثبت نشده است.':'هنوز گزارش عملکرد منتشر نشده است.'}}</p>
  <div v-if="activeRow" class="trend-inspect"><label>جزئیات هفته<select :aria-label="financial?'هفته گزارش مالی':'هفته گزارش عملکرد'" :value="activeRow.week" @change="selectWeek"><option v-for="r in rows" :key="r.week" :value="r.week">{{fullDate(r.week)}}</option></select></label><div class="trend-values"><div v-for="k in keys" :key="k"><small>{{labels[k]}}</small><b :style="{color:colors[k]}">{{format(value(activeRow,k))}}</b></div></div></div>
- <details v-if="rows.length" class="trend-table"><summary>جدول اعداد و جزئیات</summary><div class="trend-table-scroll"><table><thead><tr><th scope="col">هفته</th><th v-for="k in keys" :key="k" scope="col">{{labels[k]}}</th></tr></thead><tbody><tr v-for="r in rows" :key="r.week"><th scope="row">{{shortDate(r.week)}}</th><td v-for="k in keys" :key="k">{{format(value(r,k))}}</td></tr></tbody></table></div></details>
+ <details v-if="rows.length" class="trend-table"><summary>جدول اعداد و جزئیات</summary><div class="trend-table-scroll"><table><thead><tr><th v-for="column in tableColumns" :key="column" scope="col" :aria-sort="activeSort===column?activeDirection:undefined">
+  <TableSortButton :label="column==='week'?'هفته':labels[column]" :direction="activeSort===column?activeDirection:undefined" @click="sortTable(column)"/>
+ </th></tr></thead><tbody><tr v-for="r in sortedRows" :key="r.week"><th scope="row">{{shortDate(r.week)}}</th><td v-for="k in keys" :key="k">{{format(value(r,k))}}</td></tr></tbody></table></div></details>
  </div></template>

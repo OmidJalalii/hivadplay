@@ -1,4 +1,5 @@
 <script setup>
+import TableSortButton from './components/TableSortButton.vue';
 import Experience from './components/Experience.vue';
 import ProfileAvatar from './components/ProfileAvatar.vue';
 import {ref,computed,onMounted,onBeforeUnmount,defineAsyncComponent,h,nextTick} from 'vue';
@@ -35,6 +36,8 @@ import {api,fa,dateFa,roleNames} from './api';
 const user=ref(null),booting=ref(true),demo=ref(false),page=ref('dashboard'),mobileMenu=ref(false);
 const busy=ref(false),error=ref(''),notice=ref(''),step=ref(1),mobile=ref(''),code=ref(''),resend=ref(0),expiry=ref(0);
 const dash=ref(null),dashBusy=ref(false),dashError=ref('');
+const userSort=ref(null),userDirection=ref('ascending');
+const userColumns={name:'نام و نام خانوادگی',mobile:'شماره موبایل',role:'نقش',membership_level:'سطح',active:'وضعیت',last_login_at:'آخرین ورود'};
 const users=ref([]),total=ref(0),lastPage=ref(1),listPage=ref(1),search=ref(''),filterRole=ref(''),filterActive=ref(''),listBusy=ref(false),listError=ref('');
 const dialog=ref(false),formBusy=ref(false),formError=ref(''),form=ref({});
 let timer,toastTimer,serial=0;
@@ -103,8 +106,14 @@ async function loadDashboard(){if(dashBusy.value)return;dashBusy.value=true;dash
  try{dash.value=await api('/admin/dashboard');}catch(e){dashError.value=e.message;handleAuthError(e);}finally{dashBusy.value=false;}}
 async function loadUsers(){if(!isAdmin.value)return;const id=++serial;listBusy.value=true;listError.value='';
  const q=new URLSearchParams({q:search.value,role:filterRole.value,active:filterActive.value,page:String(listPage.value)});
+ if(userSort.value){q.set('sort',userSort.value);q.set('direction',userDirection.value==='ascending'?'asc':'desc');}
  try{const r=await api('/admin/users?'+q);if(id!==serial)return;users.value=r.data;total.value=r.total;lastPage.value=r.last_page;}
  catch(e){if(id===serial){listError.value=e.message;handleAuthError(e);}}finally{if(id===serial)listBusy.value=false;}}
+function sortUsers(column){
+ userDirection.value=userSort.value===column&&userDirection.value==='ascending'?'descending':'ascending';
+ userSort.value=column;
+ applyFilters();
+}
 function applyFilters(){listPage.value=1;loadUsers();}
 function openForm(u=null){form.value=u?{id:u.id,name:u.name,mobile:u.mobile,role:u.role,membership_level:u.membership_level,active:u.active}:{name:'',mobile:'',role:'member',membership_level:1,active:true};formError.value='';dialog.value=true;}
 function closeForm(){if(!formBusy.value)dialog.value=false;}
@@ -182,7 +191,9 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
      <section class="panel"><div class="panel-head"><div><h3>فهرست کاربران <span class="count-pill">{{fa(total)}}</span></h3><p>مدیریت نقش، سطح عضویت و وضعیت حساب</p></div></div>
       <form class="filters" @submit.prevent="applyFilters"><div class="input-icon search-box"><Search :size="18"/><input v-model="search" placeholder="جست‌وجوی نام یا شماره موبایل" aria-label="جست‌وجو"></div><select v-model="filterRole" aria-label="فیلتر نقش"><option value="">همه نقش‌ها</option><option v-for="(label,key) in roleNames" :key="key" :value="key">{{label}}</option></select><select v-model="filterActive" aria-label="فیلتر وضعیت"><option value="">همه وضعیت‌ها</option><option value="1">فعال</option><option value="0">غیرفعال</option></select><button class="btn subtle" :disabled="listBusy">اعمال فیلتر</button></form>
       <div v-if="listError" class="error-box"><CircleAlert :size="17"/>{{listError}}</div>
-      <div class="table-wrap"><table class="user-table"><thead><tr><th>نام و نام خانوادگی</th><th>شماره موبایل</th><th>نقش</th><th>سطح</th><th>وضعیت</th><th>آخرین ورود</th><th>عملیات</th></tr></thead><tbody><tr v-for="u in users" :key="u.id"><td><div class="person"><span class="avatar small"><img v-if="u.avatar_url" :src="u.avatar_url" alt=""/><template v-else>{{u.name.slice(0,1)}}</template></span><b>{{u.name}}</b></div></td><td dir="ltr" class="mono">{{u.mobile}}</td><td>{{roleNames[u.role]}}</td><td>{{u.role==='member'?fa(u.membership_level):'—'}}</td><td><span class="status-tag" :class="u.active?'success':'inactive'"><span class="dot"></span>{{u.active?'فعال':'غیرفعال'}}</span></td><td class="muted">{{dateFa(u.last_login_at)}}</td><td><a v-if="u.role==='member'" class="text-btn" :href="'#/admin-member?member='+u.id">پرونده عضو</a> <button class="icon-btn edit-btn" :aria-label="'ویرایش '+u.name" @click="openForm(u)"><Pencil :size="17"/></button></td></tr></tbody></table></div>
+      <div class="table-wrap"><table class="user-table"><thead><tr><th v-for="(label,column) in userColumns" :key="column" scope="col" :aria-sort="userSort===column?userDirection:undefined">
+       <TableSortButton :label="label" :direction="userSort===column?userDirection:undefined" @click="sortUsers(column)"/>
+      </th><th scope="col">عملیات</th></tr></thead><tbody><tr v-for="u in users" :key="u.id"><td><div class="person"><span class="avatar small"><img v-if="u.avatar_url" :src="u.avatar_url" alt=""/><template v-else>{{u.name.slice(0,1)}}</template></span><b>{{u.name}}</b></div></td><td dir="ltr" class="mono">{{u.mobile}}</td><td>{{roleNames[u.role]}}</td><td>{{u.role==='member'?fa(u.membership_level):'—'}}</td><td><span class="status-tag" :class="u.active?'success':'inactive'"><span class="dot"></span>{{u.active?'فعال':'غیرفعال'}}</span></td><td class="muted">{{dateFa(u.last_login_at)}}</td><td><a v-if="u.role==='member'" class="text-btn" :href="'#/admin-member?member='+u.id">پرونده عضو</a> <button class="icon-btn edit-btn" :aria-label="'ویرایش '+u.name" @click="openForm(u)"><Pencil :size="17"/></button></td></tr></tbody></table></div>
       <div v-if="listBusy" class="empty-state">در حال دریافت کاربران...</div><div v-else-if="users.length===0" class="empty-state">کاربری با این فیلتر یافت نشد.</div>
       <div class="pagination"><span>صفحه {{fa(listPage)}} از {{fa(lastPage)}}</span><div><button class="btn subtle" :disabled="listPage<=1||listBusy" @click="listPage--;loadUsers()">قبلی</button><button class="btn subtle" :disabled="listPage>=lastPage||listBusy" @click="listPage++;loadUsers()">بعدی</button></div></div>
      </section>

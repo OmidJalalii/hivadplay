@@ -10,11 +10,16 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 class AdminUserController {
     public function index(Request $r){
-        $f=$r->validate(['q'=>'nullable|string|max:100','role'=>['nullable',Rule::in(User::ROLES)],'active'=>'nullable|in:0,1']);
+        $f=$r->validate(['q'=>'nullable|string|max:100','role'=>['nullable',Rule::in(User::ROLES)],'active'=>'nullable|in:0,1',
+            'sort'=>'nullable|in:name,mobile,role,membership_level,active,last_login_at','direction'=>'nullable|in:asc,desc']);
         $q=User::query();
         if(!empty($f['q'])){$s=trim($f['q']);$q->where(fn($b)=>$b->where('name','like','%'.$s.'%')->orWhere('mobile','like','%'.IranianMobile::digits($s).'%'));}
         if(!empty($f['role']))$q->where('role',$f['role']);
         if(isset($f['active'])&&$f['active']!=='')$q->where('active',(bool)$f['active']);
+        if(!empty($f['sort'])){
+            if($f['sort']==='last_login_at')$q->orderByRaw('last_login_at IS NULL');
+            $q->orderBy($f['sort'],$f['direction']??'asc');
+        }
         return response()->json($q->latest('id')->paginate(12)->through(fn(User $u)=>$u->publicData()));
     }
     private function validated(Request $r,?User $u=null):array{
