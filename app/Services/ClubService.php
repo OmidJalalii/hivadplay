@@ -26,7 +26,7 @@ class ClubService {
   if($project!==null)$q->where('s.game_project_id',$project);return $q->count();
  }
  private function voteCount(User $u,?int $project=null):int{
-  $q=DB::table('council_ballots as b')->join('stage_councils as c','c.id','=','b.council_id')->join('project_stages as s','s.id','=','c.project_stage_id')->where('b.user_id',$u->id)->where('c.status','completed')->where('s.status','completed');
+  $q=DB::query()->fromSub(DB::table('council_ballots')->select('user_id','council_id')->union(DB::table('question_ballots')->select('user_id','council_id')),'b')->join('stage_councils as c','c.id','=','b.council_id')->join('project_stages as s','s.id','=','c.project_stage_id')->where('b.user_id',$u->id)->where('c.status','completed')->where('s.status','completed');
   if($project!==null)$q->where('s.game_project_id',$project);return $q->distinct()->count('b.council_id');
  }
  private function counts(User $u,?int $project=null):array{

@@ -145,6 +145,8 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/stages/projects/{project}/initialize',[AdminStageController::class,'initialize'])->whereNumber('project');
             Route::post('/stages/{stage}/options',[AdminStageController::class,'option'])->whereNumber('stage');
             Route::put('/stages/{stage}/options/{option}',[AdminStageController::class,'option'])->whereNumber('stage')->whereNumber('option');
+            Route::post('/stages/{stage}/questions',[AdminStageController::class,'question'])->whereNumber('stage');
+            Route::match(['put','delete'],'/stages/{stage}/questions/{question}',[AdminStageController::class,'question'])->whereNumber('stage')->whereNumber('question');
             Route::post('/stages/{stage}/open',[AdminStageController::class,'open'])->whereNumber('stage');
             Route::post('/stages/{stage}/close',[AdminStageController::class,'close'])->whereNumber('stage');
             Route::post('/stages/{stage}/deliver',[AdminStageController::class,'deliver'])->whereNumber('stage');

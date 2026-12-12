@@ -41,6 +41,6 @@ onBeforeUnmount(cancelCollapse);
  <div v-else-if="build.length&&done===build.length" class="jr-focus"><Trophy :size="22"/><div><b>همه مراحل ساخت ثبت‌شده تمام شده‌اند.</b></div></div>
  <div class="jr-progress"><span>پیشرفت مسیر ساخت</span><b>{{fa(Math.round(100*done/Math.max(1,build.length)))}}٪</b></div>
  <div class="hp-progress" role="progressbar" aria-label="پیشرفت مراحل ساخت" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="Math.round(100*done/Math.max(1,build.length))"><i :style="{width:100*done/Math.max(1,build.length)+'%'}"></i></div>
- <details v-if="history.length" v-show="expanded" class="jr-history"><summary>نتیجه مراحل قبلی</summary><article v-for="s in history" :key="s.position"><b>سطح {{fa(s.position)}} · {{s.title}}</b><p v-if="s.result?.winner">گزینه انتخاب‌شده: {{s.options?.find(o=>o.id===s.result.winner)?.title||'نتیجه ثبت شده'}}</p><p v-if="s.result?.report">{{s.result.report}}</p></article></details>
+ <details v-if="history.length" v-show="expanded" class="jr-history"><summary>نتیجه مراحل قبلی</summary><article v-for="s in history" :key="s.position"><b>سطح {{fa(s.position)}} · {{s.title}}</b><p v-if="s.result?.winner">گزینه انتخاب‌شده: {{s.options?.find(o=>o.id===s.result.winner)?.title||'نتیجه ثبت شده'}}</p><div v-if="s.result?.questions" v-for="q in Object.values(s.result.questions)" :key="q.question_id"><b>{{q.title}}</b><p>{{q.winner_ids.map(id=>s.options?.find(o=>o.id===id)?.title||'نتیجه ثبت شد').join('، ')}}</p></div><p v-if="s.result?.report">{{s.result.report}}</p></article></details>
 </section>
 </template>

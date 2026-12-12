@@ -9,9 +9,9 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 class PhaseFiveTest extends TestCase {
  use RefreshDatabase;
- private function setupCouncil(int $count=8,bool $compact=false,?array $steps=null):array {
+ private function setupCouncil(int $count=8,bool $compact=false,?array $steps=null,bool $questions=false):array {
   $this->seed(DemoSeeder::class);$a=User::where('mobile','09120000001')->firstOrFail();$p=GameProject::where('code','demo-stage-lab')->firstOrFail();$s=ProjectStage::where('game_project_id',$p->id)->orderBy('position')->firstOrFail();
-  $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();$stage=app(StageService::class);if($compact)$s->update(['rules'=>array_merge($s->rules,['flow_mode'=>'compact','council_hours'=>48])]);if($steps!==null)$s->update(['rules'=>array_merge($s->rules,['flow_mode'=>'compact','council_hours'=>array_sum(array_column($steps,'hours')),'decision_steps'=>$steps])]);$stage->open($a,$s->id);if($count<8){$first=$s;$first->update(['status'=>'completed']);$s=ProjectStage::where('game_project_id',$p->id)->where('position',4)->firstOrFail();$s->update(['status'=>'preparation','rest_until'=>null,'rules'=>$first->rules]);if($s->options()->where('approved',true)->count()<2){foreach($first->options()->get() as $option){$copy=$option->replicate();$copy->project_stage_id=$s->id;$copy->save();}}$stage->open($a,$s->id);}
+  $users=User::whereIn('mobile',array_map(fn($n)=>'091200000'.$n,range(21,28)))->orderBy('mobile')->get();$stage=app(StageService::class);if($compact)$s->update(['rules'=>array_merge($s->rules,['flow_mode'=>'compact','council_hours'=>48])]);if($steps!==null)$s->update(['rules'=>array_merge($s->rules,['flow_mode'=>'compact','council_hours'=>array_sum(array_column($steps,'hours')),'decision_steps'=>$steps])]);if($questions){$q1=DB::table('stage_questions')->insertGetId(['project_stage_id'=>$s->id,'title'=>'ظاهر','max_choices'=>2,'winner_count'=>2,'position'=>1,'visibility'=>'public']);$q2=DB::table('stage_questions')->insertGetId(['project_stage_id'=>$s->id,'title'=>'امکانات','max_choices'=>1,'winner_count'=>1,'position'=>2,'visibility'=>'secret']);$s->options()->update(['stage_question_id'=>$q1,'cost'=>0]);foreach(['آنلاین','آفلاین'] as $title)$s->options()->create(['stage_question_id'=>$q2,'title'=>$title,'description'=>'شرح','cost'=>0,'approved'=>true]);}$stage->open($a,$s->id);if($count<8){$first=$s;$first->update(['status'=>'completed']);$s=ProjectStage::where('game_project_id',$p->id)->where('position',4)->firstOrFail();$s->update(['status'=>'preparation','rest_until'=>null,'rules'=>$first->rules]);if($s->options()->where('approved',true)->count()<2){foreach($first->options()->get() as $option){$copy=$option->replicate();$copy->project_stage_id=$s->id;$copy->save();}}$stage->open($a,$s->id);}
   foreach($users->take($count) as $u)$stage->join($u,$s->id,0,(string)Str::uuid());$this->travel(49)->hours();$stage->close($a,$s->id);$this->actingAs($a)->postJson('/api/v1/admin/stages/'.$s->id.'/council/start')->assertOk()->assertJsonPath('council.phase',$steps&&$steps[0]['kind']==='vote'?'final_vote':'discussion1');
   return [$a,$p,$s,$users,$s->options()->orderBy('id')->pluck('id')];
  }
@@ -106,5 +106,22 @@ class PhaseFiveTest extends TestCase {
   $this->postAs($users[0],$s,'vote',['option_id'=>$options[0]])->assertOk()->assertJsonPath('council.vote_public',false)->assertJsonCount(0,'council.public_support');
   $this->assertNull(app(CouncilService::class)->chatProfiles($s->fresh(),[$users[0]->id])[$users[0]->id]['option']);
   $this->postAs($a,$s,'settle')->assertUnprocessable();
+ }
+
+ public function test_multi_question_voting_replaces_choices_and_keeps_secret_support_hidden():void{
+  [$a,$p,$s,$users,$options]=$this->setupCouncil(8,true,[['kind'=>'vote','hours'=>4,'visibility'=>'public']],true);
+  $qs=DB::table('stage_questions')->where('project_stage_id',$s->id)->orderBy('position')->get();$q=$qs[0];$secret=$qs[1];
+  $ids=$s->options()->where('stage_question_id',$q->id)->orderBy('id')->pluck('id')->all();$hidden=$s->options()->where('stage_question_id',$secret->id)->orderBy('id')->pluck('id')->all();
+  $this->postAs($users[0],$s,'vote',['option_id'=>$ids[0]])->assertUnprocessable();
+  $this->postAs($users[0],$s,'vote',['question_id'=>$q->id,'option_ids'=>[$hidden[0]]])->assertUnprocessable();
+  $this->postAs($users[0],$s,'vote',['question_id'=>$q->id,'option_ids'=>[$ids[0],$ids[0]]])->assertUnprocessable();
+  $this->postAs($users[0],$s,'vote',['question_id'=>$q->id,'option_ids'=>[$ids[2]]])->assertOk();
+  foreach($users as $u){
+   $this->postAs($u,$s,'vote',['question_id'=>$q->id,'option_ids'=>[$ids[0],$ids[1]]])->assertOk()->assertJsonPath('council.questions.0.own_choices',[$ids[0],$ids[1]]);
+   $this->postAs($u,$s,'vote',['question_id'=>$secret->id,'option_ids'=>[$hidden[0]]])->assertOk()->assertJsonCount(0,'council.questions.1.public_support');
+  }
+  $this->actingAs($a)->getJson('/api/v1/stages/'.$s->id.'/council')->assertOk()->assertJsonCount(0,'council.questions.1.public_support')->assertJsonCount(0,'council.questions.1.own_choices');
+  $this->travel(5)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.status','completed');
+  $result=$s->fresh()->result;$this->assertEqualsCanonicalizing([$ids[0],$ids[1]],$result['questions'][$q->id]['winner_ids']);$this->assertSame([$hidden[0]],$result['questions'][$secret->id]['winner_ids']);
  }
 }

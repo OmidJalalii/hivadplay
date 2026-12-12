@@ -17,7 +17,7 @@ final class ExperienceService {
   return [
    'lesson'=>[DB::table('academy_progress'),'user_id','lesson_id','completed_at'],
    'exam'=>[DB::table('academy_attempts')->where('status','approved')->whereNotNull('reviewed_at'),'user_id','user_id','reviewed_at'],
-   'vote'=>[DB::table('council_ballots as b')->join('stage_councils as c','c.id','=','b.council_id')
+   'vote'=>[DB::query()->fromSub(DB::table('council_ballots')->select('user_id','council_id')->union(DB::table('question_ballots')->select('user_id','council_id')),'b')->join('stage_councils as c','c.id','=','b.council_id')
     ->join('project_stages as s','s.id','=','c.project_stage_id')->where('c.status','completed')->where('s.status','completed'),
     'b.user_id','b.council_id','s.updated_at'],
    'peer'=>[$this->club->peers(),'m.user_id','r.user_id','s.updated_at'],

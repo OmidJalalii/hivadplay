@@ -22,4 +22,11 @@ final class CouncilMath {
   foreach($out as &$r)$r['score']=65*$r['weighted']/$total+30*$r['equal']/$count;
   unset($r);uasort($out,fn($a,$b)=>$b['score']<=>$a['score']);return $out;
  }
+ public static function multiScores(array $stakes,array $ballots,array $options):array {
+  $total=array_sum($stakes);$count=count($stakes);$out=[];
+  foreach($options as $id)$out[$id]=['weighted'=>0.0,'equal'=>0,'score'=>0.0];
+  if(!$total||!$count)return $out;
+  foreach($ballots as $uid=>$ids){if(!isset($stakes[$uid]))continue;$valid=array_values(array_intersect(array_unique($ids),$options));if(!$valid)continue;$n=count($valid);foreach($valid as $id){$out[$id]['weighted']+=$stakes[$uid]/$n;$out[$id]['equal']++;$out[$id]['score']+=(65*$stakes[$uid]/$total+30/$count)/$n;}}
+  uksort($out,fn($a,$b)=>($out[$b]['score']<=>$out[$a]['score'])?:($a<=>$b));return $out;
+ }
 }

@@ -53,6 +53,7 @@ final class StageService {
    if($p->paused||!$s->rules['decision']||!in_array($s->status,['scheduled','preparation'],true))$this->fail('گزینه‌های مرحلهٔ تصمیم‌گیری تا پیش از باز شدن دروازه قابل ویرایش‌اند.');
    if($data['approved']&&(int)$data['cost']>$s->rules['option_budget'])$this->fail('هزینه گزینه از سقف مصوب مرحله بیشتر است.');
    $o=$option?$s->options()->whereKey($option)->firstOrFail():new StageOption(['project_stage_id'=>$s->id]);
+   $qid=array_key_exists('stage_question_id',$data)?$data['stage_question_id']:$o->stage_question_id;if($qid&&!QuestionCouncil::questions($s)->where('id',$qid)->exists())$this->fail('سؤال متعلق به این سطح نیست.');if(QuestionCouncil::has($s)&&!$qid&&$data['approved'])$this->fail('ابتدا سؤال گزینه را مشخص کنید.');
    if(!$admin->isAdmin()){abort_unless(!$o->approved,403,'گزینه تاییدشده فقط توسط مدیر قابل ویرایش است.');$data['approved']=false;}$o->fill($data)->save();$this->audit($admin,'option_saved',$s,['option_id'=>$o->id,'approved'=>$o->approved]);return $o;
   });
  }
@@ -60,6 +61,7 @@ final class StageService {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){
    if($p->paused||$s->status!=='preparation'||$s->rest_until?->isFuture())$this->fail('مرحله هنوز آماده انتشار نیست.');
    if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2)$this->fail('حداقل دو گزینه تأییدشده لازم است.');
+   if($s->rules['decision'])QuestionCouncil::validateReady($s);
    $owners=$this->owners($this->positions($p));foreach($owners as $uid=>$amount)StageMembership::firstOrCreate(['project_stage_id'=>$s->id,'user_id'=>$uid],['status'=>'observer']);
    $s->update(['status'=>'admission','gate_open_at'=>now(),'gate_close_at'=>$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?now()->addMinutes(3):now()->addHours($s->rules['gate_hours'])]);$this->audit($admin,'gate_opened',$s);$this->enrollFirst($admin,$p,$s);return $s;
   });
@@ -126,12 +128,13 @@ final class StageService {
  // Only a later verified voting service may complete a decision stage; no admin override.
  public function deliver(User $admin,int $id,string $report):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$report){
-   if($s->status!=='awaiting_delivery'||($s->rules['decision']&&empty($s->result['winner']))||$p->paused)$this->fail('مرحله تصمیم‌گیری با گزارش دستی تکمیل نمی‌شود.');
+   if($s->status!=='awaiting_delivery'||($s->rules['decision']&&empty($s->result['winner'])&&(empty($s->result['questions'])||empty($s->result['locked_at'])))||$p->paused)$this->fail('مرحله تصمیم‌گیری با گزارش دستی تکمیل نمی‌شود.');
    $s->update(['status'=>'completed','result'=>array_merge($s->result??[],['report'=>$report,'completed_at'=>now()->toIso8601String()])]);$this->audit($admin,'delivered',$s);$next=ProjectStage::where('game_project_id',$p->id)->where('position',$s->position+1)->lockForUpdate()->first();if($next&&$next->status==='scheduled')$next->update(['status'=>'preparation','rest_until'=>$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?now()->addMinutes(2):now()->addHours($next->rules['rest_hours'])]);return $s;
   });
  }
  public function stageData(ProjectStage $s,?User $u=null):array {
   $admin=$u===null;$m=$u?$s->memberships()->where('user_id',$u->id)->first():null;$out=$s->toArray();$out['options']=$admin?$s->options()->get():(in_array($s->status,['admission','awaiting_vote','awaiting_delivery','blocked','completed','voting'],true)?$s->options()->where('approved',true)->get():collect());
+  $out['questions']=($admin||in_array($s->status,['admission','awaiting_vote','awaiting_delivery','blocked','completed','voting'],true))?QuestionCouncil::questions($s)->get():collect();
   $media=$out['options']->isEmpty()?collect():DB::table('stage_option_media')->whereIn('stage_option_id',$out['options']->pluck('id'))->orderBy('id')->get()->groupBy('stage_option_id');
   $out['options']=$out['options']->map(function($o)use($s,$media){$data=$o->toArray();$data['media']=$media->get($o->id,collect())->map(fn($m)=>['id'=>$m->id,'name'=>$m->name,'kind'=>$m->kind,'url'=>'/api/v1/stages/'.$s->id.'/options/'.$o->id.'/media/'.$m->id])->values();return $data;});
   if($admin){$out['active_count']=$s->memberships()->where('status','active')->count();$out['observer_count']=$s->memberships()->where('status','observer')->count();}

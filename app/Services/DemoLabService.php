@@ -96,18 +96,25 @@ final class DemoLabService {
   }
   if($added)DB::afterCommit(fn()=>$chat->notify($stage->id));
  }
+ private function botQuestionVotes(ProjectStage $s,$c,User $bot,int $i,CouncilService $council,int $round):void{
+  foreach(QuestionCouncil::questions($s)->get() as $q){
+   $ids=QuestionCouncil::allowed($c,$s,$q->id,$round);if(!$ids||QuestionCouncil::ballot($c,$q->id,$bot->id,$round))continue;
+   $council->voteQuestion($bot,$s->id,$q->id,[$ids[$i<5?0:min(1,count($ids)-1)]]);
+  }
+ }
  public function startDemoCouncil(User $admin,ProjectStage $s,CouncilService $council):void{
   abort_unless(self::enabled(true)&&$s->project->code===self::GAME,403);
   $council->start($admin,$s->id);$bots=$this->bots();$this->sampleConversation($s,$bots);
   $options=$s->options()->where('approved',true)->orderBy('id')->pluck('id')->all();
   $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->first();
   if($c&&$council->canVotePhase($c,$council->phase($c)))foreach($bots as $i=>$bot){
+   if(QuestionCouncil::has($s)){if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$bot->id)->exists())$this->botQuestionVotes($s,$c,$bot,$i,$council,1);continue;}
    if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$bot->id)->exists()&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$bot->id)->where('round',1)->exists())$council->vote($bot,$s->id,(int)$options[$i<5?0:1]);
   }
  }
  public function prepareDemoOptions(User $admin,ProjectStage $s,StageService $stages):void{
      abort_unless(self::enabled(true)&&$s->project->code===self::GAME&&$s->status==='preparation',403);
-     if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2){
+     if($s->rules['decision']&&!QuestionCouncil::has($s)&&$s->options()->where('approved',true)->count()<2){
       foreach([['گزینه اول','مسیر ساده و کلاسیک'],['گزینه دوم','مسیر تازه و خلاقانه'],['گزینه سوم','ترکیبی از دو مسیر']] as [$title,$desc])$stages->saveOption($admin,$s->id,null,['title'=>$title,'description'=>$desc,'cost'=>min(1000000,$s->rules['option_budget']),'approved'=>true]);
      }
  }
@@ -133,6 +140,7 @@ final class DemoLabService {
   if(!$c||$council->phase($c)!=='runoff')return;
   $options=json_decode($c->runoff_options,true);
   foreach($this->bots() as $i=>$b){
+   if(QuestionCouncil::has($s)){if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$b->id)->exists())$this->botQuestionVotes($s,$c,$b,$i,$council,2);continue;}
    if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$b->id)->exists()&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$b->id)->where('round',2)->exists())$council->vote($b,$s->id,(int)$options[$i<5?0:1]);
   }
  }
@@ -171,13 +179,13 @@ final class DemoLabService {
      $this->sampleConversation($s,$bots);
      if(in_array($phase,['settle1','settle2'],true)){$council->settle($admin,$s->id,true);$message='درخواست‌های افزایش مشارکت بررسی شدند.';}
      elseif(in_array($phase,['final_due','runoff_due'],true)){$council->finalize($admin,$s->id,true);$message='نتیجه طبق قواعد واقعی شورا محاسبه شد.';}
-     elseif($phase==='tie_break'){$result=json_decode($c->result,true);$council->tie($admin,$s->id,(int)$result['tie_options'][0],'رفع تساوی فرضی برای تست');$message='تساوی به صورت آزمایشی تعیین تکلیف شد.';}
+     elseif($phase==='tie_break'){$result=json_decode($c->result,true);if(!empty($result['questions'])){foreach($result['questions'] as $q)if(!empty($q['tie_ids']))$council->tieQuestion($admin,$s->id,$q['question_id'],array_slice($q['tie_ids'],0,$q['needed']),'رفع تساوی فرضی برای تست');}else $council->tie($admin,$s->id,(int)$result['tie_options'][0],'رفع تساوی فرضی برای تست');$message='تساوی به صورت آزمایشی تعیین تکلیف شد.';}
      else{
       $round=$phase==='runoff'?2:1;$deadline=$council->phaseDeadline($c,$phase);
       if(!$deadline)$this->fail('این وضعیت شورا قابل جلو بردن نیست.');
-      if(in_array($phase,['final_vote','runoff'],true)&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists())$this->fail('قبل از پایان مهلت، خودتان یک رأی ثبت کنید.');
+      if(in_array($phase,['final_vote','runoff'],true)&&!(QuestionCouncil::has($s)?QuestionCouncil::answered($c,$s,$u->id,$round):DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists()))$this->fail('قبل از پایان مهلت، پاسخ خود را ثبت کنید.');
       $options=$round===2?json_decode($c->runoff_options,true):$s->options()->where('approved',true)->orderBy('id')->pluck('id')->all();
-      if($council->canVotePhase($c,$phase))foreach($bots as $i=>$b){if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$b->id)->exists())$council->vote($b,$s->id,(int)$options[$i<5?0:1]);}
+      if($council->canVotePhase($c,$phase))foreach($bots as $i=>$b){if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$b->id)->exists()){if(QuestionCouncil::has($s))$this->botQuestionVotes($s,$c,$b,$i,$council,$round);else $council->vote($b,$s->id,(int)$options[$i<5?0:1]);}}
       if($phase==='runoff'){$end=now()->subSecond();DB::table('stage_councils')->where('id',$c->id)->update(['runoff_ends_at'=>$end,'updated_at'=>now()]);}
       else{$start=Carbon::parse($c->starts_at);$end=Carbon::parse($c->ends_at);$duration=(int)$start->diffInSeconds($end);$offset=max(1,(int)now()->diffInSeconds($deadline,false)+2);$start->subSeconds($offset);$end->subSeconds($offset);DB::table('stage_councils')->where('id',$c->id)->update(['starts_at'=>$start,'ends_at'=>$end,'updated_at'=>now()]);}
       $s->update(['council_close_at'=>$end]);$message='زمان نوبت فعلی جلو رفت. وضعیت جدید را بررسی کنید.';if($council->compact($c)){$fresh=DB::table('stage_councils')->where('id',$c->id)->first();$next=$council->phase($fresh);if($next==='settle1')$council->settle($admin,$s->id,true);elseif(in_array($next,['final_due','runoff_due'],true))$council->finalize($admin,$s->id,true);}

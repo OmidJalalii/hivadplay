@@ -1,0 +1,90 @@
+<?php
+namespace App\Services;
+use App\Models\{GameProject,ProjectStage,User,AuditLog};
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+final class QuestionCouncil {
+ private static function fail(string $message):never{throw ValidationException::withMessages(['questions'=>$message]);}
+ public static function questions(ProjectStage $s){return DB::table('stage_questions')->where('project_stage_id',$s->id)->orderBy('position')->orderBy('id');}
+ public static function has(ProjectStage $s):bool{return self::questions($s)->exists();}
+ public static function save(User $u,int $stage,?int $id,?array $data):void{
+  abort_unless($u->active&&$u->isAdmin(),403);
+  DB::transaction(function()use($u,$stage,$id,$data){
+   $initial=ProjectStage::findOrFail($stage);$p=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();$s=ProjectStage::whereKey($stage)->lockForUpdate()->firstOrFail();
+   if($p->paused||!$s->rules['decision']||!in_array($s->status,['scheduled','preparation'],true))self::fail('سؤال‌ها فقط قبل از باز شدن دروازه قابل ویرایش‌اند.');
+   if($id&&!self::questions($s)->where('id',$id)->exists())abort(404);
+   if($data===null){if($s->options()->where('stage_question_id',$id)->exists())self::fail('ابتدا گزینه‌های این سؤال را منتقل یا حذف کنید.');self::questions($s)->where('id',$id)->delete();}
+   elseif($id){self::questions($s)->where('id',$id)->update($data+['updated_at'=>now()]);}
+   else{if(self::questions($s)->count()>=20)self::fail('حداکثر ۲۰ سؤال مجاز است.');$id=DB::table('stage_questions')->insertGetId($data+['project_stage_id'=>$stage,'created_at'=>now(),'updated_at'=>now()]);}
+   AuditLog::create(['actor_id'=>$u->id,'action'=>'council.question_changed','metadata'=>['stage_id'=>$stage,'question_id'=>$id,'deleted'=>$data===null]]);
+  },3);
+ }
+ public static function validateReady(ProjectStage $s):void{
+  $questions=self::questions($s)->get();if($questions->isEmpty())return;
+  if($s->options()->where('approved',true)->whereNull('stage_question_id')->exists())self::fail('تمام گزینه‌های تأییدشده باید به یک سؤال تعلق داشته باشند.');
+  $worst=0;
+  foreach($questions as $q){$options=$s->options()->where('stage_question_id',$q->id)->where('approved',true);$count=(clone $options)->count();
+   if($count<2||$count<$q->winner_count||$count<$q->max_choices)self::fail('تعداد گزینه‌های تأییدشده سؤال «'.$q->title.'» برای تعداد انتخاب و برنده کافی نیست.');
+   $worst+=(int)$options->orderByDesc('cost')->limit($q->winner_count)->pluck('cost')->sum();
+  }
+  if($worst>(int)$s->rules['option_budget'])self::fail('بیشترین هزینه ممکن مجموع گزینه‌های برنده از سقف هزینه سطح بیشتر است.');
+ }
+ public static function optionIds(ProjectStage $s,int $qid):array{return $s->options()->where('stage_question_id',$qid)->where('approved',true)->orderBy('id')->pluck('id')->map(fn($v)=>(int)$v)->all();}
+ public static function decode($v):array{return $v?json_decode($v,true,512,JSON_THROW_ON_ERROR):[];}
+ public static function prior($c):array{return self::decode($c->result)['questions']??[];}
+ public static function allowed($c,ProjectStage $s,int $qid,int $round):array{
+  if($round===2)return self::prior($c)[$qid]['runoff_ids']??[];
+  return self::optionIds($s,$qid);
+ }
+ public static function ballot($c,int $qid,int $uid,int $round):array{return self::decode(DB::table('question_ballots')->where(['council_id'=>$c->id,'stage_question_id'=>$qid,'user_id'=>$uid,'round'=>$round])->value('option_ids'));}
+ public static function cast($c,ProjectStage $s,User $u,int $qid,array $ids,int $round):void{
+  $q=self::questions($s)->where('id',$qid)->first();if(!$q)self::fail('سؤال معتبر نیست.');
+  $allowed=self::allowed($c,$s,$qid,$round);$ids=array_map('intval',$ids);
+  if(!$allowed||count($ids)>$q->max_choices||count($ids)!==count(array_unique($ids))||array_diff($ids,$allowed))self::fail('تعداد یا گزینه‌های انتخاب‌شده معتبر نیستند.');
+  $where=['council_id'=>$c->id,'stage_question_id'=>$qid,'user_id'=>$u->id,'round'=>$round];
+  if(!$ids){DB::table('question_ballots')->where($where)->delete();return;}
+  DB::table('question_ballots')->updateOrInsert($where,['option_ids'=>json_encode(array_values($ids),JSON_THROW_ON_ERROR),'created_at'=>now(),'updated_at'=>now()]);
+ }
+ public static function tally($c,ProjectStage $s,int $qid,int $round,array $stakes):array{
+  $ids=self::allowed($c,$s,$qid,$round);$votes=DB::table('question_ballots')->where(['council_id'=>$c->id,'stage_question_id'=>$qid,'round'=>$round])->pluck('option_ids','user_id');
+  $scores=CouncilMath::multiScores($stakes,$votes->map(fn($v)=>self::decode($v))->all(),$ids);
+  return ['scores'=>$scores,'voters'=>$votes->keys()->filter(fn($uid)=>isset($stakes[$uid]))->count()];
+ }
+ public static function results($c,ProjectStage $s,int $round,array $stakes):array{
+  $rows=$round===2?self::prior($c):[];
+  foreach(self::questions($s)->get() as $q){
+   $qid=(int)$q->id;$prev=$rows[$qid]??[];
+   if($round===2&&empty($prev['runoff_ids']))continue;
+   $t=self::tally($c,$s,$qid,$round,$stakes);$scores=$t['scores'];$keys=array_keys($scores);
+   $need=$round===2?(int)$prev['needed']:(int)$q->winner_count;
+   $fixed=$round===2?$prev['winner_ids']:[];
+   $row=['question_id'=>$qid,'title'=>$q->title,'round'=>$round,'scores'=>$scores,'voters'=>$t['voters'],'winner_ids'=>$fixed,'winner_rounds'=>$prev['winner_rounds']??[]];
+   if($round===2)$row['round1_scores']=$prev['scores'];
+   if($t['voters']<7||count($keys)<$need){$row['blocked']=true;$rows[$qid]=$row;continue;}
+   $cut=$scores[$keys[$need-1]]['score'];$next=$scores[$keys[$need]]['score']??null;
+   $gap=$next===null?INF:$cut-$next;
+   if(($round===1&&$gap<2)||($round===2&&abs($gap)<1e-9)){
+    $clear=array_values(array_filter(array_slice($keys,0,$need),fn($k)=>$scores[$k]['score']>$cut+($round===1?2-1e-9:1e-9)));
+    foreach($clear as $k)$row['winner_rounds'][$k]=$round;
+    $row['winner_ids']=array_merge($fixed,$clear);$row['needed']=$need-count($clear);
+    $row[$round===1?'runoff_ids':'tie_ids']=array_values(array_filter($keys,fn($k)=>!in_array($k,$clear,true)&&($round===1?($scores[$k]['score']>=$cut-2+1e-9):abs($scores[$k]['score']-$cut)<1e-9)));
+   }else{foreach(array_slice($keys,0,$need) as $k){$row['winner_ids'][]=$k;$row['winner_rounds'][$k]=$round;}}
+   $rows[$qid]=$row;
+  }
+  return $rows;
+ }
+ public static function view($c,ProjectStage $s,User $u,string $phase,bool $public,array $stakes):array{
+  $round=in_array($phase,['runoff','runoff_due','tie_break'],true)?2:1;$prior=self::prior($c);$completed=$c->status==='completed';
+  return self::questions($s)->get()->map(function($q)use($c,$s,$u,$phase,$public,$stakes,$round,$prior,$completed){
+   $qid=(int)$q->id;$row=$prior[$qid]??[];$r=$completed||$phase==='tie_break'||$c->status==='blocked'?(int)($row['round']??1):$round;
+   if($round===2&&in_array($phase,['runoff','runoff_due'],true)&&empty($row['runoff_ids']))$r=1;
+   $allowed=self::allowed($c,$s,$qid,$r);if($completed||$phase==='tie_break'||$c->status==='blocked')$allowed=self::optionIds($s,$qid);
+   $visible=$public&&$q->visibility==='public';$scores=[];$rank=[];
+   if($visible&&($phase!=='runoff'||!empty($row['runoff_ids'])))foreach(self::tally($c,$s,$qid,$r,$stakes)['scores'] as $oid=>$score){$rank[]=(int)$oid;$scores[$oid]=round($score['score']/5)*5;}
+   return (array)$q+['own_choices'=>self::ballot($c,$qid,$u->id,$r),'allowed_ids'=>$allowed,'public_support'=>$scores,'rank_order'=>$rank,'vote_public'=>$visible,'can_answer'=>$phase!=='runoff'||!empty($row['runoff_ids']),'result'=>in_array($c->status,['completed','blocked','tie_break'],true)?$row:null];
+  })->values()->all();
+ }
+ public static function answered($c,ProjectStage $s,int $uid,int $round):bool{
+  foreach(self::questions($s)->get() as $q){if($round===2&&!self::allowed($c,$s,$q->id,2))continue;if(!self::ballot($c,$q->id,$uid,$round))return false;}return true;
+ }
+}
