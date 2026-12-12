@@ -11,9 +11,9 @@ import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
 const props=defineProps({stage:{type:Object,required:true},admin:Boolean,compact:Boolean,refreshToken:String});const emit=defineEmits(['updated','auth-error']);
 const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(500000),ack=ref(false),reason=ref('');let key=requestKey(),serial=0,timer;const pendingVote=ref(null),offset=ref(0);function setCouncil(value){const time=Date.parse(value?.server_now);offset.value=Number.isFinite(time)?time-Date.now():0;clock.value=Date.now()+offset.value;const previous=c.value;c.value=value;if(!props.admin&&value){if(previous)feedbackForChange(previous,value);else if(value.status==='completed'&&value.result?.winner)revealResult(value);}}
 const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'متوقف؛ تعداد یا شرایط اعضا کافی نیست'};
-const phase=computed(()=>c.value?.phase);const compactFlow=computed(()=>c.value?.flow_mode==='compact');const phaseTitle=computed(()=>phase.value==='discussion1'&&Number(props.stage.position)!==3?'گفت‌وگو و انتخاب اولیه':labels[phase.value]);const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);
-const canVote=computed(()=>active.value&&remain.value>0&&['discussion1','capital1','discussion2','capital2','locked_discussion','final_vote','runoff'].includes(phase.value));
-const round=computed(()=>phase.value==='capital1'||compactFlow.value&&phase.value==='discussion1'?1:phase.value==='capital2'?2:0);
+const phase=computed(()=>c.value?.phase);const compactFlow=computed(()=>c.value?.flow_mode==='compact');const custom=computed(()=>!!c.value?.decision_steps?.length);const phaseTitle=computed(()=>custom.value&&phase.value==='discussion1'?'گفتگو':phase.value==='final_vote'&&c.value?.vote_public?'رأی نهایی شفاف':phase.value==='discussion1'&&Number(props.stage.position)!==3?'گفت‌وگو و انتخاب اولیه':labels[phase.value]);const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);
+const canVote=computed(()=>active.value&&remain.value>0&&c.value?.can_vote_now!==false&&['discussion1','capital1','discussion2','capital2','locked_discussion','final_vote','runoff'].includes(phase.value));
+const round=computed(()=>phase.value==='capital1'||compactFlow.value&&!custom.value&&phase.value==='discussion1'?1:phase.value==='capital2'?2:0);
 const reserved=computed(()=>round.value?(c.value?.own_requests||[]).filter(r=>r.round===round.value).reduce((n,r)=>n+Number(r.amount),0):0);
 const capitalRemaining=computed(()=>Math.max(0,Math.floor((c.value?.own_stake||0)/2)-reserved.value));
 const canCapital=computed(()=>active.value&&remain.value>0&&round.value&&capitalRemaining.value>0);
@@ -22,7 +22,7 @@ const options=computed(()=>props.stage.options.filter(o=>o.approved&&(phase.valu
 const deadline=computed(()=>{if(!c.value)return null;const idx={discussion1:0,capital1:1,discussion2:2,capital2:3,locked_discussion:4,final_vote:5}[phase.value];return phase.value==='runoff'?c.value.runoff_ends_at:idx===undefined?null:c.value.windows[idx];});
 const remain=computed(()=>Math.max(0,Math.floor((new Date(deadline.value||0).getTime()-clock.value)/1000)));
 const remaining=computed(()=>fa(Math.floor(remain.value/3600))+' ساعت · '+fa(Math.floor(remain.value%3600/60))+' دقیقه · '+fa(remain.value%60)+' ثانیه');
-const supportOpen=computed(()=>['discussion1','capital1','discussion2','capital2','locked_discussion'].includes(phase.value));
+const supportOpen=computed(()=>c.value?.vote_public??['discussion1','capital1','discussion2','capital2','locked_discussion'].includes(phase.value));
 const supportTotal=computed(()=>Object.values(c.value?.public_support||{}).reduce((s,v)=>s+Number(v||0),0));
 function supportPercent(id){return supportTotal.value>0?Math.round(100*Number(c.value?.public_support?.[id]||0)/supportTotal.value):0;}
 const publicPhases=['discussion1','capital1','discussion2','capital2','locked_discussion'];
@@ -33,7 +33,7 @@ function feedbackForChange(old,next){
   revealResult(next);return;
  }
  if(next.phase!==old.phase&&['final_vote','runoff'].includes(next.phase)){
-  gameFeedback('secret',next.phase==='runoff'?'دور دوم رأی‌گیری':'لحظه تصمیم نهایی', 'انتخاب شما محرمانه است؛ رأی دیگران نمایش داده نمی‌شود.');return;
+  gameFeedback(next.vote_public?'stage':'secret',next.phase==='runoff'?'دور دوم رأی‌گیری':'لحظه تصمیم نهایی',next.vote_public?'انتخاب‌ها برای اعضای همین بازی قابل مشاهده‌اند.':'انتخاب شما محرمانه است؛ رأی دیگران نمایش داده نمی‌شود.');return;
  }
  const before=new Map((old.own_requests||[]).map(r=>[r.id,r]));
  const settled=(next.own_requests||[]).filter(r=>r.settled_at&&before.has(r.id)&&!before.get(r.id).settled_at);
@@ -41,7 +41,7 @@ function feedbackForChange(old,next){
   const accepted=settled.reduce((n,r)=>n+Number(r.accepted||0),0);
   gameFeedback('settled','محاسبه مشارکت انجام شد',fa(accepted)+' تومان پذیرفته شد.',{weight:Number(next.own_weight||0),previousWeight:Number(old.own_weight||0)});return;
  }
- if(publicPhases.includes(old.phase)&&publicPhases.includes(next.phase)&&old.own_vote&&old.own_vote===next.own_vote&&Number.isInteger(old.agreeing_peers)&&Number.isInteger(next.agreeing_peers)){
+ if((old.vote_public??publicPhases.includes(old.phase))&&(next.vote_public??publicPhases.includes(next.phase))&&old.own_vote&&old.own_vote===next.own_vote&&Number.isInteger(old.agreeing_peers)&&Number.isInteger(next.agreeing_peers)){
   const diff=next.agreeing_peers-old.agreeing_peers;
   if(diff)gameFeedback(diff>0?'peer_up':'peer_down',diff>0?'هم‌نظر تازه!':'ترکیب انتخاب‌ها تغییر کرد',fa(Math.abs(diff))+' نفر '+(diff>0?'به':'از')+' جمع هم‌نظران شما '+(diff>0?'اضافه شدند.':'کم شدند.'));
  }
@@ -66,7 +66,7 @@ defineExpose({options,canVote,busy,selectOption,remaining,error,own:computed(()=
   <p class="hint" v-if="phase==='final_vote'&&c.own_vote&&canVote">رأی قبلی‌ات معتبر است و تا پایان مهلت می‌توانی آن را تغییر بدهی.</p>
   <CouncilTimeline :council="c" :now="clock" :can-vote="canVote" :admin="admin" :first-stage="Number(stage.position)===3" :choice-title="stage.options.find(o=>o.id===c.own_vote)?.title"/>
   <p v-if="!admin&&!c.own_stake" class="hint"><Info :size="17"/> در این شورا فقط می‌توانید وضعیت را ببینید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p>
-  <section v-if="!admin&&['final_vote','final_due','runoff','runoff_due'].includes(phase)" class="secret-vote-banner" :key="phase"><span class="secret-vote-icon"><LockKeyhole :size="32"/></span><div><h3>{{phase==='runoff'?'دور دوم؛ رأی محرمانه':'لحظه تصمیم نهایی'}}</h3><p>تا پایان رأی‌گیری نهایی، انتخاب دیگران مخفی است.</p></div></section><div v-else-if="admin&&['final_vote','final_due','runoff','runoff_due'].includes(phase)" class="hint"><LockKeyhole :size="17"/> تا پایان رأی‌گیری نهایی، میزان رأی گزینه‌ها نمایش داده نمی‌شود.</div>
+  <section v-if="!admin&&!c.vote_public&&['final_vote','runoff'].includes(phase)" class="secret-vote-banner" :key="phase"><span class="secret-vote-icon"><LockKeyhole :size="32"/></span><div><h3>{{phase==='runoff'?'دور دوم؛ رأی محرمانه':'لحظه تصمیم نهایی'}}</h3><p>تا پایان رأی‌گیری نهایی، انتخاب دیگران مخفی است.</p></div></section><div v-else-if="admin&&!c.vote_public&&['final_vote','runoff'].includes(phase)" class="hint"><LockKeyhole :size="17"/> تا پایان رأی‌گیری نهایی، میزان رأی گزینه‌ها نمایش داده نمی‌شود.</div>
   <div v-if="!admin&&canVote" class="council-choice-heading"><div><h3>{{c.own_vote?'انتخاب شما':'گزینه دلخواهتان را انتخاب کنید'}}</h3><small>{{c.own_vote?'تا پایان مهلت امکان تغییر انتخاب دارید.':'گزینه‌ها را بررسی کنید و رأی خود را ثبت کنید.'}}</small></div><ContextHelp tip-key="council-weight-summary" title="قواعد رأی و اثرگذاری"><span>وزن رأی شما: {{fa(Math.round(c.own_weight*100)/100)}} از ۱۰۰ امتیاز.</span><span>۶۵ امتیاز بر اساس مشارکت و ۳۰ امتیاز به‌طور برابر تقسیم می‌شود. ۵ امتیاز هیواد فقط برای رفع تساوی است. نسبت مشارکت، وزن رأی و حمایت فعلی متفاوت‌اند و هیچ‌کدام سود قطعی را تعیین نمی‌کنند.</span></ContextHelp></div>
   <details class="hp-tools option-compare" v-if="options.length>1">
    <summary>مقایسه گزینه‌ها <small>جزئیات</small></summary>

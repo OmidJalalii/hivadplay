@@ -773,7 +773,12 @@ test('draft level list opens one editor, adds and removes a level without changi
  await page.getByLabel('عنوان مرحله').fill('طراحی اصلاح‌شده');await page.getByRole('button',{name:'ذخیره سطح',exact:true}).click();
  await expect(page.locator('.admin-level-row')).toHaveCount(2);expect(requests[0][0].title).toBe('ایده اولیه');expect(requests[0][1].title).toBe('طراحی اصلاح‌شده');
  await page.getByRole('button',{name:'افزودن سطح'}).click();await expect(page.locator('.roadmap-editor-row')).toHaveCount(1);
- await page.getByLabel('عنوان مرحله').fill('سطح تازه');await page.getByLabel('موضوع تصمیم یا خروجی').fill('شرح سطح تازه');await page.getByRole('button',{name:'ذخیره سطح',exact:true}).click();
+ await page.getByLabel('عنوان مرحله').fill('سطح تازه');await page.getByLabel('موضوع تصمیم یا خروجی').fill('شرح سطح تازه');
+ const flow=page.locator('.level-flow-builder');await expect(flow.locator('.level-flow-step')).toHaveCount(2);
+ await flow.getByRole('button',{name:'حذف گفتگو'}).click();await expect(flow.locator('.level-flow-step')).toHaveCount(1);
+ await flow.getByRole('button',{name:'افزودن گفتگو'}).click();await flow.getByLabel('نمایش رأی').selectOption('public');await flow.getByLabel('مدت (ساعت)').first().fill('6');
+ await page.getByRole('button',{name:'ذخیره سطح',exact:true}).click();
+ expect(requests.at(-1).at(-1).rules.decision_steps).toEqual([{kind:'discussion',hours:6},{kind:'vote',hours:24,visibility:'public'}]);expect(requests.at(-1).at(-1).rules.council_hours).toBe(30);
  await expect(page.locator('.admin-level-row')).toHaveCount(3);
  await page.getByRole('button',{name:/سطح تازه/}).click();await page.getByRole('button',{name:'حذف این سطح'}).click();await page.getByRole('button',{name:'تأیید حذف سطح'}).click();
  await expect(page.locator('.admin-level-row')).toHaveCount(2);expect(requests.at(-1).map(x=>x.title)).toEqual(['ایده اولیه','طراحی اصلاح‌شده']);await fit(page);

@@ -101,7 +101,7 @@ final class DemoLabService {
   $council->start($admin,$s->id);$bots=$this->bots();$this->sampleConversation($s,$bots);
   $options=$s->options()->where('approved',true)->orderBy('id')->pluck('id')->all();
   $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->first();
-  if($c&&$council->phase($c)==='discussion1')foreach($bots as $i=>$bot){
+  if($c&&$council->canVotePhase($c,$council->phase($c)))foreach($bots as $i=>$bot){
    if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$bot->id)->exists()&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$bot->id)->where('round',1)->exists())$council->vote($bot,$s->id,(int)$options[$i<5?0:1]);
   }
  }
@@ -173,14 +173,14 @@ final class DemoLabService {
      elseif(in_array($phase,['final_due','runoff_due'],true)){$council->finalize($admin,$s->id,true);$message='نتیجه طبق قواعد واقعی شورا محاسبه شد.';}
      elseif($phase==='tie_break'){$result=json_decode($c->result,true);$council->tie($admin,$s->id,(int)$result['tie_options'][0],'رفع تساوی فرضی برای تست');$message='تساوی به صورت آزمایشی تعیین تکلیف شد.';}
      else{
-      $round=$phase==='runoff'?2:1;$limits=$council->compact($c)?['discussion1'=>48,'final_vote'=>96]:['discussion1'=>24,'capital1'=>36,'discussion2'=>48,'capital2'=>60,'locked_discussion'=>84,'final_vote'=>96];
-      if(!isset($limits[$phase])&&$phase!=='runoff')$this->fail('این وضعیت شورا قابل جلو بردن نیست.');
+      $round=$phase==='runoff'?2:1;$deadline=$council->phaseDeadline($c,$phase);
+      if(!$deadline)$this->fail('این وضعیت شورا قابل جلو بردن نیست.');
       if(in_array($phase,['final_vote','runoff'],true)&&!DB::table('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists())$this->fail('قبل از پایان مهلت، خودتان یک رأی ثبت کنید.');
       $options=$round===2?json_decode($c->runoff_options,true):$s->options()->where('approved',true)->orderBy('id')->pluck('id')->all();
-      foreach($bots as $i=>$b){if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$b->id)->exists())$council->vote($b,$s->id,(int)$options[$i<5?0:1]);}
+      if($council->canVotePhase($c,$phase))foreach($bots as $i=>$b){if(DB::table('council_seats')->where('council_id',$c->id)->where('user_id',$b->id)->exists())$council->vote($b,$s->id,(int)$options[$i<5?0:1]);}
       if($phase==='runoff'){$end=now()->subSecond();DB::table('stage_councils')->where('id',$c->id)->update(['runoff_ends_at'=>$end,'updated_at'=>now()]);}
-      else{$start=Carbon::parse($c->starts_at);$end=Carbon::parse($c->ends_at);$duration=(int)$start->diffInSeconds($end);$offset=max(1,(int)now()->diffInSeconds($start->copy()->addSeconds((int)floor($duration*$limits[$phase]/96)),false)+2);$start->subSeconds($offset);$end->subSeconds($offset);DB::table('stage_councils')->where('id',$c->id)->update(['starts_at'=>$start,'ends_at'=>$end,'updated_at'=>now()]);}
-      $s->update(['council_close_at'=>$end]);$message='ربات‌ها رأی دادند و زمان نوبت فعلی جلو رفت. وضعیت جدید را بررسی کنید.';if($council->compact($c)){$fresh=DB::table('stage_councils')->where('id',$c->id)->first();$next=$council->phase($fresh);if($next==='settle1')$council->settle($admin,$s->id,true);elseif(in_array($next,['final_due','runoff_due'],true))$council->finalize($admin,$s->id,true);}
+      else{$start=Carbon::parse($c->starts_at);$end=Carbon::parse($c->ends_at);$duration=(int)$start->diffInSeconds($end);$offset=max(1,(int)now()->diffInSeconds($deadline,false)+2);$start->subSeconds($offset);$end->subSeconds($offset);DB::table('stage_councils')->where('id',$c->id)->update(['starts_at'=>$start,'ends_at'=>$end,'updated_at'=>now()]);}
+      $s->update(['council_close_at'=>$end]);$message='زمان نوبت فعلی جلو رفت. وضعیت جدید را بررسی کنید.';if($council->compact($c)){$fresh=DB::table('stage_councils')->where('id',$c->id)->first();$next=$council->phase($fresh);if($next==='settle1')$council->settle($admin,$s->id,true);elseif(in_array($next,['final_due','runoff_due'],true))$council->finalize($admin,$s->id,true);}
      }
      $event='council_'.$phase;break;
     case 'awaiting_delivery':$stages->deliver($admin,$s->id,'گزارش فرضی پایان مرحله برای آزمایش تک‌نفره.');$this->report($admin,$p,$s);$event='delivered';$message='مرحله تکمیل شد؛ گزارش ساخت و هزینه آزمایشی ثبت شدند.';if(!ProjectStage::where('game_project_id',$p->id)->where('status','!=','completed')->exists()&&!$p->release_draft&&!$p->release_profile)$message=$this->releaseDemo($admin,$p);break;

@@ -59,9 +59,11 @@ export function gameMission(project,stage,now=Date.now()){
    const c=j.council;if(!c)return out('شورای بازی در جریان است',name,'دریافت وضعیت شورای ثبت‌شده.','اگر دسترسی شورا ندارید، مسیر بازی را دنبال کنید.','اعلام نتیجه شورا');
    const labels={discussion1:Number(stage.position)===3?'معارفه و انتخاب اولیه':'گفت‌وگو و انتخاب اولیه',capital1:'بررسی و رأی · پنجره اول',discussion2:'گفت‌وگو و بررسی دوباره',capital2:'بررسی و رأی · پنجره دوم',locked_discussion:'گفت‌وگوی نهایی',final_vote:'رأی نهایی محرمانه',runoff:'دور دوم رأی‌گیری'};
    if(c.flow_mode==='compact'&&c.phase==='discussion1')labels.discussion1='گفتگو و انتخاب اولیه';
+   if(c.decision_steps?.length){labels.discussion1='گفتگو';labels.capital1='افزایش اختیاری مشارکت';}if(c.vote_public)labels.final_vote='رأی نهایی شفاف';
    const live=!!labels[c.phase]&&future(c.deadline);
    if(!live){const wait={settle1:'بررسی درخواست‌های افزایش مشارکت اول',settle2:'بررسی درخواست‌های افزایش مشارکت دوم',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff_due:'در انتظار اعلام نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ منتظر تصمیم نهایی هستیم'}[c.phase]||'اعلام وضعیت بعدی شورا';return out(wait,name,'بررسی شرایط و ثبت نتیجه؛ موارد استثنایی با مدیریت.','فعلاً کاری لازم نیست انجام دهید.','به‌روزرسانی وضعیت شورا');}
-   const can=allowed&&c.has_seat;
+   if(c.decision_steps?.length&&['discussion1','capital1'].includes(c.phase)){const chat=c.phase==='discussion1';return out(labels[c.phase],name,chat?'در این نوبت فقط گفتگو انجام می‌شود.':'افزایش مشارکت اختیاری است.',allowed&&c.has_seat?(chat?'گزینه‌ها را بررسی کنید و نظر خود را در گفتگو بنویسید.':'در صورت تمایل میزان مشارکت را افزایش دهید.'):'در حال مشاهده این نوبت هستید.','پس از پایان مهلت، نوبت بعدی آغاز می‌شود.',{deadline:c.deadline,deadlineKind:c.phase,tone:'action',...(allowed&&c.has_seat?{target:chat?'chat':'council',cta:chat?'ورود به گفتگو':'مشاهده شرایط مشارکت'}:{})});}
+   const can=allowed&&c.has_seat&&c.can_vote_now!==false;
    return out(labels[c.phase],name,'این نوبت رأی‌گیری باید تمام شود تا مرحله بعد مشخص شود.',
     can?(c.voted?'مأموریت انجام شد؛ تا پایان مهلت می‌توانید رأی خود را تغییر دهید.':'گزینه‌ها را بررسی و انتخاب کنید.'):'شما در حال مشاهده شورا هستید؛ ثبت رأی برای حساب شما فعال نیست.',
     'پس از پایان مهلت، گام بعدی مشخص می‌شود.',{deadline:c.deadline,deadlineKind:c.phase,tone:can&&!c.voted?'action':c.voted?'success':'waiting',...(can?{target:'council',cta:c.voted?'مشاهده یا تغییر انتخاب':'مشاهده گزینه‌ها'}:{})});

@@ -10,7 +10,7 @@ final class StageService {
  private function audit(User $actor,string $action,ProjectStage $s,array $meta=[]):void {AuditLog::create(['actor_id'=>$actor->id,'action'=>'stage.'.$action,'metadata'=>['stage_id'=>$s->id,'project_id'=>$s->game_project_id]+$meta]);}
  public function rules(array $stage,int $index):array {
   $r=$stage['rules']??[];
-  return ['rest_hours'=>(int)($r['rest_hours']??24),'gate_hours'=>(int)($r['gate_hours']??48),'council_hours'=>(int)($r['council_hours']??96),'entry_min'=>$index===0?0:(int)($r['entry_min']??0),'credit_previous'=>$index>0&&(bool)($r['credit_previous']??true),'late_return'=>$index>0&&(bool)($r['late_return']??false),'late_fee_per_stage'=>(int)($r['late_fee_per_stage']??0),'option_budget'=>(int)($r['option_budget']??0),'decision'=>(bool)($r['decision']??true)]+(isset($r['flow_mode'])?['flow_mode'=>$r['flow_mode']]:[]);
+  return ['rest_hours'=>(int)($r['rest_hours']??24),'gate_hours'=>(int)($r['gate_hours']??48),'council_hours'=>(int)($r['council_hours']??96),'entry_min'=>$index===0?0:(int)($r['entry_min']??0),'credit_previous'=>$index>0&&(bool)($r['credit_previous']??true),'late_return'=>$index>0&&(bool)($r['late_return']??false),'late_fee_per_stage'=>(int)($r['late_fee_per_stage']??0),'option_budget'=>(int)($r['option_budget']??0),'decision'=>(bool)($r['decision']??true)]+(isset($r['flow_mode'])?['flow_mode'=>$r['flow_mode']]:[])+(isset($r['decision_steps'])?['decision_steps'=>$r['decision_steps']]:[]);
  }
  private function positions(GameProject $p){return $p->investments()->where('status','committed')->lockForUpdate()->get();}
  private function owners($positions){return $positions->groupBy('user_id')->map(fn($rows)=>(int)$rows->sum('amount'))->filter(fn($n)=>$n>0);}

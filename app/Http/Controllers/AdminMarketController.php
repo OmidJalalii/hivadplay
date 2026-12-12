@@ -63,7 +63,7 @@ class AdminMarketController {
             'minimum'=>'required|integer|min:10000|max:1000000000','capacity'=>'required|integer|min:10000|max:100000000000','funding_floor'=>'required|integer|min:10000|lte:capacity',
             'max_percent'=>'required|integer|min:1|max:100','duration_days'=>'required|integer|min:1|max:3650','risk'=>'required|in:low,medium,high','risk_notes'=>'required|string|max:5000',
             'roadmap'=>'required|array|min:1|max:30','roadmap.*.title'=>'required|string|max:150','roadmap.*.days'=>'required|integer|min:1|max:3650','roadmap.*.description'=>'required|string|max:1000',
-            'roadmap.*.rules'=>'nullable|array:rest_hours,gate_hours,council_hours,entry_min,credit_previous,late_return,late_fee_per_stage,option_budget,decision,flow_mode',
+            'roadmap.*.rules'=>'nullable|array:rest_hours,gate_hours,council_hours,entry_min,credit_previous,late_return,late_fee_per_stage,option_budget,decision,flow_mode,decision_steps',
             'roadmap.*.rules.rest_hours'=>'required_with:roadmap.*.rules|integer|min:0|max:720',
             'roadmap.*.rules.gate_hours'=>'required_with:roadmap.*.rules|integer|min:1|max:720',
             'roadmap.*.rules.council_hours'=>'required_with:roadmap.*.rules|integer|min:1|max:720',
@@ -73,8 +73,19 @@ class AdminMarketController {
             'roadmap.*.rules.late_fee_per_stage'=>'required_with:roadmap.*.rules|integer|min:0|max:1000000000',
             'roadmap.*.rules.option_budget'=>'required_with:roadmap.*.rules|integer|min:0|max:100000000000',
             'roadmap.*.rules.decision'=>'required_with:roadmap.*.rules|boolean','roadmap.*.rules.flow_mode'=>'sometimes|in:legacy,compact',
+            'roadmap.*.rules.decision_steps'=>'sometimes|array|min:1|max:3',
+            'roadmap.*.rules.decision_steps.*'=>'required|array:kind,hours,visibility',
+            'roadmap.*.rules.decision_steps.*.kind'=>'required|in:discussion,capital,vote',
+            'roadmap.*.rules.decision_steps.*.hours'=>'required|integer|min:1|max:720',
+            'roadmap.*.rules.decision_steps.*.visibility'=>'sometimes|in:secret,public',
             'opens_at'=>'required|date','closes_at'=>'required|date|after:opens_at','published'=>'required|boolean','paused'=>'required|boolean']);
         if((int)$d['minimum']>intdiv((int)$d['capacity']*(int)$d['max_percent'],100))$this->fail('حداقل مشارکت از سقف مجاز هر عضو بیشتر است.');
+        foreach($d['roadmap'] as &$plan){if(isset($plan['rules']['decision_steps'])){
+            $r=&$plan['rules'];$steps=array_values($r['decision_steps']);$kinds=array_column($steps,'kind');$expected=array_values(array_intersect(['discussion','capital','vote'],$kinds));
+            if(!$r['decision']||$kinds!==$expected||end($kinds)!=='vote'||!isset($steps[count($steps)-1]['visibility'])||array_sum(array_column($steps,'hours'))>720)$this->fail('روند سفارشی باید یک رأی نهایی و حداکثر یک گفتگو و یک نوبت افزایش قبل از آن، با زمان کل حداکثر ۷۲۰ ساعت داشته باشد.');
+            foreach($steps as &$step){$step['hours']=(int)$step['hours'];if($step['kind']!=='vote')unset($step['visibility']);}unset($step);
+            $r['decision_steps']=$steps;$r['flow_mode']='compact';$r['council_hours']=array_sum(array_column($steps,'hours'));unset($r);
+        }}unset($plan);
         $d['roadmap']=array_values(array_map(function($x){$out=['title'=>$x['title'],'days'=>(int)$x['days'],'description'=>$x['description']];if(!empty($x['rules'])){$r=$x['rules'];foreach(['rest_hours','gate_hours','council_hours','entry_min','late_fee_per_stage','option_budget']as $k)$r[$k]=(int)$r[$k];foreach(['credit_previous','late_return','decision']as $k)$r[$k]=(bool)$r[$k];$out['rules']=$r;}return $out;},$d['roadmap']));
         if(array_sum(array_map(fn($x)=>(int)($x['rules']['option_budget']??0),$d['roadmap']))>(int)$d['capacity'])$this->fail('جمع سقف هزینه مراحل از ظرفیت کل بیشتر است.');
         if((int)($d['roadmap'][0]['rules']['entry_min']??0)!==0)$this->fail('ورود به سطح سوم با همان مشارکت اولیه انجام می‌شود.');

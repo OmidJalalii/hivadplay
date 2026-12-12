@@ -1,10 +1,11 @@
 // A clock may advance only within the server-confirmed phase; settlement is a gate.
 export const councilSteps=[['discussion1','معارفه'],['capital1','افزایش ۱'],['discussion2','گفتگو ۲'],['capital2','افزایش ۲'],['locked_discussion','قفل مبلغ'],['final_vote','رأی نهایی']];
 export function councilTimeline(c,now=Date.now(),firstStage=true){
- const compact=c?.flow_mode==='compact',steps=compact?[['discussion1','گفتگو و انتخاب'],['final_vote','رأی نهایی']]:councilSteps,windows=compact?[c.windows?.[0],c.windows?.[5]]:(c?.windows||[]);
+ const custom=c?.decision_steps?.length>0;const definitions={discussion:['discussion1','گفتگو',0],capital:['capital1','افزایش مشارکت',1],vote:['final_vote','رأی نهایی',5]};
+ const compact=c?.flow_mode==='compact',steps=custom?c.decision_steps.map(s=>definitions[s.kind].slice(0,2)):compact?[['discussion1','گفتگو و انتخاب'],['final_vote','رأی نهایی']]:councilSteps,windows=custom?c.decision_steps.map(s=>c.windows?.[definitions[s.kind][2]]):compact?[c.windows?.[0],c.windows?.[5]]:(c?.windows||[]);
  const start=Date.parse(c?.starts_at),ends=windows.map(x=>Date.parse(x));
  if(!Number.isFinite(start)||ends.length!==steps.length||ends.some((n,i)=>!Number.isFinite(n)||n<=(i?ends[i-1]:start)))return null;
- const end=ends.at(-1),phase=c.phase,index=steps.findIndex(([k])=>k===phase),gate=(compact?{settle1:0,final_due:1,runoff:1,runoff_due:1,tie_break:1,completed:1}:{settle1:1,settle2:3,final_due:5,runoff:5,runoff_due:5,tie_break:5,completed:5})[phase];
+ const end=ends.at(-1),phase=c.phase,index=steps.findIndex(([k])=>k===phase),gate=(custom?{settle1:steps.findIndex(([k])=>k==='capital1'),final_due:steps.length-1,runoff:steps.length-1,runoff_due:steps.length-1,tie_break:steps.length-1,completed:steps.length-1}:compact?{settle1:0,final_due:1,runoff:1,runoff_due:1,tie_break:1,completed:1}:{settle1:1,settle2:3,final_due:5,runoff:5,runoff_due:5,tie_break:5,completed:5})[phase];
  const known=index>=0||gate!==undefined;
  // Blocked without a known completed time must not look like a successful finish.
  const elapsed=known?Math.max(0,Math.min(end-start,Math.min(now,ends[index>=0?index:gate])-start)):0;

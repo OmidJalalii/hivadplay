@@ -47,7 +47,7 @@ function hintSignal(type){window.dispatchEvent(new CustomEvent('hivad-help-signa
 function changeTab(value){if(tab.value!==value){tab.value=value;hintSignal('tab-change');}}
 async function openReports(){tab.value='progress';reportRequest.value++;await nextTick();document.getElementById('production-report-section')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
 function feedbackAction(e){if(e.detail?.projectId!==project.value?.id)return;if(e.detail.action==='reports')openReports();if(e.detail.action==='release')tab.value='mission';}
-function proceed(target){if(target==='reports'){openReports();return;}tab.value='mission';const node=document.getElementById(target==='entry'?'game-entry':'game-council');if(node){node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});node.focus({preventScroll:true});}}
+function proceed(target){if(target==='chat'){tab.value='chat';return;}if(target==='reports'){openReports();return;}tab.value='mission';const node=document.getElementById(target==='entry'?'game-entry':'game-council');if(node){node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});node.focus({preventScroll:true});}}
 function pick(p){if(!p)return;selected.value=p.id;ack.value=false;notice.value='';key=requestKey();const hash='#/stages?project='+p.id;if(window.location.hash!==hash)window.history.replaceState(null,'',hash);}
 function syncSelection(){const id=takeRequestedProject();if(id!==selected.value){selected.value=id;load();}}
 let request;
