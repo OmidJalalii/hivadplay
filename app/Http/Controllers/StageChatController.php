@@ -54,7 +54,7 @@ class StageChatController {
  }
  public function react(Request $r,int $stage,int $message,StageChatService $s){
   $d=$r->validate(['reaction'=>'required|in:helpful,disagree,none']);
-  $s->locked($stage,function($p)use($r,$s,$d,$message){$u=User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();$s->write($u,$p);$m=$s->message($p,$message,true);abort_if($m->hidden_at||$m->user_id==$u->id,422,'واکنش به این پیام مجاز نیست.');
+  $s->locked($stage,function($p)use($r,$s,$d,$message){$u=User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();abort_unless($s->canReact($u,$p),403,'واکنش فقط برای اعضای فعال شورا مجاز است.');$m=$s->message($p,$message,true);abort_if($m->hidden_at||$m->user_id==$u->id,422,'واکنش به این پیام مجاز نیست.');
    $q=DB::table('stage_message_reactions')->where('stage_message_id',$message)->where('user_id',$u->id);
    if($d['reaction']==='none')$q->delete();else DB::table('stage_message_reactions')->updateOrInsert(['stage_message_id'=>$message,'user_id'=>$u->id],['reaction'=>$d['reaction'],'created_at'=>now(),'updated_at'=>now()]);
   });$s->notify($stage);return response()->json(['ok'=>true]);

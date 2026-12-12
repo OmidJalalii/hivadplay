@@ -47,6 +47,16 @@ class PhaseSixTest extends TestCase {
   $this->postJson($url.'/'.$id.'/reaction',['reaction'=>'none'])->assertOk();
   $this->assertDatabaseCount('stage_message_reactions',0);
  }
+ public function test_reactions_remain_available_to_seated_members_outside_discussion():void{
+  [$admin,$project,$stage,$users]=$this->room();
+  $url=$this->url($stage);
+  $id=$this->send($users[0],$stage)->assertCreated()->json('id');
+  $this->travel(25)->hours();
+  $this->actingAs($users[1])->getJson($url)->assertOk()
+   ->assertJsonPath('can_write',false)->assertJsonPath('can_react',true)->assertJsonPath('investor_count',8);
+  $this->postJson($url.'/'.$id.'/reaction',['reaction'=>'helpful'])->assertOk();
+  $this->getJson($url)->assertJsonPath('messages.0.my_reaction','helpful');
+ }
  public function test_cross_stage_reply_and_reaction_are_rejected():void{
   [$a,$p,$s,$users]=$this->room();$other=ProjectStage::where('game_project_id',$p->id)->where('id','!=',$s->id)->firstOrFail();
   $id=DB::table('stage_messages')->insertGetId(['project_stage_id'=>$other->id,'user_id'=>$users[0]->id,'body'=>'اتاق دیگر','request_key'=>(string)Str::uuid(),'created_at'=>now(),'updated_at'=>now()]);

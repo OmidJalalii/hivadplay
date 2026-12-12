@@ -18,13 +18,18 @@ class StageChatService {
   $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->first();
   return $c?$this->council->phase($c):'waiting';
  }
- public function canWrite(User $u,ProjectStage $s):bool {
-  if(!$this->canRead($u,$s)||$s->status!=='voting'||$s->project->paused)return false;
-  if(!in_array($this->phase($s),['discussion1','discussion2','locked_discussion'],true))return false;
+ public function canReact(User $u,ProjectStage $stage):bool {
+  if(!$this->canRead($u,$stage)||$stage->project->paused)return false;
   if($u->isAdmin())return true;
-  return $s->memberships()->where('user_id',$u->id)->where('status','active')->exists()&&DB::table('council_seats')->join('stage_councils','stage_councils.id','=','council_seats.council_id')->where('stage_councils.project_stage_id',$s->id)->where('council_seats.user_id',$u->id)->exists();
+  return $stage->memberships()->where('user_id',$u->id)->where('status','active')->exists()
+   && DB::table('council_seats')->join('stage_councils','stage_councils.id','=','council_seats.council_id')
+      ->where('stage_councils.project_stage_id',$stage->id)->where('council_seats.user_id',$u->id)->exists();
  }
- public function write(User $u,ProjectStage $s):void{abort_unless($this->canWrite($u,$s),403,'ارسال پیام و واکنش فقط برای اعضای فعال در بازه مذاکره مجاز است.');}
+ public function canWrite(User $u,ProjectStage $s):bool {
+  return $s->status==='voting'&&$this->canReact($u,$s)
+   &&in_array($this->phase($s),['discussion1','discussion2','locked_discussion'],true);
+ }
+ public function write(User $u,ProjectStage $s):void{abort_unless($this->canWrite($u,$s),403,'ارسال پیام فقط برای اعضای فعال در بازه گفتگو مجاز است.');}
  public function locked(int $id,callable $callback):mixed {
   return DB::transaction(function()use($id,$callback){$initial=ProjectStage::findOrFail($id);$p=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();$s=ProjectStage::whereKey($id)->lockForUpdate()->firstOrFail();$s->setRelation('project',$p);return $callback($s);},3);
  }
@@ -71,7 +76,7 @@ class StageChatService {
   $helpful=DB::table('stage_message_reactions as r')->join('stage_messages as m','m.id','=','r.stage_message_id')->where('m.project_stage_id',$s->id)->where('m.user_id',$u->id)->whereNull('m.hidden_at')->where('r.reaction','helpful')->count();
   $config=config('broadcasting.connections.reverb');$socket=null;
   if(config('broadcasting.default')==='reverb'&&!empty($config['key'])&&!empty($config['options']['host']))$socket=['key'=>$config['key'],'host'=>$config['options']['host'],'port'=>(int)($config['options']['port']??443),'secure'=>($config['options']['scheme']??'https')==='https','channel'=>'private-stage-chat.'.$s->id];
-  return ['pin'=>$pin,'highlights'=>$highlights,'messages'=>$messages,'has_more'=>$more,'phase'=>$phase,'can_write'=>$write,'can_circle'=>$write&&!$u->isAdmin(),'circles'=>$circles,'my_circle'=>!empty($circles)?DB::table('stage_circles')->where('project_stage_id',$s->id)->where('user_id',$u->id)->value('stage_option_id'):null,'helpful_received'=>$helpful,'socket'=>$socket];
+  return ['pin'=>$pin,'highlights'=>$highlights,'messages'=>$messages,'has_more'=>$more,'phase'=>$phase,'investor_count'=>User::whereIn('id',$this->investorQuery($s))->count(),'can_react'=>$this->canReact($u,$s),'can_write'=>$write,'can_circle'=>$write&&!$u->isAdmin(),'circles'=>$circles,'my_circle'=>!empty($circles)?DB::table('stage_circles')->where('project_stage_id',$s->id)->where('user_id',$u->id)->value('stage_option_id'):null,'helpful_received'=>$helpful,'socket'=>$socket];
  }
  public function notify(int $stage):void{
   if(config('broadcasting.default')!=='reverb')return;

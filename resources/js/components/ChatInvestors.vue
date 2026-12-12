@@ -1,21 +1,89 @@
 <script setup>
 import {ref,computed,onBeforeUnmount} from 'vue';
-import {Users,RefreshCw,ChevronDown,Trophy} from 'lucide-vue-next';
+import {Users,RefreshCw,ArrowDown,ArrowUp,ArrowUpDown} from 'lucide-vue-next';
 import {api,fa} from '../api';
-const props=defineProps({stageId:{type:Number,required:true}});const emit=defineEmits(['auth-error']);
-const open=ref(false),rows=ref([]),sort=ref('influence'),busy=ref(false),loaded=ref(false),error=ref(''),failed=ref(new Set());let serial=0,timer;
+import ChatDialog from './ChatDialog.vue';
+
+const props=defineProps({stageId:{type:Number,required:true},count:Number});
+const emit=defineEmits(['auth-error']);
+const open=ref(false),rows=ref([]),sort=ref('influence'),direction=ref('descending');
+const busy=ref(false),loaded=ref(false),error=ref(''),failed=ref(new Set());
+const columns=[{key:'influence',label:'اثرگذاری'},{key:'wins',label:'برنده‌ها'}];
 const labels={voter:'دارای حق رأی',observer:'تماشاگر',waiting:'منتظر شورا',inactive:'غیرفعال'};
-const sorted=computed(()=>[...rows.value].sort((a,b)=>sort.value==='wins'?(b.wins-a.wins||(b.influence??-1)-(a.influence??-1)||a.id-b.id):((b.influence??-1)-(a.influence??-1)||b.wins-a.wins||a.id-b.id)));
-async function load(){if(!open.value||busy.value)return;const token=++serial;busy.value=true;error.value='';try{const r=await api('/stages/'+props.stageId+'/chat/investors');if(token!==serial||!open.value)return;rows.value=r.investors||[];loaded.value=true;}catch(e){if(token!==serial)return;error.value=e.message;if([401,403].includes(e.status)){rows.value=[];loaded.value=false;emit('auth-error',e);}}finally{if(token===serial)busy.value=false;}}
-function toggle(){open.value=!open.value;clearInterval(timer);if(open.value){load();timer=setInterval(load,30000);}else{serial++;busy.value=false;}}
-onBeforeUnmount(()=>{serial++;clearInterval(timer);});
+let serial=0;
+const displayCount=computed(()=>props.count??(loaded.value?rows.value.length:null));
+const sorted=computed(()=>[...rows.value].sort((a,b)=>{
+ const left=a[sort.value],right=b[sort.value];
+ if(left==null||right==null)return left==null&&right==null?a.id-b.id:left==null?1:-1;
+ return (direction.value==='ascending'?1:-1)*(left-right)||a.id-b.id;
+}));
+function order(key){
+ direction.value=sort.value===key&&direction.value==='descending'?'ascending':'descending';
+ sort.value=key;
+}
+async function load(){
+ if(!open.value||busy.value)return;
+ const token=++serial;
+ busy.value=true;error.value='';
+ try{
+  const result=await api('/stages/'+props.stageId+'/chat/investors');
+  if(token!==serial)return;
+  rows.value=result.investors||[];loaded.value=true;
+ }catch(e){
+  if(token!==serial)return;
+  error.value=e.message;
+  if([401,403].includes(e.status)){rows.value=[];loaded.value=false;emit('auth-error',e);}
+ }finally{if(token===serial)busy.value=false;}
+}
+function show(){open.value=true;load();}
+function close(){open.value=false;serial++;busy.value=false;}
+onBeforeUnmount(()=>serial++);
 </script>
-<template><section class="chat-investors"><button type="button" class="chat-investors-toggle" :aria-expanded="open" @click="toggle"><Users :size="18"/><b>سرمایه‌گذاران بازی</b><small v-if="loaded">{{fa(rows.length)}} نفر</small><ChevronDown :size="17" :class="{rotated:open}"/></button>
- <div v-if="open" class="chat-investors-body"><div class="chat-investors-controls"><label>مرتب‌سازی<select v-model="sort" aria-label="مرتب‌سازی سرمایه‌گذاران"><option value="influence">میزان اثرگذاری</option><option value="wins">انتخاب‌های برنده</option></select></label><button type="button" class="icon-btn" :disabled="busy" aria-label="به‌روزرسانی سرمایه‌گذاران" @click="load"><RefreshCw :size="16"/></button></div>
- <p v-if="error" class="error-box" role="alert">{{error}}</p><small v-else-if="!loaded">در حال دریافت اعضا…</small><small v-else-if="!rows.length">هنوز سرمایه‌گذاری ثبت نشده است.</small>
- <div class="chat-investors-list" aria-label="لیست سرمایه‌گذاران"><article v-for="(m,i) in sorted" :key="m.id" class="chat-investor-row"><small class="investor-rank">{{fa(i+1)}}</small><span class="investor-avatar"><img v-if="m.avatar_url&&!failed.has(m.avatar_url)" :src="m.avatar_url" alt="" loading="lazy" decoding="async" @error="failed.add(m.avatar_url)"/><template v-else>{{(m.name||'ع').slice(0,1)}}</template></span><div class="investor-name"><b>{{m.name}} <small v-if="m.mine">· شما</small></b><small :data-status="m.status">{{labels[m.status]||'—'}}</small></div><div class="investor-value"><b>{{m.influence==null?'—':fa(m.influence)+'٪'}}</b><small>اثرگذاری</small></div><div class="investor-value"><b><Trophy :size="12"/> {{fa(m.wins)}}</b><small>انتخاب برنده</small></div></article></div>
- <small class="investors-note">اثرگذاری در شورای همین مرحله؛ انتخاب‌های برنده فقط از نتایج قطعی همین بازی شمرده می‌شوند.</small></div></section></template>
+
+<template>
+ <div class="chat-investors">
+  <button type="button" class="investor-trigger" aria-label="سرمایه‌گذاران بازی" title="سرمایه‌گذاران بازی" aria-haspopup="dialog" @click="show">
+   <Users :size="19" aria-hidden="true"/><b v-if="displayCount!=null">{{fa(displayCount)}}</b>
+  </button>
+  <ChatDialog v-if="open" title="سرمایه‌گذاران بازی" @close="close">
+   <p v-if="error" class="error-box" role="alert">{{error}} <button type="button" class="btn subtle" @click="load">تلاش دوباره</button></p>
+   <p v-else-if="!loaded" role="status">در حال دریافت فهرست…</p>
+   <p v-else-if="!rows.length">هنوز سرمایه‌گذاری ثبت نشده است.</p>
+   <div v-else class="chat-investors-list">
+    <table aria-label="لیست سرمایه‌گذاران">
+     <thead><tr><th scope="col">نام</th>
+      <th v-for="column in columns" :key="column.key" scope="col" :aria-sort="sort===column.key?direction:undefined">
+       <button type="button" :aria-label="'مرتب‌سازی بر اساس '+column.label" @click="order(column.key)">
+        {{column.label}} <component :is="sort!==column.key?ArrowUpDown:direction==='ascending'?ArrowUp:ArrowDown" :size="14" aria-hidden="true"/>
+       </button>
+      </th>
+     </tr></thead>
+     <tbody><tr v-for="member in sorted" :key="member.id" class="chat-investor-row">
+      <td><div class="investor-name">
+       <span class="investor-avatar"><img v-if="member.avatar_url&&!failed.has(member.avatar_url)" :src="member.avatar_url" alt="" loading="lazy" @error="failed.add(member.avatar_url)"/><template v-else>{{(member.name||'ع').slice(0,1)}}</template></span>
+       <span><b>{{member.name}} <small v-if="member.mine">· شما</small></b><small>{{labels[member.status]||'—'}}</small></span>
+      </div></td>
+      <td>{{member.influence==null?'—':fa(member.influence)+'٪'}}</td>
+      <td>{{fa(member.wins)}}</td>
+     </tr></tbody>
+    </table>
+   </div>
+  </ChatDialog>
+ </div>
+</template>
+
 <style scoped>
-.chat-investors{border:1px solid #ffffff16;border-radius:12px;background:#ffffff03;min-width:0}.chat-investors-toggle{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;color:#e7d19b;padding:10px 12px;font:inherit;font-size:13px;cursor:pointer;text-align:start;min-height:42px}.chat-investors-toggle small{margin-inline-start:auto;color:#bfc1ca;font-size:11px}.chat-investors-toggle svg:last-child{margin-inline-start:auto;transition:transform .2s}.chat-investors-toggle svg.rotated{transform:rotate(180deg)}.chat-investors-body{padding:8px 10px 12px;display:grid;gap:8px}.chat-investors-controls{display:flex;align-items:end;gap:6px}.chat-investors-controls label{flex:1;min-width:0;display:grid;gap:4px;font-size:11px;color:#c1c3cb}.chat-investors-controls select{width:100%;min-height:36px;font-size:12px}.chat-investors-list{max-height:280px;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:3px}.chat-investor-row{display:grid;grid-template-columns:16px 30px minmax(0,1fr) 50px 55px;align-items:center;gap:5px;padding:8px 3px;border-bottom:1px solid #ffffff0d}.investor-rank{color:#989ba8;text-align:center;font-size:10px}.investor-avatar{width:30px;height:30px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#d4b15b20;color:#efd28b;font-size:12px}.investor-avatar img{width:100%;height:100%;object-fit:cover}.investor-name,.investor-value{display:grid;gap:3px;min-width:0}.investor-name b{font-size:11px;overflow-wrap:anywhere;color:#e8e6df}.investor-name small,.investor-value small{font-size:9px;color:#bfc1ca}.investor-name small[data-status=voter]{color:#8fd4bc}.investor-value{text-align:center}.investor-value b{display:flex;justify-content:center;align-items:center;gap:3px;font-size:11px;color:#efd28b;white-space:nowrap}.investors-note{font-size:10px;line-height:1.7;color:#bfc1ca}
-@media(max-width:380px){.chat-investor-row{grid-template-columns:12px 26px minmax(0,1fr) 43px 48px;gap:4px}.investor-avatar{width:26px;height:26px}.chat-investors-body{padding:6px}.investor-value b{font-size:10px}}
+.investor-trigger{display:flex;align-items:center;justify-content:center;gap:6px;min-width:42px;min-height:42px;padding:0 9px;background:transparent;border:0;border-radius:10px;color:#efd28b;font:inherit;cursor:pointer}
+.investor-trigger:hover,.investor-trigger:focus-visible{background:#d4b15b20}
+.chat-investors-list{overflow:auto;max-height:62dvh}
+table{width:100%;border-collapse:collapse;font-size:12px;text-align:start}
+th,td{padding:8px 5px;border-bottom:1px solid #ffffff17;text-align:center}
+th{position:sticky;top:0;background:#20232d;color:#efd28b}
+th:first-child,td:first-child{text-align:start}
+th button{display:inline-flex;align-items:center;gap:3px;padding:5px 0;background:none;border:0;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
+.investor-name{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.investor-name small{display:block;color:#bfc1ca}
+.investor-name b small{display:inline}
+.investor-avatar{flex:none;width:28px;height:28px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#d4b15b20;color:#efd28b}
+.investor-avatar img{width:100%;height:100%;object-fit:cover}
 </style>
