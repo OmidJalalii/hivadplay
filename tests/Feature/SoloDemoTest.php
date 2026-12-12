@@ -1,7 +1,7 @@
 <?php
 namespace Tests\Feature;
 use App\Models\{User,GameProject,ProjectStage,MembershipPackage,AcademyLesson,GameInvestment};
-use App\Services\{AcademyService,MarketService,StageService,CouncilService,DemoLabService};
+use App\Services\{AcademyService,MarketService,StageService,CouncilService,DemoLabService,QuestionCouncil};
 use Database\Seeders\{DemoSeeder,SoloDemoSeeder};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +40,21 @@ class SoloDemoTest extends TestCase {
   $this->assertDatabaseCount('project_stages',7); // three baseline stages + four solo stages
   $this->assertSame(2000000,$market->personal($p,$u));
   $first=ProjectStage::where('game_project_id',$p->id)->where('position',3)->firstOrFail();$this->assertDatabaseHas('stage_memberships',['project_stage_id'=>$first->id,'user_id'=>$u->id,'status'=>'active','entry_amount'=>0]);$this->assertDatabaseMissing('council_ballots',['user_id'=>$u->id]);
+  $this->assertCount(3,QuestionCouncil::questions($first)->get());
+  $multi=QuestionCouncil::questions($first)->where('max_choices',2)->first();
+  $current=DB::table('stage_councils')->where('project_stage_id',$first->id)->first();
+  $votes=DB::table('question_ballots')->where('council_id',$current->id)->where('stage_question_id',$multi->id)->where('round',1);
+  $this->assertSame(7,(clone $votes)->count());
+  $this->assertTrue((clone $votes)->pluck('option_ids')->contains(fn($ids)=>count(json_decode($ids,true))===2));
+  $this->assertDatabaseMissing('question_ballots',['user_id'=>$u->id]);
+  $choices=QuestionCouncil::optionIds($first,$multi->id);
+  $council->voteQuestion($u,$first->id,$multi->id,array_slice($choices,0,2));
+  $replacement=array_slice($choices,1,2);
+  $council->voteQuestion($u,$first->id,$multi->id,$replacement);
+  $this->assertSame($replacement,QuestionCouncil::ballot($current,$multi->id,$u->id,1));
+  $this->getJson('/api/v1/stages/'.$first->id.'/council')
+   ->assertJsonPath('council.questions.1.vote_public',true)
+   ->assertJsonPath('council.questions.2.vote_public',false);
   $capitalTested=false;
   for($i=0;$i<30;$i++){
    $s=ProjectStage::where('game_project_id',$p->id)->whereNotIn('status',['scheduled','completed'])->orderBy('position')->first();
@@ -49,16 +64,19 @@ class SoloDemoTest extends TestCase {
    }
    if($s->status==='voting'){
     $c=DB::table('stage_councils')->where('project_stage_id',$s->id)->first();$phase=$council->phase($c);
-    if(in_array($phase,['discussion1','capital1','discussion2','capital2','locked_discussion','final_vote','runoff'],true)){
-     $option=$phase==='runoff'?json_decode($c->runoff_options,true)[0]:$s->options()->where('approved',true)->orderBy('id')->value('id');
-     $council->vote($u,$s->id,(int)$option);
+    if($council->canVotePhase($c,$phase)){
+     $round=$phase==='runoff'?2:1;
+     foreach(QuestionCouncil::questions($s)->get() as $question){
+      $options=QuestionCouncil::allowed($c,$s,$question->id,$round);
+      if($options)$council->voteQuestion($u,$s->id,$question->id,array_slice($options,0,$round===1?$question->max_choices:1));
+     }
      if(!$capitalTested&&$phase==='discussion1'&&$council->compact($c)){$council->request($u,$s->id,200000,(string)Str::uuid());$capitalTested=true;}
     }
    }
    $lab->advance($u);
   }
   $this->assertTrue($capitalTested);
-  $this->assertSame(4,DB::table('stage_messages')->whereIn('project_stage_id',ProjectStage::where('game_project_id',$p->id)->select('id'))->where('body','like','[پیام آزمایشی ربات]%')->count());
+  $this->assertSame(2,DB::table('stage_messages')->whereIn('project_stage_id',ProjectStage::where('game_project_id',$p->id)->select('id'))->where('body','like','[پیام آزمایشی ربات]%')->count());
   $this->assertDatabaseMissing('stage_messages',['user_id'=>$u->id]);
   $this->assertSame(4,ProjectStage::where('game_project_id',$p->id)->where('status','completed')->count());
   $this->assertSame(5,DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('state','published')->count());

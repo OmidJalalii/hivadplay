@@ -99,7 +99,14 @@ final class DemoLabService {
  private function botQuestionVotes(ProjectStage $s,$c,User $bot,int $i,CouncilService $council,int $round):void{
   foreach(QuestionCouncil::questions($s)->get() as $q){
    $ids=QuestionCouncil::allowed($c,$s,$q->id,$round);if(!$ids||QuestionCouncil::ballot($c,$q->id,$bot->id,$round))continue;
-   $council->voteQuestion($bot,$s->id,$q->id,[$ids[$i<5?0:min(1,count($ids)-1)]]);
+   $primary=$i<5?0:min(1,count($ids)-1);
+   $choices=[$ids[$primary]];
+   if($round===1&&$q->max_choices>1&&count($ids)>1&&$i!==6){
+    $secondary=($primary+1+($i%2))%count($ids);
+    if($secondary===$primary)$secondary=($primary+1)%count($ids);
+    $choices[]=$ids[$secondary];
+   }
+   $council->voteQuestion($bot,$s->id,$q->id,$choices);
   }
  }
  public function startDemoCouncil(User $admin,ProjectStage $s,CouncilService $council):void{
@@ -114,10 +121,58 @@ final class DemoLabService {
  }
  public function prepareDemoOptions(User $admin,ProjectStage $s,StageService $stages):void{
      abort_unless(self::enabled(true)&&$s->project->code===self::GAME&&$s->status==='preparation',403);
-     if($s->rules['decision']&&!QuestionCouncil::has($s)&&$s->options()->where('approved',true)->count()<2){
-      foreach([['گزینه اول','مسیر ساده و کلاسیک'],['گزینه دوم','مسیر تازه و خلاقانه'],['گزینه سوم','ترکیبی از دو مسیر']] as [$title,$desc])$stages->saveOption($admin,$s->id,null,['title'=>$title,'description'=>$desc,'cost'=>min(1000000,$s->rules['option_budget']),'approved'=>true]);
-     }
+  if(!$s->rules['decision'])return;
+  DB::transaction(function()use($admin,$s,$stages){
+   $project=GameProject::whereKey($s->game_project_id)->lockForUpdate()->firstOrFail();
+   $stage=ProjectStage::whereKey($s->id)->lockForUpdate()->firstOrFail();
+   if($project->paused||$stage->status!=='preparation'||QuestionCouncil::has($stage)||$stage->options()->exists())return;
+
+   $questions=$stage->position===3?[
+    ['فضای داستان بازی کدام باشد؟','یک ایده را انتخاب کنید.',1,1,'public',[
+     ['شهر نورانی','حل معما در محله‌های شهری با چراغ‌های جادویی.'],
+     ['کتابخانه پنهان','کشف رازهای یک کتابخانه با اتاق‌های متحرک.'],
+     ['جزیره مه‌آلود','پیدا کردن نشانه‌ها در جزیره‌ای با مسیرهای پنهان.'],
+    ]],
+    ['دو ویژگی برای نسخه اولیه','می‌توانید دو گزینه را بزنید و تا پایان مهلت انتخاب را عوض کنید.',2,2,'public',[
+     ['معمای روزانه','هر روز یک معمای کوتاه با امتیاز جداگانه.'],
+     ['همکاری دونفره','بازیکن‌ها با تقسیم نقش از مانع‌ها عبور می‌کنند.'],
+     ['راهنمای مرحله','راهنماهای کوتاه برای بازیکن تازه‌وارد.'],
+     ['مسابقه زمانی','مسیر کوتاه با ثبت بهترین زمان بازیکن.'],
+    ]],
+    ['پایان داستان چطور باشد؟','این سؤال محرمانه است.',1,1,'secret',[
+     ['پایان باز','بازیکن برای ادامه داستان سرنخ دریافت می‌کند.'],
+     ['پایان قطعی','سرنوشت شخصیت‌ها در همین نسخه روشن می‌شود.'],
+    ]],
+   ]:[
+    ['طرح گرافیکی بازی','یک طرح برای نمونهٔ اولیه انتخاب کنید.',1,1,'secret',[
+     ['نقاشی دوبعدی','پس‌زمینه‌های دستی و رنگ‌بندی گرم.'],
+     ['سه‌بعدی ساده','شکل‌های ساده با نورپردازی رنگی.'],
+     ['پیکسلی','ظاهر کم‌جزئیات با حرکت‌های خوانا.'],
+    ]],
+    ['اولویت‌های طراحی رابط','برای این سؤال تا دو انتخاب دارید و دو گزینه پذیرفته می‌شوند.',2,2,'secret',[
+     ['اندازه قابل‌تنظیم متن','متن خوانا روی موبایل و رایانه.'],
+     ['کنترل ساده','دکمه‌های بزرگ با راهنمای کوتاه.'],
+     ['نقشهٔ کوچک','نمایش موقعیت بازیکن هنگام حل معما.'],
+    ]],
+   ];
+   $winnerCount=array_sum(array_column($questions,3));
+   $cost=min(250000,intdiv((int)$stage->rules['option_budget'],$winnerCount));
+   foreach($questions as $index=>[$title,$description,$choices,$winners,$visibility,$options]){
+    $position=$index+1;
+    QuestionCouncil::save($admin,$stage->id,null,[
+     'title'=>$title,'description'=>$description,'position'=>$position,
+     'max_choices'=>$choices,'winner_count'=>$winners,'visibility'=>$visibility,
+    ]);
+    $questionId=QuestionCouncil::questions($stage)->where('position',$position)->value('id');
+    foreach($options as [$option,$explanation]){
+     $stages->saveOption($admin,$stage->id,null,[
+      'title'=>$option,'description'=>$explanation,'cost'=>$cost,'approved'=>true,'stage_question_id'=>$questionId,
+     ]);
+    }
+   }
+  });
  }
+
  private function openDemoStage(User $admin,ProjectStage $s,StageService $stages):void{
      $this->prepareDemoOptions($admin,$s,$stages);
      $s->update(['rest_until'=>now()->subSecond()]);$stages->open($admin,$s->id);
