@@ -7,7 +7,6 @@ import {requestKey} from '../market';
 import CouncilPanel from './CouncilPanel.vue';
 import OptionMedia from './OptionMedia.vue';
 import QuestionEditor from './QuestionEditor.vue';
-const questionFilter=ref(null);
 const props=defineProps({admin:{type:Boolean,default:false},production:Boolean,projectScope:Number,levelPage:Boolean,levelPosition:Number,planLockReason:String}),emit=defineEmits(['auth-error','edit-plan','open-level']);
 const projects=ref([]),projectId=ref(null),stageId=ref(null),busy=ref(false),error=ref(''),notice=ref(''),editing=ref(false),form=ref({}),ack=ref(false),report=ref(''),clock=ref(Date.now()),loaded=ref(false);
 const confirmRemoval=ref(null), activeMedia=ref(null), optionEditor=ref(null);
@@ -20,8 +19,8 @@ const levelRows=computed(()=>{const p=project.value;if(!p)return [];const actual
 const addLevelBlocked=computed(()=>props.planLockReason||(project.value?.stages?.some(stage=>stage.status!=='draft')?'مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نیازمند گردش کار جداگانه است.':'')||((project.value?.roadmap||[]).length>=30?'حداکثر ۳۰ سطح قابل تعریف است.':''));
 const labels={draft:'پیش‌نویس',scheduled:'در آینده',preparation:'استراحت و تدوین گزینه‌ها',admission:'دروازه ورود',awaiting_vote:'آماده موتور رأی‌گیری',awaiting_delivery:'در انتظار گزارش تولید',blocked:'متوقف؛ تعداد اعضا یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد',completed:'نتیجه تثبیت‌شده',voting:'شورای تصمیم‌گیری'};
 const defaults=()=>({title:'',description:'',image_url:'',video_url:'',cost:0,approved:false});
-function pick(p){questionFilter.value=null;projectId.value=p.id;stageId.value=p.stages.find(s=>!['scheduled','completed'].includes(s.status))?.id||p.stages[0]?.id||null;editing.value=false;confirmRemoval.value=null;activeMedia.value=null;ack.value=false;report.value='';key=requestKey();}
-function select(s){questionFilter.value=null;stageId.value=s.id;editing.value=false;confirmRemoval.value=null;activeMedia.value=null;ack.value=false;report.value='';key=requestKey();}
+function pick(p){projectId.value=p.id;stageId.value=p.stages.find(s=>!['scheduled','completed'].includes(s.status))?.id||p.stages[0]?.id||null;editing.value=false;confirmRemoval.value=null;activeMedia.value=null;ack.value=false;report.value='';key=requestKey();}
+function select(s){stageId.value=s.id;editing.value=false;confirmRemoval.value=null;activeMedia.value=null;ack.value=false;report.value='';key=requestKey();}
 async function load(){try{const r=await api((props.admin?'/admin/stages':props.production?'/production/stages':'/stages')+(props.projectScope?'?project_id='+props.projectScope:''));projects.value=props.projectScope?r.projects.filter(p=>p.id===props.projectScope):r.projects;loaded.value=true;if(props.admin&&props.projectScope){const p=projects.value.find(p=>p.id===props.projectScope);if(!p){error.value='پروژه در دسترس نیست.';return;}projectId.value=p.id;stageId.value=props.levelPage?p.stages.find(s=>Number(s.position)===props.levelPosition)?.id||null:null;return;}if(initialSelection&&props.admin){initialSelection=false;const q=new URLSearchParams(location.hash.split('?')[1]||'');const pid=q.get('project'),sid=q.get('stage');if(pid&&(!props.projectScope||String(props.projectScope)===pid)){const p=projects.value.find(x=>String(x.id)===pid);if(!p){error.value='پروژه در دسترس نیست.';return;}pick(p);if(sid){const s=p.stages.find(x=>String(x.id)===sid);if(!s){stageId.value=null;error.value='مرحله در این پروژه یافت نشد.';return;}select(s);}return;}}if(!project.value&&projects.value.length)pick(projects.value[0]);else if(project.value&&!stage.value)pick(project.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
 async function perform(fn,msg){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn();notice.value=msg;editing.value=false;ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 function action(name){const s=stage.value;const path='/admin/stages/'+s.id+'/'+name;return perform(()=>api(path,'POST',name==='deliver'?{report:report.value}:{}),'وضعیت مرحله ذخیره شد.');}
@@ -36,8 +35,10 @@ function prepareDrafts(){
  return perform(()=>api('/admin/stages/projects/'+projectId.value+'/drafts','POST',{}),'سؤال‌ها و گزینه‌های این سطح آمادهٔ ثبت هستند.');
 }
 function init(){return perform(()=>api('/admin/stages/projects/'+projectId.value+'/initialize','POST',{}),'مراحل مطابق نقشه راه ایجاد شدند.');}
-async function edit(o=null){
- form.value=o?{...o}:{...defaults(),stage_question_id:questionFilter.value||stage.value?.questions?.[0]?.id||null};
+const editingQuestion=ref(null);
+async function edit(o=null,questionId=null){
+ editingQuestion.value=questionId;
+ form.value=o?{...o}:{...defaults(),stage_question_id:questionId};
  editing.value=true;
  await nextTick();
  optionEditor.value?.querySelector('input')?.focus();
@@ -92,23 +93,23 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
  <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{remaining(stage.rest_until)}}</small></div></div>
  <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{remaining(stage.gate_close_at)}}</small></div></div>
  <div v-if="admin" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>
- <QuestionEditor v-if="(admin||production)&&stage.rules.decision" :key="stage.id" :stage="stage" :editable="admin&&canEditOptions" @updated="load" @select="id=>{questionFilter=id;editing=false;}" @auth-error="e=>emit('auth-error',e)"/>
- <div v-if="stage.questions?.length" class="form-grid"><label>نمایش گزینه‌های سؤال<select v-model="questionFilter"><option :value="null">همه سؤال‌ها</option><option v-for="q in stage.questions" :key="q.id" :value="q.id">{{q.title}}</option></select></label></div>
- <div class="panel-head"><div><h3>گزینه‌های مرحله</h3><p>{{canEditOptions?'گزینه‌ها و فایل‌هایشان را تا پیش از باز شدن مرحله آماده کنید.':'نمایش گزینه‌های ثبت‌شدهٔ این مرحله.'}}</p></div><button v-if="canEditOptions" class="btn subtle" @click="edit()"><Plus :size="18"/> افزودن گزینه</button></div>
- <div v-if="!stage.options.length" class="empty-state">هنوز گزینه‌ای برای نمایش وجود ندارد.</div>
- <form v-if="editing&&canEditOptions" ref="optionEditor" class="form-stack stage-form" @submit.prevent="save"><h4>{{form.id?'ویرایش گزینه':'گزینهٔ جدید'}}</h4><label v-if="stage.questions?.length">سؤال مربوط<select v-model="form.stage_question_id" required><option :value="null" disabled>انتخاب سؤال</option><option v-for="q in stage.questions" :key="q.id" :value="q.id">{{q.title}}</option></select></label><label>عنوان<input v-model="form.title" required maxlength="150"></label><label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label><label>مزیت<textarea v-model="form.advantages" maxlength="600"/></label>
+ <QuestionEditor :key="stage.id" :stage="stage" :managed="(admin||production)&&stage.rules.decision" :editable="admin&&canEditOptions" @updated="load" @auth-error="e=>emit('auth-error',e)">
+ <template #options="{question,options,allowCreate}">
+  <div class="panel-head"><div><h4>{{question?'گزینه‌های سؤال':stage.questions?.length?'گزینه‌های بدون سؤال':'گزینه‌های مرحله'}}</h4></div><button v-if="canEditOptions&&allowCreate" type="button" class="btn subtle" @click="edit(null,question?.id??null)"><Plus :size="18"/> افزودن گزینه</button></div>
+  <div v-if="!options.length&&!editing" class="empty-state">هنوز گزینه‌ای ثبت نشده است.</div>
+ <form v-if="editing&&canEditOptions&&editingQuestion===(question?.id??null)" ref="optionEditor" class="form-stack stage-form" @submit.prevent="save"><h4>{{form.id?'ویرایش گزینه':'گزینهٔ جدید'}}</h4><label v-if="form.id&&stage.questions?.length">انتقال به سؤال<select v-model="form.stage_question_id" required><option :value="null" disabled>انتخاب سؤال</option><option v-for="q in stage.questions" :key="q.id" :value="q.id">{{q.title}}</option></select></label><label>عنوان<input v-model="form.title" required maxlength="150"></label><label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label><label>مزیت<textarea v-model="form.advantages" maxlength="600"/></label>
  <label>چالش یا محدودیت<textarea v-model="form.drawbacks" maxlength="600"/></label>
  <label>زمان اجرا (دقیقه)<input type="number" v-model.number="form.estimate_minutes" min="1" max="5256000"></label>
  <label>پیچیدگی<select v-model="form.difficulty"><option value="">مشخص نشده</option><option value="low">کم</option><option value="medium">متوسط</option><option value="high">زیاد</option></select></label><label>هزینه (تومان)<input v-model.number="form.cost" type="number" min="0" step="1" required></label><label>تصویر HTTPS<input v-model="form.image_url" type="url" dir="ltr"></label><img v-if="/^https:\/\//i.test(form.image_url||'')" class="stage-link-preview" :src="form.image_url" alt="پیش‌نمایش تصویر گزینه"><label>ویدئو HTTPS<input v-model="form.video_url" type="url" dir="ltr"></label><label v-if="admin" class="toggle-row"><input v-model="form.approved" type="checkbox"> تأیید امکان‌سنجی فنی و مالی</label><div class="modal-actions"><button type="button" class="btn subtle" @click="editing=false">انصراف</button><button class="btn primary" :disabled="busy">ذخیره گزینه</button></div></form>
  <div class="stage-options">
-  <article v-for="o in stage.options.filter(o=>!questionFilter||Number(o.stage_question_id)===Number(questionFilter))" :key="o.id" :id="'stage-option-'+o.id" class="module-card">
+  <article v-for="o in options" :key="o.id" :id="'stage-option-'+o.id" class="module-card">
    <div v-if="o.image_url||canEditOption(o)" class="stage-option-cover"><img v-if="o.image_url" :src="o.image_url" :alt="o.title"><div v-else class="stage-option-cover-empty"><Gamepad2 :size="30"/><small>رسانه گزینه</small></div><button v-if="canEditOption(o)" type="button" class="stage-option-cover-edit" :disabled="busy" :aria-expanded="activeMedia===o.id" @click="activeMedia=activeMedia===o.id?null:o.id"><Pencil :size="16"/> عکس، ویدئو و فایل</button></div>
-   <small v-if="stage.questions?.length">{{stage.questions.find(q=>Number(q.id)===Number(o.stage_question_id))?.title||'بدون سؤال'}}</small><b>{{o.title}}</b><p class="justify">{{o.description}}</p>
+   <b>{{o.title}}</b><p class="justify">{{o.description}}</p>
    <small>هزینه برآوردی: {{fa(o.cost)}} تومان</small>
    <a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer" class="text-btn">ویدئو</a>
    <span v-if="admin" class="status-tag" :class="o.approved?'success':'inactive'">{{o.approved?'تأیید شده':'پیش‌نویس'}}</span>
    <div v-if="canEditOption(o)" class="inline-actions">
-    <button type="button" class="btn subtle" :disabled="busy" @click="edit(o)"><Pencil :size="16"/> ویرایش</button>
+    <button type="button" class="btn subtle" :disabled="busy" @click="edit(o,question?.id??null)"><Pencil :size="16"/> ویرایش</button>
     <button type="button" class="btn subtle" :disabled="busy" @click="confirmRemoval=o.id"><Trash2 :size="16"/> حذف گزینه</button>
    </div>
    <div v-if="confirmRemoval===o.id&&canEditOption(o)" class="hint">
@@ -122,6 +123,8 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
     :editable="activeMedia===o.id&&canEditOption(o)" @updated="load" @auth-error="e=>emit('auth-error',e)"/>
   </article>
  </div>
+ </template>
+ </QuestionEditor>
  <template v-if="admin"><button v-if="stage.status==='preparation'" class="btn primary" :disabled="busy||!restDone" @click="action('open')">انتشار و باز کردن دروازه</button><button v-if="stage.status==='admission'" class="btn primary" :disabled="busy||!gateDone" @click="action('close')">بستن ورود و بررسی تعداد اعضای لازم</button><form v-if="stage.status==='awaiting_delivery'" class="form-stack" @submit.prevent="action('deliver')"><label>گزارش خروجی مرحله<textarea required v-model="report" rows="4"></textarea></label><button class="btn primary" :disabled="busy">ثبت خروجی و شروع مرحله بعد</button></form></template>
  <template v-else-if="!production"><div v-if="stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> شما عضو فعال این مرحله هستید.</div><div v-else-if="stage.quote&&stage.status==='admission'&&!gateDone" class="stage-form"><div class="academy-metrics"><div><small>اعتبار افزایش مرحله قبل</small><strong>{{fa(stage.quote.previous_credit)}} تومان</strong></div><div><small>مراحل غیبت</small><strong>{{fa(stage.quote.missed)}}</strong></div><div><small>مشارکت لازم برای ورود</small><strong>{{fa(stage.quote.required)}} تومان</strong></div></div><p v-if="!stage.quote.allowed" class="hint">ورود دیرهنگام در این مرحله مجاز نیست.</p><template v-else><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و ثبت مشارکت آزمایشی را تأیید می‌کنم.</label><button class="btn primary" :disabled="!ack||busy" @click="join">ورود به مرحله <ArrowLeft :size="17"/></button></template></div><div v-else-if="stage.membership" class="hint"><Eye :size="18"/> مشاهده‌گر؛ مشارکت مالی قبلی شما محفوظ است.</div></template>
  <CouncilPanel v-if="!production&&['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" :key="stage.id" :stage="stage" :admin="admin" @updated="load" @auth-error="e=>emit('auth-error',e)"/><div v-if="stage.status==='blocked'" class="hint">تعداد اعضای فعال یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد. نتیجه‌ای ثبت نمی‌شود و مبالغ قبلی باقی می‌مانند. برای ادامه، مدیریت باید تصمیم بگیرد.</div><div v-if="stage.result?.report" class="hint justify">{{stage.result.report}}</div>

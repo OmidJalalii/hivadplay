@@ -799,15 +799,21 @@ test('admin opens project tools from the game and requests only that game report
 test('draft level list opens one editor, adds and removes a level without changing other levels',async({page})=>{
  const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
  const project={...sampleGames[1],funded:0,season_id:1,published:false,paused:false,roadmap:[{title:'ایده اولیه',days:4,description:'شرح اول'},{title:'طراحی اولیه',days:6,description:'شرح دوم'}]};
- const requests=[];
+ const requests=[],questions=[],options=[];
  const stages=()=>project.roadmap.map((plan,index)=>({
   id:1020+index,position:index+3,title:plan.title,description:plan.description,status:'draft',
-  rules:{decision:true,option_budget:0},options:[],questions:[],
+  rules:{decision:true,option_budget:0},options:index===0?options:[],questions:index===0?questions:[],
  }));
  await page.route('**/api/v1/**',r=>{
   const path=new URL(r.request().url()).pathname.replace('/api/v1','');
   if(path==='/admin/market/projects/102'&&r.request().method()==='PUT'){
    const body=r.request().postDataJSON();requests.push(body.roadmap);Object.assign(project,body);return r.fulfill({json:{project}});
+  }
+  if(path==='/admin/stages/1020/questions'&&r.request().method()==='POST'){
+   questions.push({...r.request().postDataJSON(),id:40+questions.length});return r.fulfill({json:{ok:true}});
+  }
+  if(path==='/admin/stages/1020/options'&&r.request().method()==='POST'){
+   const option={...r.request().postDataJSON(),id:50+options.length};options.push(option);return r.fulfill({json:{option}});
   }
   const data={'/me':{user},'/config':{demo:true},'/admin/market':{projects:[project],seasons:[]},'/admin/stages':{projects:[{...project,stages:stages()}]}};
   return r.fulfill({json:data[path]||{}});
@@ -825,12 +831,30 @@ test('draft level list opens one editor, adds and removes a level without changi
  await flow.getByRole('button',{name:'افزودن گفتگو'}).click();await flow.getByLabel('نمایش رأی').selectOption('public');await flow.getByLabel('مدت (ساعت)').first().fill('0');await flow.getByLabel('مدت (دقیقه)').first().fill('25');
  await page.getByRole('button',{name:'ذخیره و ورود به سطح',exact:true}).click();
  await expect(page).toHaveURL(/level=5/);
- await expect(page.getByRole('button',{name:'افزودن گزینه',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'افزودن گزینه',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'افزودن سؤال',exact:true})).toBeVisible();
  expect(requests.at(-1).at(-1).rules.decision_steps).toEqual([{kind:'discussion',minutes:25},{kind:'vote',hours:24,visibility:'public'}]);expect(requests.at(-1).at(-1).rules.council_hours).toBe(25);expect(requests.at(-1).at(-1).hours).toBe(5);
  await page.getByRole('button',{name:'حذف این سطح'}).click();await page.getByRole('button',{name:'تأیید حذف سطح'}).click();
  await expect(page.locator('.admin-level-row')).toHaveCount(2);expect(requests.at(-1).map(x=>x.title)).toEqual(['ایده اولیه','طراحی اصلاح‌شده']);await fit(page);
- await page.getByRole('button',{name:/ایده اولیه/}).click();await page.goBack();await expect(page.locator('.admin-level-list')).toBeVisible();
+ await page.getByRole('button',{name:/ایده اولیه/}).click();
+ for(const title of ['سبک گرافیک','امکانات بازی']){
+  await page.getByRole('button',{name:'افزودن سؤال',exact:true}).click();
+  await page.getByLabel('متن سؤال').fill(title);
+  await page.getByRole('button',{name:'ذخیره سؤال'}).click();
+  await expect(page.locator('.question-admin-row').filter({hasText:title})).toBeVisible();
+ }
+ const graphic=page.locator('.question-admin-row').filter({hasText:'سبک گرافیک'});
+ const features=page.locator('.question-admin-row').filter({hasText:'امکانات بازی'});
+ await features.getByRole('button',{name:'افزودن گزینه'}).click();
+ await features.getByLabel('عنوان',{exact:true}).fill('حالت دونفره');
+ await features.getByLabel('توضیحات',{exact:true}).fill('شرح گزینه');
+ await features.getByLabel('زمان اجرا (دقیقه)').fill('25');
+ await features.getByRole('button',{name:'ذخیره گزینه'}).click();
+ await expect(features.getByText('حالت دونفره',{exact:true})).toBeVisible();
+ await expect(graphic.getByText('حالت دونفره',{exact:true})).toHaveCount(0);
+ expect(options[0]).toMatchObject({stage_question_id:41,estimate_minutes:25});
+ await fit(page);
+ await page.goBack();await expect(page.locator('.admin-level-list')).toBeVisible();
 });
 
 test('image previews: game cover selection opens crop and previews the new file before saving',async({page})=>{

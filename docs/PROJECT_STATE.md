@@ -324,3 +324,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - فصل‌ها و بازی‌ها → سطح → افزودن یا ویرایش گزینه: enter زمان اجرا (دقیقه). Ballots and option presentations show the exact elapsed estimate in readable days, hours and minutes. Project ranges and final estimates sum exact minutes.
 - Additive migration backfills prior day values at 1,440 minutes per day. Legacy API day input still works. The custom decision-flow editor continues to configure discussion, optional capital and final vote separately.
 - Verification: npm run build, PHP syntax, direct mixed-minute estimate assertions and git diff --check. PhaseFourTest covers option save, clear and legacy input and PhaseFiveTest covers exact minute totals. Run these against hivadplay_v2_test. No deployment.
+
+### Options grouped under each question
+- فصل‌ها و بازی‌ها → سطح: create the question, then use افزودن گزینه in its card. New options inherit the parent question automatically. Edit an existing option to move it, including options left unassigned. The legacy vote is available in گزینه‌های رأی‌گیری ساده when the level has no questions.
+- Verified npm run build, git diff --check and Playwright 'draft level list' and 'admin opens project tools' with mocked APIs. No deployment.
