@@ -142,6 +142,12 @@ class PhaseThreeTest extends TestCase {
         $this->assertSame(15,$p->fresh()->roadmap[0]['rules']['council_hours']);$this->assertSame(5,$p->fresh()->roadmap[0]['hours']);
         $d['roadmap'][0]['rules']=$rules;$d['roadmap'][0]['hours']=0;$this->putJson($url,$d)->assertUnprocessable();
         $d['roadmap'][0]['hours']=36;$this->putJson($url,$d)->assertOk()->assertJsonPath('project.roadmap.0.hours',36)->assertJsonPath('project.roadmap.0.days',2);
+        $d['roadmap'][0]['rules']['decision_steps'][0]=['kind'=>'discussion','minutes'=>25];
+        $this->putJson($url,$d)->assertOk()
+            ->assertJsonPath('project.roadmap.0.rules.decision_steps.0.minutes',25)
+            ->assertJsonPath('project.roadmap.0.rules.council_hours',10);
+        $d['roadmap'][0]['rules']['decision_steps'][0]['minutes']=0;
+        $this->putJson($url,$d)->assertUnprocessable();
         $this->assertDatabaseHas('audit_logs',['actor_id'=>$a->id,'action'=>'market.admin_project']);
     }
 }

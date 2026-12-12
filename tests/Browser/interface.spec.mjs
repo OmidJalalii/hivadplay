@@ -117,10 +117,15 @@ test('mock member keeps the selected game after refresh; extra sections stay col
  await page.goto('/login#/admin-market');await expect(page.locator('.member-home')).toBeVisible();expect(err).toEqual([]);
 });
 test('mock market separates list and detail and shows risk before confirmation',async({page},info)=>{
- const err=errors(page);await mock(page,{verified:true});await page.goto('/login#/market');
+ const err=errors(page);await mock(page,{verified:true});
+ const estimated={...sampleGames[0],production_estimate:{min_minutes:36*1440,max_minutes:43*1440,levels:{}}};
+ await page.route(url=>url.pathname==='/api/v1/market',route=>route.fulfill({json:{market_access:true,demo:true,balances:{available_balance:5000000,gift_balance:5000000},seasons:[],projects:paginate([estimated,sampleGames[1]])}}));
+ await page.goto('/login#/market');
  await expect(page.locator('.game-card')).toHaveCount(2);
+ await expect(page.locator('.game-card').first()).toContainText('۳۶ روز تا ۴۳ روز');
  await page.locator('.game-card').first().getByRole('button',{name:'کشف این بازی'}).click();
  await expect(page.locator('.game-grid')).toHaveCount(0);await expect(page.locator('.market-detail')).toContainText('بدون تضمین درآمد');
+ await expect(page.locator('.market-detail')).toContainText('۳۶ روز تا ۴۳ روز');
  await shot(page,info,'market-detail-desktop');
  await page.getByRole('button',{name:'بازگشت به بازار'}).click();await expect(page.locator('.game-card')).toHaveCount(2);expect(err).toEqual([]);
 });
@@ -817,12 +822,12 @@ test('draft level list opens one editor, adds and removes a level without changi
  await page.getByLabel('مدت پیش‌بینی‌شده سطح (ساعت)').fill('5');await page.getByLabel('عنوان مرحله').fill('سطح تازه');await page.getByLabel('موضوع تصمیم یا خروجی').fill('شرح سطح تازه');
  const flow=page.locator('.level-flow-builder');await expect(flow.locator('.level-flow-step')).toHaveCount(2);
  await flow.getByRole('button',{name:'حذف گفتگو'}).click();await expect(flow.locator('.level-flow-step')).toHaveCount(1);
- await flow.getByRole('button',{name:'افزودن گفتگو'}).click();await flow.getByLabel('نمایش رأی').selectOption('public');await flow.getByLabel('مدت (ساعت)').first().fill('6');
+ await flow.getByRole('button',{name:'افزودن گفتگو'}).click();await flow.getByLabel('نمایش رأی').selectOption('public');await flow.getByLabel('مدت (ساعت)').first().fill('0');await flow.getByLabel('مدت (دقیقه)').first().fill('25');
  await page.getByRole('button',{name:'ذخیره و ورود به سطح',exact:true}).click();
  await expect(page).toHaveURL(/level=5/);
  await expect(page.getByRole('button',{name:'افزودن گزینه',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'افزودن سؤال',exact:true})).toBeVisible();
- expect(requests.at(-1).at(-1).rules.decision_steps).toEqual([{kind:'discussion',hours:6},{kind:'vote',hours:24,visibility:'public'}]);expect(requests.at(-1).at(-1).rules.council_hours).toBe(30);expect(requests.at(-1).at(-1).hours).toBe(5);
+ expect(requests.at(-1).at(-1).rules.decision_steps).toEqual([{kind:'discussion',minutes:25},{kind:'vote',hours:24,visibility:'public'}]);expect(requests.at(-1).at(-1).rules.council_hours).toBe(25);expect(requests.at(-1).at(-1).hours).toBe(5);
  await page.getByRole('button',{name:'حذف این سطح'}).click();await page.getByRole('button',{name:'تأیید حذف سطح'}).click();
  await expect(page.locator('.admin-level-row')).toHaveCount(2);expect(requests.at(-1).map(x=>x.title)).toEqual(['ایده اولیه','طراحی اصلاح‌شده']);await fit(page);
  await page.getByRole('button',{name:/ایده اولیه/}).click();await page.goBack();await expect(page.locator('.admin-level-list')).toBeVisible();

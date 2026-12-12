@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\{GameProject,ProjectStage};
-use App\Services\StageService;
+use App\Services\{StageService,ProductionEstimate};
 use Illuminate\Http\Request;
 class AdminStageController {
  public function index(Request $r,StageService $s){
@@ -13,6 +13,7 @@ class AdminStageController {
   if(!$r->user()->isAdmin())$games->where('published',true);
   return response()->json(['projects'=>$games->latest('id')->get()->map(fn($p)=>[
    'id'=>$p->id,'title'=>$p->title,'paused'=>$p->paused,'roadmap'=>$p->roadmap,
+   'production_estimate'=>app(ProductionEstimate::class)->forProject($p),
    'stages'=>ProjectStage::where('game_project_id',$p->id)->orderBy('position')->get()->map(fn($stage)=>$s->stageData($stage)),
   ])]);
  }

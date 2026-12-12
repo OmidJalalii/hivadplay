@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\{MarketSeason,GameProject,GameInvestment,AuditLog,ProjectStage};
-use App\Services\MarketService;
+use App\Services\{CouncilService,MarketService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB,Storage};
 use Illuminate\Support\Str;
@@ -74,18 +74,23 @@ class AdminMarketController {
             'roadmap.*.rules.option_budget'=>'required_with:roadmap.*.rules|integer|min:0|max:100000000000',
             'roadmap.*.rules.decision'=>'required_with:roadmap.*.rules|boolean','roadmap.*.rules.flow_mode'=>'sometimes|in:legacy,compact',
             'roadmap.*.rules.decision_steps'=>'sometimes|array|min:1|max:3',
-            'roadmap.*.rules.decision_steps.*'=>'required|array:kind,hours,visibility',
+            'roadmap.*.rules.decision_steps.*'=>'required|array:kind,hours,minutes,visibility',
             'roadmap.*.rules.decision_steps.*.kind'=>'required|in:discussion,capital,vote',
-            'roadmap.*.rules.decision_steps.*.hours'=>'required|integer|min:1|max:720',
+            'roadmap.*.rules.decision_steps.*.hours'=>'sometimes|integer|min:1|max:720',
+            'roadmap.*.rules.decision_steps.*.minutes'=>'sometimes|integer|min:1|max:43200',
             'roadmap.*.rules.decision_steps.*.visibility'=>'sometimes|in:secret,public',
             'opens_at'=>'required|date','closes_at'=>'required|date|after:opens_at','published'=>'required|boolean','paused'=>'required|boolean']);
         $removedPosition=$r->validate(['removed_level'=>'nullable|integer|min:3|max:32'])['removed_level']??null;
         if((int)$d['minimum']>intdiv((int)$d['capacity']*(int)$d['max_percent'],100))$this->fail('حداقل مشارکت از سقف مجاز هر عضو بیشتر است.');
         foreach($d['roadmap'] as &$plan){if(isset($plan['rules']['decision_steps'])){
             $rules=&$plan['rules'];$steps=array_values($rules['decision_steps']);$kinds=array_column($steps,'kind');$expected=array_values(array_intersect(['discussion','capital','vote'],$kinds));
-            if(!$rules['decision']||$kinds!==$expected||end($kinds)!=='vote'||!isset($steps[count($steps)-1]['visibility'])||array_sum(array_column($steps,'hours'))>720)$this->fail('روند سفارشی باید یک رأی نهایی و حداکثر یک گفتگو و یک نوبت افزایش قبل از آن، با زمان کل حداکثر ۷۲۰ ساعت داشته باشد.');
-            foreach($steps as &$step){$step['hours']=(int)$step['hours'];if($step['kind']!=='vote')unset($step['visibility']);}unset($step);
-            $rules['decision_steps']=$steps;$rules['flow_mode']='compact';$rules['council_hours']=array_sum(array_column($steps,'hours'));unset($rules);
+            foreach($steps as $step){
+                if(isset($step['hours'])===isset($step['minutes']))$this->fail('برای هر نوبت، مدت را به دقیقه یا ساعت مشخص کنید.');
+            }
+            $minutes=CouncilService::decisionMinutes($steps);
+            if(!$rules['decision']||$kinds!==$expected||end($kinds)!=='vote'||!isset($steps[count($steps)-1]['visibility'])||$minutes>43200)$this->fail('روند سفارشی باید یک رأی نهایی و حداکثر یک گفتگو و یک نوبت افزایش قبل از آن، با زمان کل حداکثر ۷۲۰ ساعت داشته باشد.');
+            foreach($steps as &$step){$unit=isset($step['minutes'])?'minutes':'hours';$step[$unit]=(int)$step[$unit];if($step['kind']!=='vote')unset($step['visibility']);}unset($step);
+            $rules['decision_steps']=$steps;$rules['flow_mode']='compact';$rules['council_hours']=(int)ceil($minutes/60);unset($rules);
         }}unset($plan);
         $d['roadmap']=array_values(array_map(function($x){$out=['title'=>$x['title'],'days'=>isset($x['hours'])?(int)ceil((int)$x['hours']/24):(int)$x['days'],'description'=>$x['description']];if(isset($x['hours']))$out['hours']=(int)$x['hours'];if(!empty($x['rules'])){$r=$x['rules'];foreach(['rest_hours','gate_hours','council_hours','entry_min','late_fee_per_stage','option_budget']as $k)$r[$k]=(int)$r[$k];foreach(['credit_previous','late_return','decision']as $k)$r[$k]=(bool)$r[$k];$out['rules']=$r;}return $out;},$d['roadmap']));
         if(array_sum(array_map(fn($x)=>(int)($x['rules']['option_budget']??0),$d['roadmap']))>(int)$d['capacity'])$this->fail('جمع سقف هزینه مراحل از ظرفیت کل بیشتر است.');

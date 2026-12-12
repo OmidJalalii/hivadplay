@@ -1,4 +1,5 @@
 <script setup>
+import {productionEstimate} from '../productionEstimate';
 import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue';
 import {Layers3,Clock3,LockKeyhole,CheckCircle2,Users,Plus,Pencil,ShieldCheck,ArrowLeft,RefreshCw,Gamepad2,Eye,Wallet,Trash2} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
@@ -24,6 +25,12 @@ function select(s){questionFilter.value=null;stageId.value=s.id;editing.value=fa
 async function load(){try{const r=await api((props.admin?'/admin/stages':props.production?'/production/stages':'/stages')+(props.projectScope?'?project_id='+props.projectScope:''));projects.value=props.projectScope?r.projects.filter(p=>p.id===props.projectScope):r.projects;loaded.value=true;if(props.admin&&props.projectScope){const p=projects.value.find(p=>p.id===props.projectScope);if(!p){error.value='پروژه در دسترس نیست.';return;}projectId.value=p.id;stageId.value=props.levelPage?p.stages.find(s=>Number(s.position)===props.levelPosition)?.id||null:null;return;}if(initialSelection&&props.admin){initialSelection=false;const q=new URLSearchParams(location.hash.split('?')[1]||'');const pid=q.get('project'),sid=q.get('stage');if(pid&&(!props.projectScope||String(props.projectScope)===pid)){const p=projects.value.find(x=>String(x.id)===pid);if(!p){error.value='پروژه در دسترس نیست.';return;}pick(p);if(sid){const s=p.stages.find(x=>String(x.id)===sid);if(!s){stageId.value=null;error.value='مرحله در این پروژه یافت نشد.';return;}select(s);}return;}}if(!project.value&&projects.value.length)pick(projects.value[0]);else if(project.value&&!stage.value)pick(project.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
 async function perform(fn,msg){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn();notice.value=msg;editing.value=false;ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 function action(name){const s=stage.value;const path='/admin/stages/'+s.id+'/'+name;return perform(()=>api(path,'POST',name==='deliver'?{report:report.value}:{}),'وضعیت مرحله ذخیره شد.');}
+const councilDuration=computed(()=>{
+ const rules=stage.value?.rules;
+ if(!rules)return '—';
+ const minutes=rules.decision_steps?.reduce((total,step)=>total+Number(step.minutes??step.hours*60),0)??rules.council_hours*60;
+ return productionEstimate({min_minutes:minutes,max_minutes:minutes});
+});
 const started=computed(()=>project.value?.stages.some(stage=>stage.status!=='draft'));
 function prepareDrafts(){
  return perform(()=>api('/admin/stages/projects/'+projectId.value+'/drafts','POST',{}),'سؤال‌ها و گزینه‌های این سطح آمادهٔ ثبت هستند.');
@@ -81,7 +88,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
   <button type="button" class="btn primary" :disabled="busy" @click="prepareDrafts">آماده‌سازی برای ثبت گزینه‌ها</button>
  </section>
  <section v-if="stage&&(!admin||!projectScope||levelPage)" class="panel stage-detail"><div class="panel-head"><div><h3>سطح {{fa(stage.position)}} · {{stage.title}}</h3><p>{{labels[stage.status]}}</p></div><span class="status-tag gold">{{labels[stage.status]}}</span></div><p class="justify">{{stage.description}}</p><p v-if="stage.status==='draft'" class="hint">می‌توانید سؤال، گزینه و فایل ثبت کنید. این سطح هنوز برای اعضا باز نشده است.</p>
- <div class="academy-metrics"><div><small>استراحت</small><strong>{{fa(stage.rules.rest_hours)}} ساعت</strong></div><div><small>دروازه ورود</small><strong>{{fa(stage.rules.gate_hours)}} ساعت</strong></div><div><small>زمان شورا</small><strong>{{fa(stage.rules.council_hours)}} ساعت</strong></div><div><small>حداقل ورود</small><strong>{{fa(stage.rules.entry_min)}} تومان</strong></div><div><small>سقف هزینه گزینه</small><strong>{{fa(stage.rules.option_budget)}} تومان</strong></div></div>
+ <div class="academy-metrics"><div><small>استراحت</small><strong>{{fa(stage.rules.rest_hours)}} ساعت</strong></div><div><small>دروازه ورود</small><strong>{{fa(stage.rules.gate_hours)}} ساعت</strong></div><div v-if="stage.rules.decision"><small>زمان شورا</small><strong>{{councilDuration}}</strong></div><div v-if="project.production_estimate?.levels?.[stage.position]"><small>برآورد اجرای سطح</small><strong>{{productionEstimate(project.production_estimate.levels[stage.position])}}</strong></div><div><small>حداقل ورود</small><strong>{{fa(stage.rules.entry_min)}} تومان</strong></div><div><small>سقف هزینه گزینه</small><strong>{{fa(stage.rules.option_budget)}} تومان</strong></div></div>
  <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{remaining(stage.rest_until)}}</small></div></div>
  <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{remaining(stage.gate_close_at)}}</small></div></div>
  <div v-if="admin" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>

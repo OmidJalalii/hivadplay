@@ -31,6 +31,7 @@ onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();if(previousFocus
        <div class="sos-label">گزینه {{fa(index+1)}} از {{fa(count)}}</div>
        <h2 id="option-show-title">{{option.title}}</h2>
        <p v-if="option.description" class="sos-description">{{option.description}}</p>
+       <small v-if="option.estimate_days">زمان اجرا {{fa(option.estimate_days)}} روز</small>
        <img v-if="option.image_url" class="sos-cover" :src="option.image_url" :alt="option.title"/>
        <OptionMedia v-if="option.media?.length" :key="option.id" :option="option" :stage-id="stage.id"/>
        <a v-if="option.video_url" :href="option.video_url" class="btn subtle" target="_blank" rel="noopener noreferrer">ویدئوی معرفی</a>

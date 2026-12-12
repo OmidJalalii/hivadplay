@@ -33,8 +33,11 @@ final class CouncilService {
   $i=['discussion1'=>0,'capital1'=>1,'discussion2'=>2,'capital2'=>3,'locked_discussion'=>4,'final_vote'=>5][$phase]??null;
   return $phase==='runoff'?Carbon::parse($c->runoff_ends_at):($i!==null?$this->dates($c)[$i]:null);
  }
+ public static function decisionMinutes(array $steps):int{
+  return array_sum(array_map(fn($step)=>(int)($step['minutes']??$step['hours']*60),$steps));
+ }
  private function dates($c):array{$start=Carbon::parse($c->starts_at);$seconds=(int)$start->diffInSeconds(Carbon::parse($c->ends_at));$steps=$this->customSteps($c);
-  if($steps){$hours=array_sum(array_column($steps,'hours'));$elapsed=0;$ends=[];foreach($steps as $step){$elapsed+=$step['hours'];$ends[$step['kind']]=$start->copy()->addSeconds((int)floor($seconds*$elapsed/$hours));}$a=$ends['discussion']??$start;$b=$ends['capital']??$a;return [$a,$b,$b,$b,$b,Carbon::parse($c->ends_at)];}
+  if($steps){$minutes=self::decisionMinutes($steps);$elapsed=0;$ends=[];foreach($steps as $step){$elapsed+=self::decisionMinutes([$step]);$ends[$step['kind']]=$start->copy()->addSeconds((int)floor($seconds*$elapsed/$minutes));}$a=$ends['discussion']??$start;$b=$ends['capital']??$a;return [$a,$b,$b,$b,$b,Carbon::parse($c->ends_at)];}
   return array_map(fn($h)=>$start->copy()->addSeconds((int)floor($seconds*$h/96)),$this->compact($c)?[48,48,48,48,48,96]:[24,36,48,60,84,96]);}
  public function phase($c):string{
   if($c->status==='runoff')return now()->lt(Carbon::parse($c->runoff_ends_at))?'runoff':'runoff_due';
@@ -50,7 +53,9 @@ final class CouncilService {
   $eligible=User::whereIn('id',$ids)->orderBy('id')->lockForUpdate()->get()->filter(fn($x)=>$this->market->access($x));$weights=$stakes->only($eligible->pluck('id')->all())->filter(fn($n)=>$n>0);
   if($weights->count()<7||$weights->max()*100>$weights->sum()*$p->max_percent||$s->options()->where('approved',true)->count()<2)$this->fail('حد نصاب، تمرکز یا گزینه‌های شورا معتبر نیست.');
   QuestionCouncil::validateReady($s);
-  $start=now();$end=$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?$start->copy()->addMinutes(8):$start->copy()->addHours((int)$s->rules['council_hours']);$cid=$this->t('stage_councils')->insertGetId(['project_stage_id'=>$s->id,'starts_at'=>$start,'ends_at'=>$end,'status'=>'running','flow_mode'=>($s->rules['flow_mode']??'legacy')==='compact'?'compact':'legacy','created_at'=>$start,'updated_at'=>$start]);
+  $steps=$s->rules['decision_steps']??[];
+  $minutes=$steps?self::decisionMinutes($steps):(int)$s->rules['council_hours']*60;
+  $start=now();$end=$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?$start->copy()->addMinutes(8):$start->copy()->addMinutes($minutes);$cid=$this->t('stage_councils')->insertGetId(['project_stage_id'=>$s->id,'starts_at'=>$start,'ends_at'=>$end,'status'=>'running','flow_mode'=>($s->rules['flow_mode']??'legacy')==='compact'?'compact':'legacy','created_at'=>$start,'updated_at'=>$start]);
   foreach($weights as $uid=>$n)$this->t('council_seats')->insert(['council_id'=>$cid,'user_id'=>$uid,'stake'=>$n]);$s->update(['status'=>'voting','council_close_at'=>$end]);$this->audit($u,'started',$s);return $cid;
  });}
  public function vote(User $u,int $id,int $option){abort_unless($this->market->demo(),403);return $this->withStage($id,function($p,$s,$c)use($u,$option){

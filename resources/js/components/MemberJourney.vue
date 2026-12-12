@@ -1,4 +1,5 @@
 <script setup>
+import {productionEstimate} from '../productionEstimate';
 import Playtest from './Playtest.vue';
 import {ref,computed,onMounted,onBeforeUnmount,watch,nextTick} from 'vue';
 import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
@@ -103,6 +104,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
     <div class="hp-emblem"><Gamepad2 :size="32"/></div>
     <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
     <dl class="game-summary-stats">
+      <div v-if="project.production_estimate"><dt>برآورد زمان ساخت</dt><dd>{{productionEstimate(project.production_estimate)}}</dd></div>
       <div><dt>مشارکت شما</dt><dd>{{project.journey?.own_amount!=null?fa(project.journey.own_amount)+' تومان':'—'}}</dd></div>
       <div><dt>درصد مشارکت <ContextHelp tip-key="participation-ratio" title="درصد مشارکت یعنی چه؟">این عدد نسبت مبلغ شما به کل مبالغ ثبت‌شده است؛ نه درصد مالکیت، وزن رأی یا سود قطعی.</ContextHelp></dt><dd>{{project.journey?.own_ratio!=null?fa(project.journey.own_ratio)+'٪':'—'}}</dd></div>
       <div><dt>وضعیت شما</dt><dd>{{memberState}}</dd></div>

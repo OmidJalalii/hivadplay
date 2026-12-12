@@ -40,6 +40,7 @@ final class MarketService {
         $own=$u?$this->personal($p,$u):0;
         $max=intdiv($p->capacity*$p->max_percent,100);
         return array_merge($p->toArray(),['funded'=>$funded,'remaining'=>max(0,$p->capacity-$funded),'status'=>$this->status($p,$funded),
+            'production_estimate'=>app(ProductionEstimate::class)->forProject($p),
             'personal_amount'=>$own,'personal_limit_remaining'=>max(0,$max-$own),'solo_demo'=>$u&&DemoLabService::visible($u)&&$p->code===DemoLabService::GAME,
             'funded_percent'=>round(100*$funded/max(1,$p->capacity),1),
             'personal_percent_of_funded'=>$funded>0?round(100*$own/$funded,2):0,
