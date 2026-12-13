@@ -24,6 +24,11 @@ export function roadmapSteps(project,currentStage){
  });
 }
 
+export function automaticStageEntry(stage){
+ return Number(stage?.position)===3&&Number(stage?.rules?.entry_min)===0
+  ||stage?.rules?.flow_mode==='compact'&&stage?.quote?.allowed&&stage.quote.required===0;
+}
+
 export function gameMission(project,stage,now=Date.now()){
  const j=project?.journey;
  const future=d=>!!d&&Number.isFinite(Date.parse(d))&&Date.parse(d)>now;
@@ -49,12 +54,27 @@ export function gameMission(project,stage,now=Date.now()){
  switch(stage.status){
   case 'preparation':return out(future(stage.rest_until)?'زمان استراحت و انتظار':'در حال آماده‌سازی مرحله',name+'؛ تیم در حال آماده‌کردن مسیر است.',future(stage.rest_until)?'تیم باید آماده‌سازی را تمام کند و مدیر گزینه‌ها را تأیید کند.':'پس از تأیید گزینه‌ها، ورود در زمان مقرر باز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن ورود به مرحله',{deadline:future(stage.rest_until)?stage.rest_until:null,deadlineKind:'preparation'});
   case 'admission':
-   if(!future(stage.gate_close_at))return out('مهلت ورود تمام شده است',name,'شرایط اعضا و مبالغ مشارکت بررسی می‌شود.','فعلاً کاری لازم نیست انجام دهید.','آغاز شورا یا اعلام وضعیت مرحله');
-   if(active)return out('ورود شما تأیید شد',name,'پس از پایان مهلت، شرایط اعضا خودکار بررسی می‌شود.','ورود شما ثبت شده؛ اقدامی لازم نیست.','آغاز شورا یا اجرای مرحله',{deadline:stage.gate_close_at,deadlineKind:'admission',tone:'success'});
-   if(Number(stage.position)===3&&Number(stage.rules?.entry_min)===0||stage.rules?.flow_mode==='compact'&&stage.quote?.allowed&&stage.quote?.required===0)return out('ورود خودکار',name,'شرایط عضویت در حال بررسی است.','نیازی به تأیید شما نیست.','آغاز شورا',{deadline:stage.gate_close_at,deadlineKind:'admission'});
-   if(allowed&&stage.quote?.allowed)return out('ورود به مرحله باز است',name,'اعضا تا پایان مهلت تصمیم می‌گیرند وارد این مرحله شوند یا نه.','در صورت تمایل شرایط ورود را بررسی و تأیید کنید.','بررسی ورود شما',{deadline:stage.gate_close_at,deadlineKind:'admission',tone:'action',target:'entry',cta:'بررسی شرایط ورود'});
-   return out('در حال مشاهده مرحله',name,'پایان ورود و بررسی شرایط.','ورود برای حساب شما در شرایط فعلی فعال نیست.','مشاهده وضعیت بعدی',{deadline:stage.gate_close_at,deadlineKind:'admission'});
-  case 'awaiting_vote':return out('رأی‌گیری هنوز شروع نشده است',name,'با آماده بودن شرایط، رأی‌گیری خودکار آغاز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن رأی‌گیری');
+  case 'awaiting_vote':{
+   const progress=stage.admission_progress;
+   const open=stage.status==='admission'&&future(stage.gate_close_at);
+   const decision=stage.rules?.decision!==false;
+   const step=decision?'شورا':'اجرای مرحله';
+   const count=progress?new Intl.NumberFormat('fa-IR').format(progress.qualified):null;
+   const required=progress?new Intl.NumberFormat('fa-IR').format(progress.required):null;
+   const quorum=progress&&progress.qualified<progress.required
+    ? 'تا این لحظه '+count+' نفر واجد شرایط وارد شده‌اند. حداقل '+required+' نفر لازم است.'
+    : progress&&!progress.distribution_ok?'شرط سهم مشارکت اعضا هنوز برقرار نیست.':'';
+   const waiting=open?'فرصت ورود اعضا هنوز باز است.'+(quorum?' '+quorum:progress?' اعضای لازم برای ادامه وارد شده‌اند.':'')
+    :quorum||'مهلت ورود تمام شده و سامانه در حال آماده‌کردن گام بعدی است.';
+   const next='با بسته‌شدن ورود و تکمیل شرایط، '+step+' خودکار شروع می‌شود.';
+   const timer=open?{deadline:stage.gate_close_at,deadlineKind:'admission'}:{};
+   if(active)return out(open?'منتظر پایان ورود اعضا هستیم':'منتظر شروع '+step,name,waiting,'ورود شما ثبت شده است. فعلاً کاری لازم نیست.',next,{...timer,tone:'success'});
+   if(allowed&&automaticStageEntry(stage))return out(open?'ورود شما هنوز ثبت نشده است':'مهلت ورود تمام شده است',name,
+    (open?'سامانه ورود رایگان شما را خودکار بررسی می‌کند. ':'')+waiting,'نیازی به پرداخت یا تأیید دستی ندارید.',next,timer);
+   if(open&&allowed&&stage.quote?.allowed)return out('ورود به مرحله باز است',name,waiting,'برای شرکت، شرایط ورود را بررسی و تأیید کنید.',next,{...timer,tone:'action',target:'entry',cta:'بررسی شرایط ورود'});
+   return out(open?'در حال مشاهدهٔ مرحله':'مهلت ورود تمام شده است',name,waiting,
+    !j.member_access?'صلاحیت حساب برای ورود به این مرحله فعال نیست.':'در حال حاضر امکان ثبت ورود برای حساب شما وجود ندارد.',next,timer);
+  }
   case 'voting':{
    const c=j.council;if(!c)return out('شورای بازی در جریان است',name,'دریافت وضعیت شورای ثبت‌شده.','اگر دسترسی شورا ندارید، مسیر بازی را دنبال کنید.','اعلام نتیجه شورا');
    const labels={discussion1:Number(stage.position)===3?'معارفه و انتخاب اولیه':'گفت‌وگو و انتخاب اولیه',capital1:'بررسی و رأی · پنجره اول',discussion2:'گفت‌وگو و بررسی دوباره',capital2:'بررسی و رأی · پنجره دوم',locked_discussion:'گفت‌وگوی نهایی',final_vote:'رأی نهایی محرمانه',runoff:'دور دوم رأی‌گیری'};
@@ -106,7 +126,7 @@ export function missionTimer(mission,now=Date.now()){
  const copy={
   market:['تا پایان مهلت ثبت مشارکت','اعضا تا این زمان فرصت دارند در بازی مشارکت کنند؛ اگر ظرفیت زودتر پر شود، مهلت زودتر تمام می‌شود.','پس از پایان مهلت دوباره وضعیت بازی را ببینید. ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود.'],
   preparation:['تا پایان زمان آماده‌سازی این مرحله','این زمان مربوط به آماده‌سازی تیم است، نه آغاز قطعی مرحله بعد.','پس از این زمان وضعیت مرحله را بررسی کنید؛ باز شدن ورود به تأیید مدیر بستگی دارد.'],
-  admission:['تا پایان مهلت ورود به این مرحله','اعضا فقط تا پایان این مهلت می‌توانند ورود خود به مرحله را ثبت کنند.','بعد از پایان مهلت، شرایط به‌صورت خودکار بررسی می‌شود. برای دیدن نتیجه دوباره سر بزنید.'],
+  admission:['تا پایان مهلت ورود به این مرحله','اعضا فقط تا پایان این مهلت می‌توانند ورود خود به مرحله را ثبت کنند.','بعد از بسته‌شدن ورود، سامانه تعداد و سهم مشارکت اعضا را بررسی می‌کند. وضعیت در همین صفحه خودکار به‌روز می‌شود.'],
   discussion1:['تا پایان معارفه و انتخاب اولیه','این مهلت مربوط به نوبت فعلی شورا است، نه نتیجه نهایی بازی.','پس از پایان این نوبت وضعیت شورا را بررسی کنید.'],
   capital1:['تا پایان نوبت اول افزایش اختیاری مشارکت','در این نوبت، درخواست افزایش مبلغ اختیاری است.','پس از پایان مهلت، وضعیت درخواست‌ها و گام بعد شورا را بررسی کنید.'],
   discussion2:['تا پایان نوبت دوم گفت‌وگو و رأی','این مهلت مربوط به نوبت فعلی شورا است.','پس از پایان این نوبت وضعیت شورا را بررسی کنید.'],

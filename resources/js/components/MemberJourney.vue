@@ -5,7 +5,7 @@ import {ref,computed,onMounted,onBeforeUnmount,watch,nextTick} from 'vue';
 import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
 import {api,fa} from '../api';
 import {requestKey} from '../market';
-import {takeRequestedProject,gameMission,journeySections,journeyLevels} from '../memberJourney';
+import {automaticStageEntry,takeRequestedProject,gameMission,journeySections,journeyLevels} from '../memberJourney';
 import CouncilPanel from './CouncilPanel.vue';
 import StageOptionPresentation from './StageOptionPresentation.vue';
 import GameMission from './GameMission.vue';
@@ -36,7 +36,8 @@ watch([presentationKey,tab],([key,t])=>{if(presentation.value&&presentation.valu
 const mobileQuery=window.matchMedia('(max-width: 1000px)'),mobile=ref(mobileQuery.matches);
 function syncMobile(){mobile.value=mobileQuery.matches;}
 const chatVisible=computed(()=>chatFocus.value||(!allDone.value&&!mobile.value&&tab.value==='mission'));
-const firstFree=computed(()=>Number(stage.value?.position)===3&&Number(stage.value?.rules?.entry_min)===0||stage.value?.rules?.flow_mode==='compact'&&stage.value?.quote?.allowed&&stage.value?.quote?.required===0);
+const firstFree=computed(()=>automaticStageEntry(stage.value));
+
 const chatTitle=computed(()=>Number(chatStage.value?.position)===3&&(['admission','awaiting_vote'].includes(chatStage.value?.status)||project.value?.journey?.council?.phase==='discussion1')?'معارفه':'گفتگوی اعضا');
 watch(()=>project.value?.id,()=>{tab.value='mission';});
 watch(finished,done=>{if(done)tab.value='mission';});
@@ -142,7 +143,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <template v-if="stage">
     <section v-if="stage.status==='admission'" id="game-entry" tabindex="-1" class="panel hp-current"><h2>شرکت در این مرحله</h2>
     <div v-if="stage.status==='admission'&&stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> {{firstFree?'ورود خودکار شما ثبت شد.':'ورود شما ثبت شد.'}}</div>
-    <div v-else-if="firstFree" class="hint"><Clock3 :size="18"/> در انتظار بررسی خودکار شرایط ورود.</div>
+    <div v-else-if="firstFree" class="hint"><Clock3 :size="18"/> {{mission.you}}</div>
     <form v-else-if="canJoin" class="form-stack hp-entry" @submit.prevent="join"><h3>شرایط ورود</h3><strong class="hp-money">{{stage.quote.required?fa(stage.quote.required)+' تومان':'بدون مشارکت اضافه'}}</strong><details><summary>جزئیات محاسبه مبلغ</summary><p>اعتبار قبلی: {{fa(stage.quote.previous_credit)}} تومان · تعداد مرحله‌هایی که شرکت نکرده‌اید: {{fa(stage.quote.missed)}}</p></details><p class="hp-note">شرکت در این مرحله اختیاری است. اگر شرکت نکنید، می‌توانید وضعیت آن را ببینید ولی حق رأی ندارید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و آزمایشی بودن مبلغ را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack">تأیید ورود <ArrowLeft :size="18"/></button></form>
     <div v-else-if="stage.status==='admission'" class="hint"><Eye :size="18"/> {{mission.you}} مشارکت قبلی محفوظ می‌ماند.</div>
     <p v-else-if="stage.status!=='voting'" class="hint">{{mission.you}}</p>

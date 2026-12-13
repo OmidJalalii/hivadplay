@@ -151,7 +151,7 @@ final class StageService {
   foreach($this->activeOwners($owners) as $uid){
    $m=$s->memberships()->where('user_id',$uid)->first();
    if($compact){$quote=$this->entryQuote($s,User::findOrFail($uid));if(!$quote['allowed']||$quote['required']!==0)continue;}
-   if($m&&$m->status!=='active'){$m->update(['status'=>'active','entry_amount'=>0,'joined_at'=>now()]);$this->audit($admin,$compact?'free_stage_auto_joined':'first_stage_auto_joined',$s,['user_id'=>$uid,'amount'=>0]);}
+   if(!$m||$m->status!=='active'){$s->memberships()->updateOrCreate(['user_id'=>$uid],['status'=>'active','entry_amount'=>0,'joined_at'=>now()]);$this->audit($admin,$compact?'free_stage_auto_joined':'first_stage_auto_joined',$s,['user_id'=>$uid,'amount'=>0]);}
   }
  }
  public function autoEnrollFirst(User $admin,int $id):void{
@@ -218,6 +218,17 @@ final class StageService {
   $out['options']=$out['options']->map(function($o)use($s,$media){$data=$o->toArray();$data['media']=$media->get($o->id,collect())->map(fn($m)=>['id'=>$m->id,'name'=>$m->name,'kind'=>$m->kind,'url'=>'/api/v1/stages/'.$s->id.'/options/'.$o->id.'/media/'.$m->id])->values();return $data;});
   if($admin){$out['active_count']=$s->memberships()->where('status','active')->count();$out['observer_count']=$s->memberships()->where('status','observer')->count();}
   else{$out['membership']=$m;$out['quote']=$m&&$s->status==='admission'?$this->entryQuote($s,$u):null;}
+  if(!$admin&&in_array($s->status,['admission','awaiting_vote'],true)){
+   $owners=$this->owners($s->project->investments()->where('status','committed')->get(['user_id','amount']));
+   $active=$s->memberships()->where('status','active')->pluck('user_id');
+   $qualified=$this->activeOwners($owners)->intersect($active);
+   $amounts=$owners->only($qualified->all());
+   $out['admission_progress']=[
+    'qualified'=>$qualified->count(),
+    'required'=>7,
+    'distribution_ok'=>$amounts->isNotEmpty()&&$amounts->max()*100<=$amounts->sum()*$s->project->max_percent,
+   ];
+  }
   return $out;
  }
 }

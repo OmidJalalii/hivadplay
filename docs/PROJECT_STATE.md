@@ -436,3 +436,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Option cards always show the admin edit action. If the gate has opened, clicking it presents a confirmation dialog before opening the option editor dialog. Verified npm run build and git diff --check.
 
 - Discovery roadmap hides all time values in rows and expanded stage details. The overall game build estimate remains in the game profile. Verified npm run build and git diff --check.
+
+- Member missions distinguish the individual's admission from the shared waiting period, show qualified entrant counts and unmet distribution when relevant, and explain the next transition. Free auto-enrollment also creates a missing eligible membership record. Verified npm run build, git diff --check, and Node mission-state checks. Browser and PHP execution were unavailable.
