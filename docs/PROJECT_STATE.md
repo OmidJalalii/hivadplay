@@ -417,3 +417,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Game and season settings require explicit administrator confirmation when participation already exists. The existing admin audit records the confirmation. Historical investments and their terms snapshots remain intact.
 - Level settings remain editable before that level opens, including preparation in an initialized roadmap. The service updates the unopened runtime stage and shifts its rest deadline if the configured rest time changes. An initialized roadmap retains its stage count.
 - Verified npm run build and git diff --check. PHP runtime and browser execution were unavailable.
+
+### Discovery roadmap and image zoom
+- The discovery game details show a vertical roadmap with estimated duration visible and per-step requirements expandable.
+- Content images in game covers, options, file previews, reports, releases, playtest feedback and the landing page open a shared keyboard-operable zoom viewer.
+- Verified npm run build and git diff --check. Browser UI was not exercised.

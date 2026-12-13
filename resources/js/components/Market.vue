@@ -1,7 +1,7 @@
 <script setup>
-import {productionEstimate} from '../productionEstimate';
+import {formatDuration,productionEstimate} from '../productionEstimate';
 import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue';
-import {Store,Wallet,Clock3,ArrowLeft,ArrowRight,ShieldCheck,LockKeyhole,Gamepad2,Info,CheckCircle2,RefreshCw,Target,Users,Layers3} from 'lucide-vue-next';
+import {Store,Wallet,Clock3,ArrowLeft,ArrowRight,ShieldCheck,LockKeyhole,Gamepad2,Info,CheckCircle2,ChevronDown,RefreshCw,Target,Users,Layers3} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey,riskLabels,marketStatuses} from '../market';
 import GameCover from './GameCover.vue';
@@ -51,7 +51,36 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
    <div class="hint justify"><ShieldCheck :size="18"/> {{game.risk_notes}}</div>
    <section v-if="launch?.checks" class="hp-tools"><h3>{{launch.ready?'شرایط شروع فراهم است':'پیش‌نیازهای شروع ساخت'}}</h3>
    <div class="launch-gates"><span v-for="(met,k) in launch.checks" :key="k" :class="{met}">{{met?'✓':'○'}} {{gates[k]}} <b v-if="k==='members'">{{fa(launch.eligible_members)}} از {{fa(launch.required_members)}}</b><b v-if="k==='funding'&&!met">{{fa(Math.max(0,launch.funding_floor-launch.funded))}} تومان مانده</b></span></div></section>
-   <details class="market-roadmap-details"><summary>مسیر ساخت و شرایط مراحل</summary><div class="project-roadmap"><div v-for="(s,i) in game.roadmap" :key="i" class="roadmap-node"><span>{{fa(i+3)}}</span><div><b>{{s.title}}</b><small>{{game.production_estimate?.levels?.[i+3]?productionEstimate(game.production_estimate.levels[i+3]):fa(s.hours??Number(s.days)*24)+' ساعت'}} · {{s.description}}</small><small v-if="s.rules">استراحت {{fa(s.rules.rest_hours)}} ساعت · دروازه {{fa(s.rules.gate_hours)}} ساعت · حداقل ورود {{fa(s.rules.entry_min)}} تومان</small><small v-if="s.rules">{{s.rules.late_return?'ورود مجدد مجاز است؛ مبلغ اضافه برای هر مرحله از دست‌رفته '+fa(s.rules.late_fee_per_stage)+' تومان':'اگر مرحله‌ای را از دست بدهید، ورود مجدد مجاز نیست'}} · {{s.rules.credit_previous?'کسر افزایش قبلی':'افزایش مبلغ قبلی از مبلغ ورود کم نمی‌شود'}} · {{s.rules.decision?'شورا '+fa(s.rules.council_hours)+' ساعت':'گزارش خروجی'}}</small><small v-else>شرایط پیش‌فرض آزمایشی: ورود رایگان، استراحت ۲۴ ساعت، دروازه ۴۸ ساعت، شورا ۹۶ ساعت، بدون بازگشت دیرهنگام، سقف هزینه گزینه صفر.</small></div></div></div></details>
+   <section v-if="game.roadmap?.length" class="discovery-roadmap" aria-labelledby="discovery-roadmap-title">
+    <h3 id="discovery-roadmap-title">مسیر ساخت بازی</h3>
+    <ol class="discovery-roadmap-list">
+     <li v-for="(stage,index) in game.roadmap" :key="index" class="discovery-roadmap-step">
+      <span class="discovery-roadmap-number" :aria-label="'سطح '+fa(index+3)">{{fa(index+3)}}</span>
+      <details class="discovery-roadmap-card">
+       <summary>
+        <div class="discovery-roadmap-heading">
+         <b>{{stage.title}}</b>
+         <span class="discovery-roadmap-duration"><Clock3 :size="15"/> {{game.production_estimate?.levels?.[index+3]?productionEstimate(game.production_estimate.levels[index+3]):formatDuration((stage.hours??Number(stage.days)*24)*60)}}</span>
+        </div>
+        <ChevronDown class="discovery-roadmap-chevron" :size="18" aria-hidden="true"/>
+       </summary>
+       <div class="discovery-roadmap-content">
+        <p v-if="stage.description">{{stage.description}}</p>
+        <dl class="discovery-roadmap-conditions">
+         <div><dt>استراحت</dt><dd>{{formatDuration((stage.rules?.rest_hours??24)*60)}}</dd></div>
+         <div><dt>مهلت ورود</dt><dd>{{formatDuration((stage.rules?.gate_hours??48)*60)}}</dd></div>
+         <div><dt>حداقل ورود</dt><dd>{{stage.rules?.entry_min?fa(stage.rules.entry_min)+' تومان':'رایگان'}}</dd></div>
+         <div><dt>نوع مرحله</dt><dd>{{stage.rules?.decision===false?'گزارش خروجی':'شورا · '+formatDuration((stage.rules?.council_hours??96)*60)}}</dd></div>
+        </dl>
+        <ul class="discovery-roadmap-notes">
+         <li>{{stage.rules?.late_return?'ورود مجدد مجاز است. مبلغ اضافه برای هر مرحله از دست‌رفته '+fa(stage.rules.late_fee_per_stage)+' تومان است.':'ورود مجدد پس از از دست دادن این مرحله مجاز نیست.'}}</li>
+         <li v-if="stage.rules?.credit_previous">افزایش مشارکت قبلی از مبلغ لازم برای ورود کم می‌شود.</li>
+        </ul>
+       </div>
+      </details>
+     </li>
+    </ol>
+   </section>
    <div class="hint justify"><Info :size="17"/> برآورد ساخت با قطعی شدن گزینه‌های برنده به‌روز می‌شود. مهلت گفتگو و رأی‌گیری جداگانه محاسبه می‌شود. ساخت بازی تا فراهم شدن حداقل بودجه و سایر شرایط شروع نمی‌شود. قوانین تقسیم سود و بازگشت مبلغ هنوز نهایی نشده‌اند.</div>
    <div v-if="game.personal_amount" class="academy-success"><CheckCircle2 :size="19"/> مبلغ مشارکت ثبت‌شده شما: {{fa(game.personal_amount)}} تومان · <a href="#/portfolio">بازی‌های من</a></div>
    <form v-else-if="eligible" @submit.prevent="invest" class="invest-form"><h3>ثبت اولین مشارکت آزمایشی</h3><AmountSlider v-model="amount" label="مبلغ مشارکت" :min="game.minimum" :max="maxAmount" :step="100000" :disabled="busy" @change="confirm=false;attemptKey=requestKey()"/><div class="fund-progress-label"><span>حداکثر قابل ثبت اکنون</span><strong>{{fa(maxAmount)}} تومان</strong></div><div class="academy-metrics"><div><small>از اعتبار هدیه</small><strong>{{fa(giftPart)}} تومان</strong></div><div><small>از شارژ صوری</small><strong>{{fa(Math.max(0,amount-giftPart))}} تومان</strong></div><div><small>نسبت مبلغ به ظرفیت هدف</small><strong>{{fa(Math.round(10000*amount/game.capacity)/100)}}٪</strong></div></div><label class="toggle-row"><input type="checkbox" v-model="confirm"><span>نقشه راه، محدودیت‌ها، آزمایشی بودن اعتبار و ریسک پروژه را خواندم. این مبلغ درآمد یا مالکیت قطعی ایجاد نمی‌کند.</span></label><button class="btn primary" :disabled="!confirm||!validAmount||busy">تأیید مشارکت آزمایشی <ArrowLeft :size="18"/></button></form>
@@ -65,4 +94,27 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
 
 <style scoped>
 .market-intro-video{display:block;width:100%;max-height:360px;margin-block:12px;background:#101116;border-radius:12px}
+.discovery-roadmap{margin-block:22px}
+.discovery-roadmap h3{margin:0 0 14px}
+.discovery-roadmap-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.discovery-roadmap-step{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:start;gap:12px}
+.discovery-roadmap-step:not(:last-child)::before{content:"";position:absolute;inset-inline-start:16px;inset-block-start:22px;inset-block-end:-23px;width:1px;background:#d4b15b45}
+.discovery-roadmap-number{z-index:1;display:grid;place-items:center;width:34px;aspect-ratio:1;margin-top:10px;border:1px solid #d4b15b55;border-radius:50%;background:#282316;color:#f4cf6f;font-weight:700}
+.discovery-roadmap-card{background:#ffffff05;border:1px solid #ffffff19;border-radius:12px;overflow:hidden}
+.discovery-roadmap-card[open]{border-color:#d4b15b66}
+.discovery-roadmap-card summary{display:flex;min-height:52px;cursor:pointer;align-items:center;gap:12px;padding:10px 14px;list-style:none}
+.discovery-roadmap-card summary::-webkit-details-marker{display:none}
+.discovery-roadmap-card summary:focus-visible{outline:2px solid #f4cf6f;outline-offset:-3px}
+.discovery-roadmap-heading{display:flex;flex:1;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px}
+.discovery-roadmap-duration{display:inline-flex;align-items:center;gap:6px;color:#f4cf6f;font-size:.83rem}
+.discovery-roadmap-chevron{flex:none;opacity:.7}
+.discovery-roadmap-card[open] .discovery-roadmap-chevron{transform:rotate(180deg)}
+.discovery-roadmap-content{border-top:1px solid #ffffff14;padding:12px 14px}
+.discovery-roadmap-content p{margin:0 0 12px;line-height:1.8}
+.discovery-roadmap-conditions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin:0}
+.discovery-roadmap-conditions div{background:#ffffff06;border-radius:8px;padding:8px 10px}
+.discovery-roadmap-conditions dt,.discovery-roadmap-notes{color:#c1bdc7;font-size:.83rem}
+.discovery-roadmap-conditions dd{margin:4px 0 0;font-weight:600}
+.discovery-roadmap-notes{margin:10px 0 0;padding-inline-start:16px;line-height:1.8}
+@media(max-width:520px){.discovery-roadmap-heading{display:grid}.discovery-roadmap-step{gap:8px}.discovery-roadmap-card summary{padding-inline:10px}}
 </style>

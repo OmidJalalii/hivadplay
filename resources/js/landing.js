@@ -1,3 +1,4 @@
+import './imageZoom';
 import './studio-portfolio';
 import '@fontsource/vazirmatn/400.css';
 import '@fontsource/vazirmatn/500.css';

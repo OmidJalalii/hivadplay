@@ -25,8 +25,8 @@ function cancel(){editing.value=null;}
 <template><div class="hp-file-picker" :class="{'hp-cover-picker':cover}">
  <input ref="input" class="hp-file-input" type="file" tabindex="-1" :aria-hidden="compact?true:undefined" :aria-label="label" :accept="accept" :multiple="multiple" :disabled="disabled" @change="choose"/>
  <div v-if="cover" class="hp-cover-preview">
-  <img v-if="first&&urls.get(first)&&!failed.has(urls.get(first))" class="hp-cover-image" :src="urls.get(first)" alt="پیش‌نمایش کاور انتخابی" @error="failed.add(urls.get(first))"/>
-  <slot v-else name="cover"><img v-if="sourceUrl&&!failed.has(sourceUrl)" class="hp-cover-image" :src="sourceUrl" alt="کاور فعلی" @error="failed.add(sourceUrl)"/><div v-else class="hp-preview-placeholder"><ImagePlus :size="32"/></div></slot>
+  <img data-image-zoom tabindex="0" role="button" v-if="first&&urls.get(first)&&!failed.has(urls.get(first))" class="hp-cover-image" :src="urls.get(first)" alt="پیش‌نمایش کاور انتخابی" @error="failed.add(urls.get(first))"/>
+  <slot v-else name="cover"><img data-image-zoom tabindex="0" role="button" v-if="sourceUrl&&!failed.has(sourceUrl)" class="hp-cover-image" :src="sourceUrl" alt="کاور فعلی" @error="failed.add(sourceUrl)"/><div v-else class="hp-preview-placeholder"><ImagePlus :size="32"/></div></slot>
   <button type="button" class="hp-image-action hp-image-replace" :disabled="disabled" :aria-label="label" :title="label" @click="pick"><Pencil :size="17"/><span>تغییر کاور</span></button>
   <div v-if="first" class="hp-cover-tools"><button type="button" class="hp-image-action" :disabled="disabled" aria-label="ویرایش و برش تصویر" @click="edit(0)"><Crop :size="17"/></button><button type="button" class="hp-image-action" :disabled="disabled" aria-label="حذف فایل انتخابی" @click="remove(0)"><Trash2 :size="17"/></button></div>
  </div>
@@ -35,7 +35,7 @@ function cancel(){editing.value=null;}
   <button v-if="compact" type="button" class="icon-btn hp-compact-add" :disabled="disabled" :aria-label="label" :title="label" @click="pick"><ImagePlus :size="17"/></button>
   <div v-for="(f,i) in files" :key="urls.get(f)||f.name+'-'+i" class="hp-file-tile">
    <div v-if="image(f)" class="hp-image-thumb">
-    <img v-if="urls.get(f)&&!failed.has(urls.get(f))" :src="urls.get(f)" :alt="'پیش‌نمایش '+f.name" @error="failed.add(urls.get(f))"/>
+    <img data-image-zoom tabindex="0" role="button" v-if="urls.get(f)&&!failed.has(urls.get(f))" :src="urls.get(f)" :alt="'پیش‌نمایش '+f.name" @error="failed.add(urls.get(f))"/>
     <div v-else class="hp-preview-placeholder"><ImagePlus :size="24"/><small>پیش‌نمایش در دسترس نیست</small></div>
     <button type="button" class="hp-image-action hp-thumb-edit" :disabled="disabled" aria-label="ویرایش و برش تصویر" title="ویرایش و برش تصویر" @click="edit(i)"><Crop :size="17"/></button>
     <button type="button" class="hp-image-action hp-thumb-delete" :disabled="disabled" aria-label="حذف فایل انتخابی" title="حذف فایل انتخابی" @click="remove(i)"><Trash2 :size="16"/></button>
@@ -43,7 +43,7 @@ function cancel(){editing.value=null;}
    <template v-else><video v-if="video(f)&&urls.get(f)" :src="urls.get(f)" controls preload="metadata" playsinline class="hp-video-thumb"/><div v-else class="hp-preview-placeholder"><FileText :size="25"/></div><button type="button" class="hp-image-action hp-thumb-delete" :disabled="disabled" aria-label="حذف فایل انتخابی" @click="remove(i)"><Trash2 :size="16"/></button></template>
    <small class="hp-file-name" dir="auto">{{f.name}}</small>
   </div>
-  <div v-if="!files.length&&sourceUrl" class="hp-file-tile hp-link-preview"><img v-if="sourceKind==='image'&&!failed.has(sourceUrl)" :src="sourceUrl" alt="پیش‌نمایش تصویر لینک‌شده" @error="failed.add(sourceUrl)"/><video v-else-if="sourceKind==='video'" :src="sourceUrl" controls preload="metadata" playsinline class="hp-video-thumb"/><div v-else class="hp-preview-placeholder"><ImagePlus :size="24"/><small>پیش‌نمایش در دسترس نیست</small></div><small>پیش‌نمایش لینک</small></div>
+  <div v-if="!files.length&&sourceUrl" class="hp-file-tile hp-link-preview"><img data-image-zoom tabindex="0" role="button" v-if="sourceKind==='image'&&!failed.has(sourceUrl)" :src="sourceUrl" alt="پیش‌نمایش تصویر لینک‌شده" @error="failed.add(sourceUrl)"/><video v-else-if="sourceKind==='video'" :src="sourceUrl" controls preload="metadata" playsinline class="hp-video-thumb"/><div v-else class="hp-preview-placeholder"><ImagePlus :size="24"/><small>پیش‌نمایش در دسترس نیست</small></div><small>پیش‌نمایش لینک</small></div>
   <button v-if="!compact" type="button" class="hp-file-add" :disabled="disabled" @click="pick"><ImagePlus v-if="accept.includes('image/')" :size="25"/><Film v-else :size="25"/><span>{{files.length&&!multiple?'تعویض فایل':label}}</span></button>
  </div>
  <p v-if="error" class="error-box" role="alert">{{error}}</p>

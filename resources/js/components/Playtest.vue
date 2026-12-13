@@ -62,7 +62,7 @@ async function post(path,form){
   <b>{{state.builds.find(b=>b.id===m.build_id)?.version}} · {{m.kind==='bug'?'باگ':'ارزیابی'}} · {{labels[m.state]}}</b>
   <small>{{dateFa(m.created_at)}}</small><p>{{m.body}}</p>
   <p v-if="m.ratings">{{JSON.parse(m.ratings).map((v,i)=>metrics[i]+' '+fa(v)).join(' · ')}}</p>
-  <a v-if="Number(m.attached)" :href="'/api/v1'+base+'/image/'+m.id" target="_blank" rel="noopener" class="playtest-image-preview"><img :src="'/api/v1'+base+'/image/'+m.id" alt="تصویر بازخورد" loading="lazy"/>مشاهده تصویر ↗</a>
+  <a v-if="Number(m.attached)" :href="'/api/v1'+base+'/image/'+m.id" target="_blank" rel="noopener" class="playtest-image-preview" data-image-zoom><img :src="'/api/v1'+base+'/image/'+m.id" alt="تصویر بازخورد" loading="lazy"/>مشاهده تصویر ↗</a>
   <p v-if="m.reply">پاسخ تیم · {{m.reply}}</p>
   <form v-if="staff" @submit.prevent="post('/feedback/'+m.id,$event.target)">
    <select name="state" aria-label="وضعیت بررسی" required><option value="">تغییر وضعیت</option><option v-for="k in ['reviewing','accepted','fixed','rejected']" :key="k" :value="k">{{labels[k]}}</option></select>

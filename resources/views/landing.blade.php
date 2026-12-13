@@ -22,7 +22,7 @@
  </div>
 </div>
 <div class="lp-hero-art">
-  <div class="lp-art-main"><img src="/play-art/hivad.webp" alt="شخصیت رسمی هیواد با مکعب نورانی" width="900" height="1125" fetchpriority="high"></div>
+  <div class="lp-art-main"><img data-image-zoom tabindex="0" role="button" src="/play-art/hivad.webp" alt="شخصیت رسمی هیواد با مکعب نورانی" width="900" height="1125" fetchpriority="high"></div>
   <div class="sparks" aria-hidden="true"></div>
 </div>
 </section>
@@ -32,7 +32,7 @@
   <p>از شناخت مخاطب و مدل درآمدی تا هیجان دیدن یک بازی روی گوشی بازیکن‌ها. هر بخش را انتخاب کن و بیشتر بخوان.</p>
  </div>
  <div class="islands">
-  <img src="/play-art/journey.webp" alt="" width="1983" height="793" loading="lazy">
+  <img data-image-zoom tabindex="0" role="button" aria-label="بزرگ‌نمایی مسیر بازی‌سازی" src="/play-art/journey.webp" alt="" width="1983" height="793" loading="lazy">
   <button type="button" class="lp-step" aria-pressed="true" aria-controls="checkpoint"><span><b>۰۱</b> یادگیری</span></button>
   <button type="button" class="lp-step" aria-pressed="false" aria-controls="checkpoint"><span><b>۰۲</b> کشف فرصت‌ها</span></button>
   <button type="button" class="lp-step" aria-pressed="false" aria-controls="checkpoint"><span><b>۰۳</b> همراهی</span></button>
@@ -53,13 +53,13 @@
 </div>
 
 <div class="lp-three lp-worlds">
- <article><img src="/play-art/light.webp" alt="" width="1254" height="412" loading="lazy"><div>
+ <article><img data-image-zoom tabindex="0" role="button" aria-label="بزرگ‌نمایی تصویر بازی نور" src="/play-art/light.webp" alt="" width="1254" height="412" loading="lazy"><div>
  <small>معمایی</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="light">معمای نور</button></h3>
  </div></article>
- <article><img src="/play-art/ludo.webp" alt="" width="1254" height="412" loading="lazy"><div>
+ <article><img data-image-zoom tabindex="0" role="button" aria-label="بزرگ‌نمایی تصویر بازی منچ" src="/play-art/ludo.webp" alt="" width="1254" height="412" loading="lazy"><div>
  <small>رومیزی</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="ludo">رقابت رومیزی</button></h3>
  </div></article>
- <article><img src="/play-art/island.webp" alt="" width="1254" height="412" loading="lazy"><div>
+ <article><img data-image-zoom tabindex="0" role="button" aria-label="بزرگ‌نمایی تصویر بازی جزیره" src="/play-art/island.webp" alt="" width="1254" height="412" loading="lazy"><div>
  <small>ماجراجویی</small><h3><button type="button" aria-pressed="false" aria-controls="challenge" data-world="island">جزیرهٔ ناشناخته</button></h3>
  </div></article>
 </div>
@@ -91,9 +91,9 @@
    </details>
   </div>
   <div class="path-scene" aria-hidden="true">
-   <img src="/play-art/words.webp" loading="lazy" alt="">
-   <img src="/play-art/race.webp" loading="lazy" alt="" hidden>
-   <img src="/play-art/city.webp" loading="lazy" alt="" hidden>
+   <img data-image-zoom tabindex="0" role="button" aria-label="بزرگ‌نمایی تصویر بازی کلمات" src="/play-art/words.webp" loading="lazy" alt="">
+   <img data-image-zoom tabindex="0" role="button" aria-label="بزرگ‌نمایی تصویر بازی مسابقه‌ای" src="/play-art/race.webp" loading="lazy" alt="" hidden>
+   <img data-image-zoom tabindex="0" role="button" aria-label="بزرگ‌نمایی تصویر بازی شهری" src="/play-art/city.webp" loading="lazy" alt="" hidden>
    <strong>آکادمی</strong>
   </div>
  </div>
@@ -108,7 +108,7 @@
   <a href="#interest" class="lp-button lp-gold" data-interest="community">مشاوره رایگان دربارهٔ طرح ←</a>
  </div>
 </section>
-<section id="interest" class="lp-container lp-section"><div class="lp-contact"><div class="contact-story"><img src="/play-art/player.webp" alt="" loading="lazy" width="1152" height="768"><div><div class="lp-eyebrow">مشاوره رایگان</div><h2>برای شروع، راهنمایی بگیر</h2><p>شماره‌ات را ثبت کن تا دربارهٔ بازی‌سازی، آموزش و فرصت‌های مشارکت با تیم هیواد گفت‌وگو کنی. مشاوره رایگان است.</p>@if(app()->environment(['local','testing']) && config('hivad.demo_mode'))<small>محیط آزمایشی: فقط شماره تست وارد کنید؛ هیچ تماسی انجام نمی‌شود.</small>@elseif(!app(\App\Services\ConsultationCrm::class)->enabled())<small>ثبت درخواست واقعی هنوز فعال نشده است.</small>@endif</div></div><form id="interest-form" class="lp-form"><label for="interest-mobile">شماره موبایل</label><input id="interest-mobile" name="mobile" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="32" placeholder="09xxxxxxxxx" required><label class="lp-consent"><input type="checkbox" name="consent" required> <span>با ثبت شماره و ارسال آن به CRM هیواد برای پیگیری همین مشاوره موافقم.</span></label><input type="hidden" name="interest" value="explore"><p id="interest-path" class="lp-selected" aria-live="polite">درخواست آشنایی عمومی</p><button class="lp-button lp-gold" type="submit">درخواست مشاوره رایگان ←</button><p id="interest-status" role="status" aria-live="polite"></p><small>شماره‌ات فقط برای هماهنگی و پیگیری همین مشاوره استفاده می‌شود.</small><noscript>برای ثبت درخواست جاوااسکریپت را فعال کنید.</noscript></form></div></section>
+<section id="interest" class="lp-container lp-section"><div class="lp-contact"><div class="contact-story"><img data-image-zoom tabindex="0" role="button" aria-label="بزرگ‌نمایی تصویر بازیکن" src="/play-art/player.webp" alt="" loading="lazy" width="1152" height="768"><div><div class="lp-eyebrow">مشاوره رایگان</div><h2>برای شروع، راهنمایی بگیر</h2><p>شماره‌ات را ثبت کن تا دربارهٔ بازی‌سازی، آموزش و فرصت‌های مشارکت با تیم هیواد گفت‌وگو کنی. مشاوره رایگان است.</p>@if(app()->environment(['local','testing']) && config('hivad.demo_mode'))<small>محیط آزمایشی: فقط شماره تست وارد کنید؛ هیچ تماسی انجام نمی‌شود.</small>@elseif(!app(\App\Services\ConsultationCrm::class)->enabled())<small>ثبت درخواست واقعی هنوز فعال نشده است.</small>@endif</div></div><form id="interest-form" class="lp-form"><label for="interest-mobile">شماره موبایل</label><input id="interest-mobile" name="mobile" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="32" placeholder="09xxxxxxxxx" required><label class="lp-consent"><input type="checkbox" name="consent" required> <span>با ثبت شماره و ارسال آن به CRM هیواد برای پیگیری همین مشاوره موافقم.</span></label><input type="hidden" name="interest" value="explore"><p id="interest-path" class="lp-selected" aria-live="polite">درخواست آشنایی عمومی</p><button class="lp-button lp-gold" type="submit">درخواست مشاوره رایگان ←</button><p id="interest-status" role="status" aria-live="polite"></p><small>شماره‌ات فقط برای هماهنگی و پیگیری همین مشاوره استفاده می‌شود.</small><noscript>برای ثبت درخواست جاوااسکریپت را فعال کنید.</noscript></form></div></section>
 <section id="faq" class="lp-container lp-section lp-faq"><div><h2>قبل از شروع<br><em>سؤالی داری؟</em></h2><a href="#interest">مشاوره رایگان ←</a></div><div><details name="info"><summary>آیا ثبت شماره به معنی عضویت است؟</summary><p>ثبت علاقه‌مندی برای هماهنگی مشاورهٔ رایگان است. تصمیم برای عضویت با خودت است.</p></details><details name="info"><summary>چه چیزهایی بر درآمد یک بازی اثر دارند؟</summary><p>شناخت مخاطب، تجربهٔ بازیکن، هزینهٔ ساخت و شیوهٔ انتشار بر درآمد هر بازی اثر دارند. در مشاوره می‌توانی دربارهٔ این عوامل و شرایط هر فرصت سؤال کنی.</p></details><details name="info"><summary>چطور با فرصت‌های مشارکت آشنا شوم؟</summary><p>در مشاورهٔ رایگان می‌توانی دربارهٔ فرصت‌های موجود و مسیر شروع سؤال کنی.</p></details><details name="info"><summary>آیا می‌توانم درخواست آشنایی را لغو کنم؟</summary><p>بله. از مدیریت بخواهید شماره ثبت‌شده را حذف کند.</p></details></div></section>
 </main>
 <footer class="lp-footer"><div class="lp-container"><div><a class="studio-link" href="https://hivad-studio.ir/"><img src="/hivad-mark.png" width="44" height="44" alt="">هیواد استودیو</a><p>آینده‌پردازان هیواد · نوآوری در مسیر آینده</p></div><a href="#main" class="to-top">بازگشت به بالا ↑</a><div><a href="/login">ورود اعضا</a></div></div></footer>

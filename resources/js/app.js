@@ -1,3 +1,4 @@
+import './imageZoom';
 import {createApp} from 'vue';
 import '@fontsource/vazirmatn/400.css';
 import '@fontsource/vazirmatn/500.css';
