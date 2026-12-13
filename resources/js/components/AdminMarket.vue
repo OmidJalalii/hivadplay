@@ -32,7 +32,7 @@ const levelTabs=computed(()=>[
  {id:'execution',label:'وضعیت اجرا'},
 ]);
 const activeLevelTab=computed(()=>levelTab.value??(decisionLevel.value?'content':'execution'));
-const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||(Number(workspace.value?.funded||0)>0?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':''));
+const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||'');
 const canChangePlan=computed(()=>!planLockReason.value);
 const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspaceId.value));
 const workspaceSeason=computed(()=>data.value?.seasons.find(season=>season.id===workspace.value?.season_id));
@@ -81,13 +81,19 @@ function levelsUrl(){return '#/admin-game?project='+workspaceId.value+'&tool=sta
 function openSavedLevel(position){location.hash=levelsUrl()+'&level='+position;}
 function openLevel(position){if(busy.value)return;location.hash=levelsUrl()+'&level='+position;}
 async function showRoadmap(){await selectWorkspace('stages');}
-async function removeLevel(){if(!levelRow.value||locked.value||newLevel.value||form.value.roadmap.length<=1||busy.value)return;const snapshot=clone(form.value.roadmap);form.value.roadmap.splice(levelIndex.value,1);await save(levelPosition.value);if(error.value)form.value.roadmap=snapshot;removePending.value=false;}
+async function removeLevel(){if(!levelRow.value||!canChangePlan.value||locked.value||newLevel.value||form.value.roadmap.length<=1||busy.value)return;const snapshot=clone(form.value.roadmap);form.value.roadmap.splice(levelIndex.value,1);await save(levelPosition.value);if(error.value)form.value.roadmap=snapshot;removePending.value=false;}
 function closeWorkspace(){workspaceId.value=null;editor.value=null;}
 const emit=defineEmits(['auth-error']);
 const data=ref(null),tab=ref('projects'),error=ref(''),notice=ref(''),busy=ref(false),editor=ref(null),form=ref({}),editEl=ref(null),page=ref(1);
 const tabs=[{id:'projects',label:'بازی‌ها و فرصت‌ها',icon:Gamepad2},{id:'seasons',label:'فصل‌ها',icon:CalendarDays},{id:'investments',label:'مشارکت‌ها',icon:Users}];
 const stats=computed(()=>[{label:'کل پروژه‌ها',value:data.value?.stats.projects,icon:Gamepad2},{label:'فرصت باز',value:data.value?.stats.open,icon:Store},{label:'مشارکت‌کنندگان',value:data.value?.stats.investors,icon:Users},{label:'تأمین‌شده آزمایشی (تومان)',value:data.value?.stats.funded,icon:Wallet}]);
-const locked=computed(()=>editor.value==='projects'&&(Number(form.value.funded||0)>0||(levelMode.value&&!!planLockReason.value)));
+const confirmedEdit=ref(false);
+const hasParticipation=computed(()=>form.value.has_participation||Number(form.value.funded||0)>0);
+const stageLocked=computed(()=>{
+ const status=workspace.value?.level_statuses?.[levelPosition.value];
+ return levelMode.value&&!newLevel.value&&!!status&&!['draft','scheduled','preparation'].includes(status);
+});
+const locked=computed(()=>stageLocked.value||(hasParticipation.value&&!confirmedEdit.value));
 const localTime=v=>{if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);const m=Object.fromEntries(parts.map(x=>[x.type,x.value]));return m.year+'-'+m.month+'-'+m.day+'T'+m.hour+':'+m.minute+':'+m.second;};
 const datePayload=v=>v?v+(v.length===16?':00':'')+'+03:30':null;
 function clone(v){return JSON.parse(JSON.stringify(v));}
@@ -110,7 +116,7 @@ async function load(){try{
 }catch(e){error.value=e.message;emit('auth-error',e);}}
 function changeTab(t){closeWorkspace();tab.value=t;error.value='';}
 async function edit(row=null,scroll=true){
- if(tab.value==='investments')return;editor.value=tab.value;error.value='';coverFile.value=null;videoFile.value=null;
+ if(tab.value==='investments')return;confirmedEdit.value=false;editor.value=tab.value;error.value='';coverFile.value=null;videoFile.value=null;
  const season=data.value?.seasons?.[0];const start=localTime(new Date()),end=localTime(new Date(Date.now()+7*86400000));
  if(row){form.value=clone(row);form.value.opens_at=localTime(row.opens_at);form.value.closes_at=localTime(row.closes_at);}
  else if(tab.value==='seasons')form.value={title:'',description:'',opens_at:start,closes_at:localTime(new Date(Date.now()+90*86400000)),published:false};
@@ -124,6 +130,7 @@ async function save(removedPosition=null,publish=false){
  if(busy.value)return;busy.value=true;error.value='';notice.value='';
  const v=form.value;const keys=editor.value==='seasons'?['title','description','opens_at','closes_at','published']:['season_id','title','genre','description','reference_game','cover_url','video_url','art','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','opens_at','closes_at','published','paused'];
  const body=Object.fromEntries(keys.map(k=>[k,v[k]]));
+ if(confirmedEdit.value)body.confirm_participation_edit=true;
  if(publish&&!levelMode.value)body.published=true;
  if(removedPosition!==null)body.removed_level=removedPosition;
  body.opens_at=datePayload(v.opens_at);body.closes_at=datePayload(v.closes_at);
@@ -193,8 +200,8 @@ onMounted(async ()=>{
  <div class="stat-grid"><div v-for="s in stats" :key="s.label" class="stat-card"><div class="stat-icon gold"><component :is="s.icon" :size="21"/></div><div><small>{{s.label}}</small><strong class="small-stat">{{data?fa(s.value):'—'}}</strong></div></div></div>
  <section class="panel" v-if="data"><div class="panel-head"><div><h3>تأمین مالی پروژه‌ها</h3><p>جمع مبالغ ثبت‌شده نسبت به ظرفیت هر پروژه؛ صرفاً آزمایشی</p></div><ChartPie :size="22"/></div><div v-for="g in data.projects" :key="g.id" class="admin-fund-row"><div><b>{{g.title}}</b><small>{{fa(g.funded)}} از {{fa(g.capacity)}} تومان</small></div><div class="academy-progress"><i :style="{width:Math.min(100,g.funded_percent)+'%'}"></i></div><strong>{{fa(g.funded_percent)}}٪</strong></div></section>
  <section class="panel"><div class="academy-tabs"><button v-for="t in tabs" :key="t.id" class="academy-tab" :class="{selected:tab===t.id}" @click="changeTab(t.id)"><component :is="t.icon" :size="18"/>{{t.label}}</button></div>
- <div class="panel-head"><div><h3>{{tabs.find(t=>t.id===tab)?.label}}</h3><p>پس از ثبت اولین مشارکت، شرایط اصلی بازی قابل تغییر نیست. هنوز می‌توانید بازی را متوقف کنید یا تصاویر و ویدئو را تغییر دهید.</p></div><div class="inline-actions"><button class="icon-btn" aria-label="به‌روزرسانی" @click="load"><RefreshCw :size="18"/></button><a v-if="tab==='projects'" href="#/admin-game?project=new" class="btn primary"><Plus :size="17"/> افزودن بازی</a><button v-else-if="tab==='seasons'" class="btn primary" @click="closeWorkspace();edit()"><Plus :size="17"/> افزودن</button></div></div>
- <template v-if="tab==='projects'"><div class="admin-game-grid"><article v-for="g in data?.projects||[]" :key="g.id" class="admin-game"><div class="admin-game-cover"><GameCover :game="g"/><button type="button" class="stage-option-cover-edit" :aria-label="'ویرایش کاور بازی '+g.title" @click="locationToCover(g)"><Pencil :size="16"/> تغییر کاور</button></div><div class="game-content"><div class="game-badges"><span class="status-tag gold">{{marketStatuses[g.status]}}</span><span v-if="g.funded" class="status-tag inactive">شرایط قفل</span></div><h3>{{g.title}}</h3><p class="muted">{{g.season?.title}} · {{fa(g.capacity)}} تومان</p><small>{{dateFa(g.opens_at)}} تا {{dateFa(g.closes_at)}}</small><button class="btn subtle full" @click="navigateToGame(g)"><Pencil :size="17"/> مدیریت بازی</button></div></article></div><div v-if="!data?.projects?.length" class="empty-state">پروژه‌ای ثبت نشده است.</div></template>
+ <div class="panel-head"><div><h3>{{tabs.find(t=>t.id===tab)?.label}}</h3><p>اصلاح اطلاعات بازی پس از ثبت مشارکت به تأیید مدیر نیاز دارد.</p></div><div class="inline-actions"><button class="icon-btn" aria-label="به‌روزرسانی" @click="load"><RefreshCw :size="18"/></button><a v-if="tab==='projects'" href="#/admin-game?project=new" class="btn primary"><Plus :size="17"/> افزودن بازی</a><button v-else-if="tab==='seasons'" class="btn primary" @click="closeWorkspace();edit()"><Plus :size="17"/> افزودن</button></div></div>
+ <template v-if="tab==='projects'"><div class="admin-game-grid"><article v-for="g in data?.projects||[]" :key="g.id" class="admin-game"><div class="admin-game-cover"><GameCover :game="g"/><button type="button" class="stage-option-cover-edit" :aria-label="'ویرایش کاور بازی '+g.title" @click="locationToCover(g)"><Pencil :size="16"/> تغییر کاور</button></div><div class="game-content"><div class="game-badges"><span class="status-tag gold">{{marketStatuses[g.status]}}</span><span v-if="g.funded" class="status-tag inactive">دارای مشارکت</span></div><h3>{{g.title}}</h3><p class="muted">{{g.season?.title}} · {{fa(g.capacity)}} تومان</p><small>{{dateFa(g.opens_at)}} تا {{dateFa(g.closes_at)}}</small><button class="btn subtle full" @click="navigateToGame(g)"><Pencil :size="17"/> مدیریت بازی</button></div></article></div><div v-if="!data?.projects?.length" class="empty-state">پروژه‌ای ثبت نشده است.</div></template>
  <template v-else-if="tab==='seasons'"><article v-for="s in data?.seasons||[]" :key="s.id" class="academy-admin-row"><div><b>{{s.title}}</b><small>{{dateFa(s.opens_at)}} تا {{dateFa(s.closes_at)}}</small></div><span class="status-tag" :class="s.published?'success':'inactive'">{{s.published?'منتشر شده':'پیش‌نویس'}}</span><button class="icon-btn edit-btn" @click="edit(s)" aria-label="ویرایش فصل"><Pencil :size="18"/></button></article></template>
  <template v-else><article v-for="i in data?.investments?.data||[]" :key="i.id" class="academy-admin-row"><div><b>{{i.name}} · {{i.project_title}}</b><small>{{i.mobile}} · {{dateFa(i.created_at)}} · هدیه {{fa(i.gift_used)}} / شارژ {{fa(i.cash_used)}}</small></div><strong>{{fa(i.amount)}} تومان</strong><span class="status-tag gold">آزمایشی</span></article><div v-if="!data?.investments?.data?.length" class="empty-state">هنوز مشارکتی ثبت نشده است.</div><div v-if="data?.investments?.last_page>1" class="pagination"><span>صفحه {{fa(page)}}</span><div><button class="btn subtle" :disabled="page<=1" @click="page--;load()">قبلی</button><button class="btn subtle" :disabled="page>=data.investments.last_page" @click="page++;load()">بعدی</button></div></div></template>
  </section>
@@ -237,7 +244,14 @@ onMounted(async ()=>{
  <div v-if="error&&editor==='seasons'" class="error-box" role="alert">{{error}}</div>
  <form class="form-stack" @submit.prevent="save(null,$event.submitter?.value==='publish')">
   <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
-  <div v-if="locked" class="hint"><ShieldCheck :size="18"/> {{levelMode?'تغییر ساختار و قواعد این سطح مجاز نیست؛ گزینه‌ها و رسانه‌های مجاز همچنان قابل مدیریت‌اند.':'پروژه دارای مشارکت است؛ فیلدهای قراردادی قفل هستند.'}}</div>
+  <div v-if="stageLocked" class="hint"><ShieldCheck :size="18"/> ورود این سطح باز شده است و قواعد آن برای اعضا ثبت شده‌اند.</div>
+  <div v-else-if="hasParticipation" class="hint">
+   <ShieldCheck :size="18"/>
+   <div>
+    <p>برای {{editor==='seasons'?'بازی‌های این فصل':'این بازی'}} مشارکت ثبت شده است. تغییرات در شرایط فعلی اعمال می‌شوند و سوابق مشارکت قبلی حفظ می‌شوند.</p>
+    <label class="toggle-row"><input type="checkbox" v-model="confirmedEdit"> هشدار را خواندم و می‌خواهم اطلاعات را اصلاح کنم</label>
+   </div>
+  </div>
   <fieldset :disabled="locked" class="market-fieldset">
    <template v-if="!levelMode">
    <label v-if="editor==='projects'">فصل<select v-model.number="form.season_id" required @change="seasonChanged"><option disabled value="">انتخاب فصل</option><option v-for="s in data?.seasons||[]" :key="s.id" :value="s.id">{{s.title}}</option></select></label>
@@ -271,8 +285,8 @@ onMounted(async ()=>{
    </fieldset>
    <label class="toggle-row"><input type="checkbox" v-model="form.paused"> توقف موقت ثبت مشارکت</label>
   </template>
-  <div v-if="levelMode&&!locked&&!newLevel&&form.roadmap.length>1" class="admin-level-removal"><button v-if="!removePending" type="button" class="btn subtle" @click="removePending=true"><Trash2 :size="17"/> حذف این سطح</button><div v-else class="hint"><span>این سطح از نقشه راه حذف شود؟</span><button type="button" class="btn subtle" @click="removePending=false">انصراف از حذف</button><button type="button" class="btn primary" :disabled="busy" @click="removeLevel">تأیید حذف سطح</button></div></div>
-  <div class="modal-actions"><a v-if="creatingGame" href="#/admin-market" class="btn subtle">انصراف</a><button v-else class="btn subtle" type="button" @click="levelMode?(newLevel?openLevelList():cancelLevelSettings()):editor=null">انصراف</button><button v-if="!levelMode||!locked" class="btn primary" :disabled="busy">{{newLevel?'ذخیره و ورود به سطح':levelMode?'ذخیره سطح':!form.id&&editor==='projects'?'ذخیره و ادامه به سطوح':'ذخیره اطلاعات'}}</button></div>
+  <div v-if="levelMode&&canChangePlan&&!locked&&!newLevel&&form.roadmap.length>1" class="admin-level-removal"><button v-if="!removePending" type="button" class="btn subtle" @click="removePending=true"><Trash2 :size="17"/> حذف این سطح</button><div v-else class="hint"><span>این سطح از نقشه راه حذف شود؟</span><button type="button" class="btn subtle" @click="removePending=false">انصراف از حذف</button><button type="button" class="btn primary" :disabled="busy" @click="removeLevel">تأیید حذف سطح</button></div></div>
+  <div class="modal-actions"><a v-if="creatingGame" href="#/admin-market" class="btn subtle">انصراف</a><button v-else class="btn subtle" type="button" @click="levelMode?(newLevel?openLevelList():cancelLevelSettings()):editor=null">انصراف</button><button v-if="(!levelMode&&editor!=='seasons')||!locked" class="btn primary" :disabled="busy">{{newLevel?'ذخیره و ورود به سطح':levelMode?'ذخیره سطح':!form.id&&editor==='projects'?'ذخیره و ادامه به سطوح':'ذخیره اطلاعات'}}</button></div>
   <button v-if="!levelMode&&!form.published&&!locked" ref="publishSubmit" type="submit" value="publish" hidden></button>
  </form>
  </component></Teleport>

@@ -412,3 +412,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Money inputs and duration previews
 - Typed amounts in game, level, option, finance and Academy forms display comma grouping and submit integers. Minute inputs show the equivalent duration below the field, including the combined duration of a council window.
 - Verified npm run build, git diff --check and Node checks for Persian/Arabic digits, grouping, validation and day/hour/minute conversion. Browser UI was not exercised.
+
+### Admin corrections after participation
+- Game and season settings require explicit administrator confirmation when participation already exists. The existing admin audit records the confirmation. Historical investments and their terms snapshots remain intact.
+- Level settings remain editable before that level opens, including preparation in an initialized roadmap. The service updates the unopened runtime stage and shifts its rest deadline if the configured rest time changes. An initialized roadmap retains its stage count.
+- Verified npm run build and git diff --check. PHP runtime and browser execution were unavailable.

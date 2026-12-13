@@ -32,6 +32,25 @@ final class StageService {
   return ['market_status'=>$status,'funded'=>$funded,'funding_floor'=>$p->funding_floor,'eligible_members'=>$eligible,'required_members'=>7,'checks'=>$checks,'ready'=>!$p->paused&&!in_array(false,$checks,true),'closes_at'=>$deadline?->toIso8601String()];
  }
  /** Prepare editable stage records without opening participation or starting any clocks. */
+ public function updateUnopenedLevels(GameProject $project,array $roadmap):void {
+  $levels=$project->stages()->orderBy('position')->lockForUpdate()->get();
+  if($levels->every(fn($level)=>$level->status==='draft'))return;
+  if(count($roadmap)!==count($project->roadmap))$this->fail('پس از ایجاد مسیر اجرا، تعداد سطح‌ها قابل تغییر نیست.');
+  foreach($levels as $level){
+   $index=$level->position-3;
+   $plan=$roadmap[$index];
+   if($plan==($project->roadmap[$index]??null))continue;
+   if(!in_array($level->status,['draft','scheduled','preparation'],true))$this->fail('تنظیمات سطح پس از باز شدن ورود آن قفل است.');
+   $rules=$this->rules($plan,$index);
+   if(!$rules['decision']&&($level->options()->exists()||QuestionCouncil::has($level)))$this->fail('پیش از تبدیل سطح به گزارش، سؤال‌ها و گزینه‌های آن را حذف کنید.');
+   $restUntil=$level->rest_until;
+   if($level->status==='preparation'&&$restUntil){
+    $restUntil=$restUntil->copy()->addHours($rules['rest_hours']-(int)$level->rules['rest_hours']);
+   }
+   $level->update(['title'=>$plan['title'],'description'=>$plan['description'],'rules'=>$rules,'rest_until'=>$restUntil]);
+  }
+ }
+
  public function syncDrafts(GameProject $project, ?int $removedPosition=null):void {
   $stages=ProjectStage::where('game_project_id',$project->id)->orderBy('position')->lockForUpdate()->get();
   if($stages->contains(fn($stage)=>$stage->status!=='draft'))return;

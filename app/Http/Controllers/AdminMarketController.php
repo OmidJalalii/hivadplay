@@ -11,34 +11,53 @@ use Illuminate\Support\Carbon;
 class AdminMarketController {
     public function index(Request $request, MarketService $s){
         $filter=$request->validate(['project_id'=>'nullable|integer|min:1']);
+        $seasons=MarketSeason::withExists(['projects as has_participation'=>fn($query)=>$query->whereHas('investments')])->latest('id')->get();
         if (!empty($filter['project_id'])) {
             $game=GameProject::with('season')->findOrFail($filter['project_id']);
+            $levels=$game->stages()->pluck('status','position');
             return response()->json([
-                'projects'=>[array_merge($s->data($game),['roadmap_lock_reason'=>$game->investments()->exists()?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':(ProjectStage::where('game_project_id',$game->id)->where('status','!=','draft')->exists()?'مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نیازمند گردش کار جداگانه است.':null)])],
-                'seasons'=>MarketSeason::latest('id')->get(),
+                'projects'=>[array_merge($s->data($game),[
+                    'has_participation'=>$game->investments()->exists(),
+                    'roadmap_lock_reason'=>$levels->contains(fn($status)=>$status!=='draft')?'مسیر اجرایی ایجاد شده است. تنظیمات سطح‌های قبل از باز شدن ورود قابل اصلاح‌اند.':null,
+                    'level_statuses'=>$levels,
+                ])],
+                'seasons'=>$seasons,
             ]);
         }
         $games=GameProject::with('season')->withSum(['investments as funded_total'=>fn($q)=>$q->where('status','committed')],'amount')->latest('id')->get();
         $rows=GameInvestment::query()->join('users','users.id','=','game_investments.user_id')->join('game_projects','game_projects.id','=','game_investments.game_project_id')
             ->select('game_investments.id','game_investments.amount','game_investments.gift_used','game_investments.cash_used','game_investments.status','game_investments.created_at','users.name','users.mobile','game_projects.title as project_title')->latest('game_investments.id')->paginate(20);
-        return response()->json(['workshop'=>BuildWorkshopService::enabled(),'seasons'=>MarketSeason::latest('id')->get(),'projects'=>$games->map(fn($p)=>$s->data($p)),'investments'=>$rows,'stats'=>[
+        return response()->json(['workshop'=>BuildWorkshopService::enabled(),'seasons'=>$seasons,'projects'=>$games->map(fn($p)=>$s->data($p)),'investments'=>$rows,'stats'=>[
             'projects'=>$games->count(),'open'=>$games->filter(fn($p)=>$s->status($p,(int)$p->funded_total)==='open')->count(),'funded'=>(int)$games->sum('funded_total'),
             'capacity'=>(int)$games->where('published',true)->sum('capacity'),'investors'=>GameInvestment::where('status','committed')->distinct()->count('user_id')
         ]]);
     }
     private function fail(string $message):never {throw ValidationException::withMessages(['market'=>$message]);}
+    private function confirmParticipationEdit(Request $request): void
+    {
+        abort_unless($request->user()->isAdmin(),403);
+        $request->validate([
+            'confirm_participation_edit'=>'required|accepted',
+        ],['confirm_participation_edit.*'=>'مشارکت ثبت شده است. برای اصلاح اطلاعات، هشدار ویرایش را تأیید کنید.']);
+    }
+
     public function season(Request $r,?int $id=null){
         $d=$r->validate(['title'=>'required|string|max:120','description'=>'required|string|max:5000','opens_at'=>'required|date','closes_at'=>'required|date|after:opens_at','published'=>'required|boolean']);
         foreach(['opens_at','closes_at'] as $k)$d[$k]=Carbon::parse($d[$k])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
         return DB::transaction(function()use($r,$id,$d){
             $s=$id?MarketSeason::whereKey($id)->lockForUpdate()->firstOrFail():new MarketSeason(['code'=>'season-'.Str::random(12)]);
+            $confirmedEdit=false;
             if($id){
                 $games=GameProject::where('season_id',$id)->orderBy('id')->lockForUpdate()->get();
                 if($games->contains(fn($p)=>$p->opens_at->lt(Carbon::parse($d['opens_at']))||$p->closes_at->gt(Carbon::parse($d['closes_at']))))$this->fail('بازه فصل باید تمام فرصت‌های آن را پوشش دهد.');
-                if(GameInvestment::whereIn('game_project_id',$games->pluck('id'))->lockForUpdate()->first(['id'])&&($s->opens_at->ne(Carbon::parse($d['opens_at']))||$s->closes_at->ne(Carbon::parse($d['closes_at']))||($s->published&&!$d['published'])))$this->fail('زمان‌بندی و انتشار فصل دارای مشارکت قابل تغییر نیست.');
+                if(!$d['published']&&$games->contains('published',true))$this->fail('ابتدا وضعیت انتشار بازی‌های این فصل را تغییر دهید.');
+                if($s->fill($d)->isDirty()&&GameInvestment::whereIn('game_project_id',$games->pluck('id'))->lockForUpdate()->first(['id'])){
+                    $this->confirmParticipationEdit($r);
+                    $confirmedEdit=true;
+                }
             }
             $s->fill($d)->save();
-            AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'market.admin_season','metadata'=>['season_id'=>$s->id]]);
+            AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'market.admin_season','metadata'=>['season_id'=>$s->id,'confirmed_participation_edit'=>$confirmedEdit]]);
             return response()->json(['season'=>$s],$id?200:201);
         });
     }
@@ -126,11 +145,20 @@ class AdminMarketController {
             if($d['published']&&!$season->published)$this->fail('ابتدا فصل را منتشر کنید.');
             $p=$id?GameProject::whereKey($id)->lockForUpdate()->firstOrFail():new GameProject(['code'=>'game-'.Str::random(12)]);
             if($initial&&$p->season_id!==$initial->season_id)$this->fail('فصل پروژه هم‌زمان تغییر کرده است؛ دوباره تلاش کنید.');
-            if($id&&$p->roadmap!=$d['roadmap']&&ProjectStage::where('game_project_id',$p->id)->where('status','!=','draft')->exists())$this->fail('مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نقشه راه مجاز نیست.');
+            $confirmedEdit=false;
             if($id&&$p->investments()->lockForUpdate()->first(['id'])){
-                foreach(['season_id','title','genre','description','reference_game','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','published'] as $k)
-                    if($p->$k!=$d[$k])$this->fail('شرایط پروژه پس از اولین مشارکت قفل است؛ تنها رسانه و توقف موقت قابل ویرایش‌اند.');
-                if($p->opens_at->ne(Carbon::parse($d['opens_at']))||$p->closes_at->ne(Carbon::parse($d['closes_at'])))$this->fail('زمان پروژه دارای مشارکت قفل است.');
+                $protected=['season_id','title','genre','description','reference_game','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','published'];
+                $changed=collect($protected)->contains(fn($key)=>$p->$key!=$d[$key])
+                    ||$p->opens_at->ne(Carbon::parse($d['opens_at']))||$p->closes_at->ne(Carbon::parse($d['closes_at']));
+                if($changed){
+                    $this->confirmParticipationEdit($r);
+                    $confirmedEdit=true;
+                    $funded=$p->investments()->where('status','committed')->sum('amount');
+                    if($d['capacity']<$funded)$this->fail('ظرفیت بازی نمی‌تواند کمتر از مبلغ مشارکت ثبت‌شده باشد.');
+                }
+            }
+            if($id&&$p->roadmap!=$d['roadmap']){
+                app(\App\Services\StageService::class)->updateUnopenedLevels($p,$d['roadmap']);
             }
             if($removedPosition!==null){
                 $expected=$p->roadmap??[];
@@ -166,7 +194,7 @@ class AdminMarketController {
             }
             $p->fill($d)->save();
             app(\App\Services\StageService::class)->syncDrafts($p,$removedPosition);
-            AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'market.admin_project','metadata'=>['project_id'=>$p->id,'paused'=>$p->paused]]);
+            AuditLog::create(['actor_id'=>$r->user()->id,'action'=>'market.admin_project','metadata'=>['project_id'=>$p->id,'paused'=>$p->paused,'confirmed_participation_edit'=>$confirmedEdit]]);
             return response()->json(['project'=>$p],$id?200:201);
             });
         } catch (\Throwable $error) {
