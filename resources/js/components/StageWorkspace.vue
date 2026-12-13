@@ -96,7 +96,20 @@ function join(){return perform(()=>api('/stages/'+stageId.value+'/join','POST',{
 function remaining(v){const n=Math.max(0,Math.floor((new Date(v).getTime()-clock.value)/1000));return fa(Math.floor(n/3600))+' ساعت · '+fa(Math.floor(n%3600/60))+' دقیقه · '+fa(n%60)+' ثانیه';}
 const restDone=computed(()=>stage.value?.rest_until&&new Date(stage.value.rest_until).getTime()<=clock.value);
 const gateDone=computed(()=>stage.value?.gate_close_at&&new Date(stage.value.gate_close_at).getTime()<=clock.value);
-onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>clearInterval(timer));
+let nextStatusCheck=0;
+async function refreshTimedStage(){
+ clock.value=Date.now();
+ if(busy.value||editing.value||(props.levelPage&&props.levelSection!=='execution'))return;
+ const previous=stage.value;
+ if(!previous||project.value?.paused||clock.value<nextStatusCheck)return;
+ if(!(previous.status==='preparation'&&restDone.value)&&!(previous.status==='admission'&&gateDone.value)&&previous.status!=='awaiting_vote')return;
+ nextStatusCheck=clock.value+5000;
+ await load();
+ if(stage.value?.id===previous.id&&stage.value.status!==previous.status){
+  notice.value='وضعیت سطح به‌روز شد · '+(labels[stage.value.status]||stage.value.status);
+ }
+}
+onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmount(()=>clearInterval(timer));
 </script>
 <template>
  <section v-if="!projectScope" class="academy-banner"><div><div class="eyebrow"><Layers3 :size="18"/> HIVAD PLAY / PROJECT JOURNEY</div><h2>{{admin?'مدیریت مسیر':'مسیر خلق'}} <span>بازی‌ها</span></h2><p class="justify">{{admin?'گزینه‌ها را در زمان آماده‌سازی تدوین و تأیید کنید؛ نقشه راه و قواعد اعلام‌شده قفل می‌مانند.':'به‌صورت مرحله‌ای در خلق بازی خود مشارکت کنید؛ حتی اگر مشاهده‌گر شوید، حقوق اقتصادی پیشین باقی می‌ماند.'}}</p></div><div class="hp-prize" data-prize="target" aria-hidden="true"></div></section>
@@ -124,8 +137,8 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
   :project-id="project.id" :season-id="project.season_id" :position="workshopDraftStart?undefined:stage.position" :disabled="busy||project.paused"
   @updated="workshopRevision++;load()" @auth-error="e=>emit('auth-error',e)"/>
  <div class="academy-metrics"><div><small>استراحت</small><strong>{{fa(stage.rules.rest_hours)}} ساعت</strong></div><div><small>دروازه ورود</small><strong>{{fa(stage.rules.gate_hours)}} ساعت</strong></div><div v-if="stage.rules.decision"><small>زمان شورا</small><strong>{{councilDuration}}</strong></div><div v-if="project.production_estimate?.levels?.[stage.position]"><small>برآورد اجرای سطح</small><strong>{{productionEstimate(project.production_estimate.levels[stage.position])}}</strong></div><div><small>حداقل ورود</small><strong>{{fa(stage.rules.entry_min)}} تومان</strong></div><div><small>سقف هزینهٔ گزینه‌های برنده</small><strong>{{fa(stage.rules.option_budget)}} تومان</strong></div></div>
- <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{remaining(stage.rest_until)}}</small></div></div>
- <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{remaining(stage.gate_close_at)}}</small></div></div>
+ <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{restDone?'استراحت تمام شد. ورود با تکمیل پیش‌نیازهای سطح باز می‌شود.':remaining(stage.rest_until)}}</small></div></div>
+ <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{gateDone?'مهلت ورود تمام شد. شرایط شروع مرحلهٔ بعد در حال بررسی است.':remaining(stage.gate_close_at)}}</small></div></div>
  <div v-if="admin&&stage.status!=='draft'" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>
  </template>
  <div v-show="!levelPage||levelSection==='content'">

@@ -90,7 +90,18 @@ const phaseKey=computed(()=>project.value&&stage.value?[project.value.id,stage.v
 watch(phaseKey,(value,old)=>{if(!value||!old||value.split(':')[0]!==old.split(':')[0]||project.value?.journey?.paused)return;const s=stage.value,p=project.value,m=mission.value,phase=p.journey?.council?.phase;if(s.status==='awaiting_delivery'&&s.rules?.decision===false&&!p.stages.some(x=>x.position<s.position&&x.rules?.decision===false&&x.status==='completed')){gameFeedbackOnce('production:'+p.id+':'+s.id,'production','تبریک! وارد ساخت بازی شدیم','نتیجه انتخاب‌ها و سهم اثرگذاری خود را ببینید.',{projectId:p.id,action:'reports',decisions:p.journey?.decisions||[]});return;}if(['final_vote','runoff','completed'].includes(phase))return;gameFeedbackOnce('guide:'+value,'stage',m.title,m.you+' '+m.next);});
 watch(()=>[project.value?.id,project.value?.journey?.decisions],([id,decisions],[oldId,oldDecisions])=>{if(!id||id!==oldId||!decisions?.length)return;const known=new Set((oldDecisions||[]).map(d=>d.stage_id+':'+d.locked_at));for(const d of decisions){if(known.has(d.stage_id+':'+d.locked_at))continue;gameFeedbackOnce('result:'+d.stage_id+':'+(d.locked_at||d.winner_id),d.own_choice&&d.own_choice===d.winner?'win':'continue','نتیجه انتخاب این مرحله',d.winner,{decisions:[d]});}},{flush:'sync'});
 watch(()=>[project.value?.id,project.value?.journey?.released_at],([id,date],[oldId,oldDate])=>{if(id&&id===oldId&&date&&!oldDate)tab.value='mission';});
-onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();timer=setInterval(()=>{clock.value=Date.now();if(!busy.value&&!loading.value&&Math.floor(clock.value/1000)%30===0)load();},1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;request?.abort();});
+let nextJourneyRefresh=0;
+function refreshJourneyClock(){
+ clock.value=Date.now();
+ const current=stage.value;
+ const end=current?.status==='preparation'?current.rest_until:current?.status==='admission'?current.gate_close_at:null;
+ const elapsed=end&&Date.parse(end)<=clock.value;
+ if(!busy.value&&!loading.value&&clock.value>=nextJourneyRefresh){
+  nextJourneyRefresh=clock.value+(elapsed?5000:10000);
+  load();
+ }
+}
+onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();nextJourneyRefresh=Date.now()+10000;timer=setInterval(refreshJourneyClock,1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;request?.abort();});
 </script>
 <template>
  <div class="member-experience" :class="{'game-chat-focus':chatFocus}">

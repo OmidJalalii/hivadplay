@@ -1,7 +1,7 @@
 <script setup>
 import MeritReveal from './MeritReveal.vue';
 const reveal=ref(null);
-import {ref,computed,onMounted,onBeforeUnmount} from 'vue';
+import {ref,computed,onMounted,onBeforeUnmount,watch} from 'vue';
 import {GraduationCap,BookOpen,ShieldCheck,CheckCircle2,LockKeyhole,Wallet,ArrowLeft,Clock3,Sparkles,Info,PlayCircle,ClipboardCheck} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 const emit=defineEmits(['updated','auth-error']);
@@ -28,7 +28,9 @@ const order=computed(()=>data.value?.order);
 const pack=computed(()=>order.value?.snapshot);
 const lesson=computed(()=>data.value?.lessons.find(x=>x.id===lessonId.value));
 const attempt=computed(()=>data.value?.attempt);
-const remaining=computed(()=>Math.max(0,Math.floor((new Date(attempt.value?.expires_at||0).getTime()-clock.value)/1000)));
+const remaining=computed(()=>Math.max(0,Math.ceil((new Date(attempt.value?.expires_at||0).getTime()-clock.value)/1000)));
+const examExpired=computed(()=>attempt.value?.status==='in_progress'&&remaining.value===0);
+watch([examExpired,busy],([expired,saving])=>{if(expired&&!saving)load();});
 const questions=computed(()=>attempt.value?.questions||[]);
 const statusLabels={in_progress:'آزمون فعال',pending:'در انتظار بررسی مدیر',failed:'نیاز به تلاش مجدد',approved:'صلاحیت تأیید شده',rejected:'رد شده',expired:'مهلت پایان یافته'};
 const canStart=computed(()=>order.value&&(!pack.value.training||(data.value.progress.total>0&&data.value.progress.completed===data.value.progress.total))&&!['pending','approved'].includes(attempt.value?.status));
@@ -110,7 +112,7 @@ onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListe
    </section>
    <section v-if="!data.approved&&(!learning||activeExam||attempt?.status==='pending')" class="panel academy-assessment">
     <div class="panel-head"><div><h3>ارزیابی صلاحیت</h3><p>آزمون و تأیید مدیر</p></div><ClipboardCheck :size="23" class="gold-text"/></div>
-    <div v-if="attempt" class="exam-status"><span>{{statusLabels[attempt.status]||attempt.status}}</span><strong v-if="attempt.score!==null">نمره {{fa(attempt.score)}} از ۱۰۰ · حد نصاب {{fa(attempt.pass_mark)}}</strong><p v-if="attempt.review_note" class="justify">{{attempt.review_note}}</p></div>
+    <div v-if="attempt" class="exam-status"><span>{{statusLabels[examExpired?'expired':attempt.status]||attempt.status}}</span><strong v-if="attempt.score!==null">نمره {{fa(attempt.score)}} از ۱۰۰ · حد نصاب {{fa(attempt.pass_mark)}}</strong><p v-if="attempt.review_note" class="justify">{{attempt.review_note}}</p></div>
     <div v-if="attempt?.status==='in_progress'&&remaining>0&&questions.length" class="exam-form">
      <div class="exam-timer"><Clock3 :size="19"/> زمان باقی‌مانده: {{fa(Math.floor(remaining/60))}} دقیقه و {{fa(remaining%60)}} ثانیه</div>
      <button v-if="data.demo && data.can_skip_demo" class="btn subtle" :disabled="busy" @click="skipDemo">رد کردن آزمون آزمایشی با نمرهٔ ۸۰٪</button>

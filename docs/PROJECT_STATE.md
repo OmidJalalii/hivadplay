@@ -427,3 +427,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - مدیریت بازی → محتوای رأی‌گیری: administrators can confirm a warning to edit questions, options and media after members have been admitted. When a council exists, copy and media remain editable while ballot rules, approved option membership and cost/time are preserved. Destructive question/option removal remains limited to before admission.
 - Council start revalidates the derived budget after any pre-council edits. The image viewer opens in an uncropped fit-to-window view and offers «نمایش کامل» to return to it.
 - Verified npm run build and git diff --check. PHP runtime and browser UI were unavailable for execution.
+
+### Timed transitions without page reload
+- Discovery refreshes expired opening/closing countdowns automatically using effective season and game dates. Stage execution and member journey refresh automatically, and an expired Academy attempt refreshes its displayed status.
+- The existing ten-second scheduler now processes the isolated workshop database. Ready games start when participation closes or fills; expired rest and admission, council start and final counts use the existing service checks. Production reports retain their normal flow.
+- Verified npm run build, git diff --check and Node assertions for effective opening and closing times. Local Laravel scheduler and browser execution were unavailable.

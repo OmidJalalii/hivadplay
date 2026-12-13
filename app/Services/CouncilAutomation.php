@@ -1,21 +1,34 @@
 <?php
 namespace App\Services;
-use App\Models\{User,ProjectStage};
+use App\Models\{User,ProjectStage,GameProject};
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 final class CouncilAutomation {
  public function run():int{
-  if(!DemoLabService::enabled())return 0;
-  DemoLabService::assertDatabase();
+  $labEnabled=DemoLabService::enabled();
+  $workshop=app()->environment('local')&&BuildWorkshopService::enabled();
+  if(!$labEnabled&&!$workshop)return 0;
+  if($labEnabled)DemoLabService::assertDatabase();
+  elseif(DB::connection()->getDriverName()!=='mysql'||DB::selectOne('SELECT DATABASE() AS db')->db!==config('database.connections.mysql.database'))return 0;
   $admin=User::where('mobile','09120000001')->where('role','admin')->where('active',true)->first();
   if(!$admin)return 0;
-  return DemoLabService::exclusive(function()use($admin){
+  return DemoLabService::exclusive(function()use($admin,$labEnabled){
    $count=0;$svc=app(CouncilService::class);$stages=app(StageService::class);$lab=app(DemoLabService::class);
+   $due=GameProject::where('published',true)->where('paused',false)
+    ->whereHas('season',fn($query)=>$query->where('published',true))
+    ->whereHas('investments',fn($query)=>$query->where('status','committed'))
+    ->whereDoesntHave('stages',fn($query)=>$query->where('status','!=','draft'))
+    ->where('code','!=',DemoLabService::GAME);
+   $due->eachById(function($project)use($stages,$admin,&$count){
+    try{
+     if($stages->launchReadiness($project)['ready']){$stages->initialize($admin,$project->id);$count++;}
+    }catch(\Throwable $e){Log::warning('Automatic game launch deferred',['project_id'=>$project->id,'error'=>$e->getMessage()]);}
+   });
    foreach(ProjectStage::whereIn('status',['preparation','admission','awaiting_vote'])->whereHas('project',fn($q)=>$q->where('paused',false))->orderBy('id')->get() as $s){
     try{
      if($s->status==='preparation'&&(!$s->rest_until||!$s->rest_until->isFuture())&&$s->project->code===DemoLabService::GAME)$lab->prepareDemoOptions($admin,$s,$stages);
      if($s->status==='preparation'&&(!$s->rest_until||!$s->rest_until->isFuture())&&(!$s->rules['decision']||$s->options()->where('approved',true)->count()>=2)){$s=$stages->open($admin,$s->id);$count++;}
-     if($s->status==='admission'){$stages->autoEnrollFirst($admin,$s->id);$s=$stages->closeReadyFreeGate($admin,$s->id);if($s->status==='admission'&&$s->project->code===DemoLabService::GAME)$lab->autoJoinDemoBots($s);if($s->status==='admission'&&!$s->gate_close_at?->isFuture()){$s=$stages->close($admin,$s->id);$count++;}}
+     if($s->status==='admission'){$stages->autoEnrollFirst($admin,$s->id);if($labEnabled)$s=$stages->closeReadyFreeGate($admin,$s->id);if($s->status==='admission'&&$s->project->code===DemoLabService::GAME)$lab->autoJoinDemoBots($s);if($s->status==='admission'&&!$s->gate_close_at?->isFuture()){$s=$stages->close($admin,$s->id);$count++;}}
      if($s->status==='awaiting_vote'){if($s->project->code===DemoLabService::GAME)$lab->startDemoCouncil($admin,$s,$svc);else $svc->start($admin,$s->id);$count++;}
     }catch(\Throwable $e){Log::warning('Automatic stage transition deferred',['stage_id'=>$s->id,'error'=>$e->getMessage()]);}
    }
@@ -32,7 +45,7 @@ final class CouncilAutomation {
     }catch(\Throwable $e){Log::warning('Automatic council transition deferred',['stage_id'=>$id,'error'=>$e->getMessage()]);}
    }
    // Recover previously locked scenario decisions, without fabricating a production report.
-   foreach(ProjectStage::where('position',3)->where('status','awaiting_delivery')->whereHas('project',fn($q)=>$q->where('paused',false))->get() as $s){try{if($s->rules['decision']&&(!empty($s->result['winner'])||(!empty($s->result['questions'])&&!empty($s->result['locked_at'])))){$stages->deliver($admin,$s->id,'نتیجه قطعی انتخاب سناریو ثبت شد؛ این گزارش تکمیل تولید نیست.');$count++;}}catch(\Throwable $e){Log::warning('Scenario completion deferred',['stage_id'=>$s->id,'error'=>$e->getMessage()]);}}
+   if($labEnabled)foreach(ProjectStage::where('position',3)->where('status','awaiting_delivery')->whereHas('project',fn($q)=>$q->where('paused',false))->get() as $s){try{if($s->rules['decision']&&(!empty($s->result['winner'])||(!empty($s->result['questions'])&&!empty($s->result['locked_at'])))){$stages->deliver($admin,$s->id,'نتیجه قطعی انتخاب سناریو ثبت شد؛ این گزارش تکمیل تولید نیست.');$count++;}}catch(\Throwable $e){Log::warning('Scenario completion deferred',['stage_id'=>$s->id,'error'=>$e->getMessage()]);}}
    return $count;
   });
  }

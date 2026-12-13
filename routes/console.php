@@ -14,5 +14,5 @@ Artisan::command('hivad:release-check',function(){
     return in_array(false,$checks,true)?1:0;
 });
 
-// Local demo automation; scheduler is already started by easy-run.
+// Local demo and workshop automation; easy-run starts the scheduler.
 \Illuminate\Support\Facades\Schedule::call(fn()=>app(\App\Services\CouncilAutomation::class)->run())->name('hivad:council-auto')->everyTenSeconds()->withoutOverlapping();

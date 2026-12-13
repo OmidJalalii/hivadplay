@@ -9,25 +9,54 @@ import AmountSlider from './AmountSlider.vue';
 import ParticipationWelcome from './ParticipationWelcome.vue';
 const emit=defineEmits(['auth-error']);
 const data=ref(null),error=ref(''),notice=ref(''),busy=ref(false),season=ref(''),page=ref(1),selected=ref(null),amount=ref(0),confirm=ref(false),clock=ref(Date.now()),offset=ref(0);
-let timer,attemptKey=null,loadId=0;const detailEl=ref(null),welcome=ref(null);
+let timer,attemptKey=null,loadId=0,nextExpiryCheck=0;const detailEl=ref(null),welcome=ref(null);
 const projects=computed(()=>data.value?.projects?.data||[]);
 const game=computed(()=>projects.value.find(g=>g.id===selected.value));
 const maxAmount=computed(()=>game.value?Math.max(0,Math.min(game.value.remaining,game.value.personal_limit_remaining,game.value.solo_demo?6000000:1000000000,data.value.balances?.available_balance||0)):0);
-const eligible=computed(()=>data.value?.market_access&&data.value.demo&&game.value?.status==='open'&&!game.value.personal_amount&&maxAmount.value>=game.value.minimum&&clock.value+offset.value<new Date(game.value.closes_at).getTime());
+const eligible=computed(()=>data.value?.market_access&&data.value.demo&&game.value?.status==='open'&&!game.value.personal_amount&&maxAmount.value>=game.value.minimum&&clock.value+offset.value<deadline(game.value));
 const validAmount=computed(()=>eligible.value&&Number.isSafeInteger(amount.value)&&amount.value>=game.value.minimum&&amount.value<=maxAmount.value);
 const giftPart=computed(()=>Math.min(Math.max(0,Number(amount.value)||0),data.value?.balances?.gift_balance||0));
-async function load(){const id=++loadId;try{const q=new URLSearchParams({page:String(page.value)});if(season.value)q.set('season_id',season.value);const r=await api('/market?'+q);if(id!==loadId)return;data.value=r;if(r.server_time)offset.value=new Date(r.server_time).getTime()-Date.now();if(selected.value&&!projects.value.some(x=>x.id===selected.value))selected.value=null;}catch(e){if(id===loadId){error.value=e.message;emit('auth-error',e);}}}
+async function load(){const id=++loadId;try{const q=new URLSearchParams({page:String(page.value)});if(season.value)q.set('season_id',season.value);const r=await api('/market?'+q);if(id!==loadId)return;const previous=game.value;
+ data.value=r;
+ if(previous&&game.value&&previous.status!==game.value.status){
+  notice.value=game.value.status==='open'?'مشارکت در این بازی باز شد.':'وضعیت مشارکت بازی به‌روز شد.';
+ }
+ if(r.server_time)offset.value=new Date(r.server_time).getTime()-Date.now();if(selected.value&&!projects.value.some(x=>x.id===selected.value))selected.value=null;}catch(e){if(id===loadId){error.value=e.message;emit('auth-error',e);}}}
 const launch=ref(null);
 const gates={published:'معرفی بازی',market_finished:'پایان مهلت یا تکمیل ظرفیت',funding:'حداقل بودجه',members:'اعضای واجد شرایط',distribution:'رعایت سقف مشارکت هر فرد',roadmap:'نقشهٔ راه'};
 async function choose(p){
  launch.value=null;
  if(data.value?.market_access)api('/market/projects/'+p.id+'/readiness').then(r=>{if(selected.value===p.id)launch.value=r}).catch(()=>{});selected.value=p.id;amount.value=p.minimum;confirm.value=false;attemptKey=requestKey();error.value='';notice.value='';await nextTick();detailEl.value?.scrollIntoView({behavior:'smooth',block:'start'});}
 function changeSeason(){page.value=1;selected.value=null;load();}
-function countdown(p){if(!['open','upcoming'].includes(p.status))return marketStatuses[p.status];const end=p.status==='upcoming'?Math.max(new Date(p.opens_at).getTime(),new Date(p.season.opens_at).getTime()):Math.min(new Date(p.closes_at).getTime(),new Date(p.season.closes_at).getTime());let secs=Math.max(0,Math.floor((end-clock.value-offset.value)/1000));if(secs===0)return 'بازه پایان یافت؛ به‌روزرسانی کنید';const d=Math.floor(secs/86400),h=Math.floor(secs%86400/3600),m=Math.floor(secs%3600/60);return fa(d)+' روز · '+fa(h)+' ساعت · '+fa(m)+' دقیقه · '+fa(secs%60)+' ثانیه';}
-function shortCountdown(p){const end=p.status==='upcoming'?Math.max(Date.parse(p.opens_at),Date.parse(p.season?.opens_at)):Math.min(Date.parse(p.closes_at),Date.parse(p.season?.closes_at));const minutes=Math.max(0,Math.ceil((end-clock.value-offset.value)/60000));const hours=Math.ceil(minutes/60);if(!Number.isFinite(hours))return marketStatuses[p.status];if(!minutes)return 'بازه پایان یافته؛ تازه‌سازی کنید';if(minutes<60)return (p.status==='upcoming'?'آغاز تا ':'پایان تا ')+fa(minutes)+' دقیقه';return (p.status==='upcoming'?'آغاز تا ':'پایان تا ')+(hours>=24?fa(Math.floor(hours/24))+' روز و '+fa(hours%24)+' ساعت':fa(hours)+' ساعت');}
+function deadline(p){
+ const opens=p.status==='upcoming';
+ return (opens?Math.max:Math.min)(Date.parse(opens?p.opens_at:p.closes_at),Date.parse(opens?p.season?.opens_at:p.season?.closes_at));
+}
+function countdown(p,short=false){
+ if(!['open','upcoming'].includes(p.status))return marketStatuses[p.status];
+ const end=deadline(p);
+ if(!Number.isFinite(end))return marketStatuses[p.status];
+ const seconds=Math.ceil((end-clock.value-offset.value)/1000);
+ if(seconds<=0)return 'در حال بررسی وضعیت مشارکت…';
+ const label=p.status==='upcoming'?'شروع مشارکت تا ':'مهلت مشارکت تا ';
+ const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60);
+ if(short&&d)return label+fa(d)+' روز و '+fa(h)+' ساعت';
+ if(short&&h)return label+fa(h)+' ساعت و '+fa(m)+' دقیقه';
+ if(short&&m)return label+fa(m)+' دقیقه';
+ return label+[d&&fa(d)+' روز',h&&fa(h)+' ساعت',m&&fa(m)+' دقیقه',fa(seconds%60)+' ثانیه'].filter(Boolean).join(' و ');
+}
+function tick(){
+ clock.value=Date.now();
+ if(busy.value||clock.value<nextExpiryCheck)return;
+ if(projects.value.some(p=>['open','upcoming'].includes(p.status)&&deadline(p)<=clock.value+offset.value)){
+  nextExpiryCheck=clock.value+10000;
+  load();
+ }
+}
 async function invest(){if(busy.value||!validAmount.value||!confirm.value)return;busy.value=true;error.value='';const p=game.value;try{await api('/market/projects/'+p.id+'/invest','POST',{amount:amount.value,request_key:attemptKey,terms_version:p.terms_version,confirm:true});confirm.value=false;welcome.value={id:p.id,title:p.title,roadmap:p.roadmap||[],solo:!!p.solo_demo};}catch(e){error.value=e.message;await load();emit('auth-error',e);}finally{busy.value=false;}}
 function finishWelcome(){const id=welcome.value?.id;if(!id)return;welcome.value=null;window.location.hash='#/stages?project='+id;}
-onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>clearInterval(timer));
+onMounted(()=>{load();timer=setInterval(tick,1000);window.addEventListener('focus',tick);});
+onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('focus',tick);loadId++;});
 </script>
 <template>
  <div class="member-experience member-market">
@@ -41,7 +70,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
    <div class="game-badges"><span class="status-tag" :class="p.status==='open'?'success':p.status==='upcoming'?'gold':'inactive'">{{marketStatuses[p.status]}}</span><span v-if="p.personal_amount" class="status-tag gold">مشارکت شما ثبت شده</span></div>
    <h3>{{p.title}}</h3><p class="game-desc justify">{{p.description}}</p><small class="muted">ریسک نسبی: {{riskLabels[p.risk]}}</small><div class="game-meta"><div><small>حداقل مشارکت</small><b>{{fa(p.minimum)}} تومان</b></div><div><small>برآورد زمان ساخت</small><b>{{productionEstimate(p.production_estimate,p.duration_days)}}</b></div></div>
    <div class="fund-progress-label"><span>باقی‌مانده</span><strong>{{fa(p.remaining)}} تومان</strong></div>
-   <div v-if="['open','upcoming'].includes(p.status)" class="game-timer"><Clock3 :size="15"/>{{shortCountdown(p)}}</div><button class="btn full" :class="p.status==='open'?'primary':'subtle'" @click="choose(p)">کشف این بازی <ArrowLeft :size="17"/></button>
+   <div v-if="['open','upcoming'].includes(p.status)" class="game-timer"><Clock3 :size="15"/>{{countdown(p,true)}}</div><button class="btn full" :class="p.status==='open'?'primary':'subtle'" @click="choose(p)">کشف این بازی <ArrowLeft :size="17"/></button>
   </div></article></div>
   <div v-if="!game&&!projects.length" class="panel empty-state">{{season?'در این فصل بازی منتشرشده‌ای نیست.':'هنوز بازی‌ای در فصل‌های منتشرشده معرفی نشده است.'}}</div>
   <div v-if="!game&&data.projects?.last_page>1" class="pagination"><span>صفحه {{fa(page)}}</span><div><button class="btn subtle" :disabled="page<=1" @click="page--;load()">قبلی</button><button class="btn subtle" :disabled="page>=data.projects.last_page" @click="page++;load()">بعدی</button></div></div>
