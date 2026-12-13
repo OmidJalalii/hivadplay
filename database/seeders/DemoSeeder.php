@@ -5,12 +5,8 @@ use Illuminate\Database\Seeder;
 class DemoSeeder extends Seeder {
     public function run():void{
         if(!app()->environment(['local','testing'])||!config('hivad.demo_mode'))throw new \RuntimeException('Demo seeder disabled.');
-        if(config('hivad.blank_workshop')){
-            if(!\App\Services\BuildWorkshopService::enabled())throw new \RuntimeException('Workshop database guard failed.');
-            User::firstOrCreate(['mobile'=>'09120000001'],['name'=>'مدیر کل هیواد','role'=>'admin','membership_level'=>1,'active'=>true]);
-            $this->call(AcademyDemoSeeder::class);
-            return;
-        }
+        $workshop=config('hivad.blank_workshop');
+        if($workshop&&!\App\Services\BuildWorkshopService::enabled())throw new \RuntimeException('Workshop database guard failed.');
         $rows=[
             ['مدیر کل هیواد','09120000001','admin',1,true],
             ['مدیر تولید','09120000002','production',1,true],
@@ -21,8 +17,12 @@ class DemoSeeder extends Seeder {
             ['سامان محمدی','09120000007','member',2,true],
             ['مهسا کریمی','09120000008','member',1,true]
         ];
-        foreach($rows as [$name,$mobile,$role,$level,$active])User::firstOrCreate(['mobile'=>$mobile],['name'=>$name,'role'=>$role,'membership_level'=>$level,'active'=>$active]);
+        foreach($rows as [$name,$mobile,$role,$level,$active]){
+            if($workshop&&$role!=='admin'&&($role!=='member'||!$active))continue;
+            User::firstOrCreate(['mobile'=>$mobile],['name'=>$name,'role'=>$role,'membership_level'=>$level,'active'=>$active]);
+        }
         $this->call(AcademyDemoSeeder::class);
+        if($workshop)return;
         $this->call(MarketDemoSeeder::class);
         $this->call(StageDemoSeeder::class);
         if(app()->environment('local'))$this->call(BuildRoadmapDemoSeeder::class);

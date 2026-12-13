@@ -393,3 +393,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - وضعیت اجرا shows the maximum cost of approved winners. For each question it adds the highest costs up to the configured winner count. A legacy ballot uses its highest approved cost.
 - Removed manual budget entry. Admission checks the sum of derived level budgets against project capacity. Existing saved budget keys remain readable for compatibility.
 - Verified npm run build and git diff --check. PHP runtime was unavailable.
+
+### Ready workshop member accounts
+- The guarded local workshop seed adds the standard active members ending in 04, 05, 07 and 08. Re-running the launcher preserves existing accounts and authored game data. Level-two members retain the Academy demo eligibility path.
+- Verified git diff --check. PHP runtime and the local login flow were unavailable.
