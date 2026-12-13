@@ -105,17 +105,32 @@ final class StageService {
   },3);
  }
  private function withStage(int $id,callable $fn){return DB::transaction(function()use($id,$fn){$initial=ProjectStage::findOrFail($id);$project=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();$stage=ProjectStage::whereKey($id)->lockForUpdate()->firstOrFail();return $fn($project,$stage);},3);}
- public function saveOption(User $admin,int $id,?int $option,array $data):StageOption {
-  abort_unless($admin->active&&in_array($admin->role,['admin','production'],true),403);return $this->withStage($id,function($p,$s)use($admin,$option,$data){
-   if($p->paused||!$s->rules['decision']||!in_array($s->status,['draft','scheduled','preparation'],true))$this->fail('گزینه‌های مرحلهٔ تصمیم‌گیری تا پیش از باز شدن دروازه قابل ویرایش‌اند.');
+ public static function contentDraft(ProjectStage $stage):bool {
+  return in_array($stage->status,['draft','scheduled','preparation'],true);
+ }
+ public static function contentReviewed(ProjectStage $stage):bool {
+  return !self::contentDraft($stage);
+ }
+ public static function ballotStarted(ProjectStage $stage):bool {
+  return !in_array($stage->status,['draft','scheduled','preparation','admission','awaiting_vote'],true);
+ }
+ public function saveOption(User $admin,int $id,?int $option,array $data,bool $confirmed=false):StageOption {
+  abort_unless($admin->active&&in_array($admin->role,['admin','production'],true),403);return $this->withStage($id,function($p,$s)use($admin,$option,$data,$confirmed){
+   $reviewed=self::contentReviewed($s);
+   if(!$s->rules['decision']||(!$admin->isAdmin()&&($p->paused||$reviewed)))$this->fail('ویرایش این گزینه فقط برای مدیر مجاز است.');
+   if($reviewed&&!$confirmed)$this->fail('هشدار ویرایش پس از باز شدن ورود را تأیید کنید.');
+   if(self::ballotStarted($s)){
+    if(!$option)$this->fail('پس از شروع شورا نمی‌توان گزینهٔ جدید اضافه کرد.');
+    $data=array_intersect_key($data,array_flip(['title','description','advantages','drawbacks','image_url','video_url']));
+   }
    if(array_key_exists('estimate_minutes',$data)){
     $data['estimate_days']=$data['estimate_minutes']===null?null:(int)ceil($data['estimate_minutes']/1440);
    }elseif(array_key_exists('estimate_days',$data)){
     $data['estimate_minutes']=$data['estimate_days']===null?null:(int)$data['estimate_days']*1440;
    }
    $o=$option?$s->options()->whereKey($option)->firstOrFail():new StageOption(['project_stage_id'=>$s->id]);
-   $qid=array_key_exists('stage_question_id',$data)?$data['stage_question_id']:$o->stage_question_id;if($qid&&!QuestionCouncil::questions($s)->where('id',$qid)->exists())$this->fail('سؤال متعلق به این سطح نیست.');if(QuestionCouncil::has($s)&&!$qid&&$data['approved'])$this->fail('ابتدا سؤال گزینه را مشخص کنید.');
-   if(!$admin->isAdmin()){abort_unless(!$o->approved,403,'گزینه تاییدشده فقط توسط مدیر قابل ویرایش است.');$data['approved']=false;}$o->fill($data)->save();$this->audit($admin,'option_saved',$s,['option_id'=>$o->id,'approved'=>$o->approved]);return $o;
+   $qid=array_key_exists('stage_question_id',$data)?$data['stage_question_id']:$o->stage_question_id;if($qid&&!QuestionCouncil::questions($s)->where('id',$qid)->exists())$this->fail('سؤال متعلق به این سطح نیست.');if(!self::ballotStarted($s)&&QuestionCouncil::has($s)&&!$qid&&$data['approved'])$this->fail('ابتدا سؤال گزینه را مشخص کنید.');
+   if(!$admin->isAdmin()){abort_unless(!$o->approved,403,'گزینه تاییدشده فقط توسط مدیر قابل ویرایش است.');$data['approved']=false;}$o->fill($data)->save();$this->audit($admin,'option_saved',$s,['option_id'=>$o->id,'approved'=>$o->approved,'confirmed_live_edit'=>$reviewed]);return $o;
   });
  }
  public function open(User $admin,int $id,bool $early=false):ProjectStage {
@@ -123,9 +138,7 @@ final class StageService {
    if($p->paused||$s->status!=='preparation'||(!$early&&$s->rest_until?->isFuture()))$this->fail('مرحله هنوز آماده انتشار نیست.');
    if($s->rules['decision']){
     QuestionCouncil::validateReady($s);
-    $budget=$p->stages()->with('options')->get()->sum(fn($level)=>$level->rules['decision']
-     ? QuestionCouncil::maximumOptionCost(QuestionCouncil::questions($level)->get(),$level->options) : 0);
-    if($budget>$p->capacity)$this->fail('جمع بیشترین هزینهٔ ممکن گزینه‌های برنده در سطح‌ها از ظرفیت کل بازی بیشتر است.');
+    QuestionCouncil::validateProjectBudget($p);
    }
    $owners=$this->owners($this->positions($p));foreach($owners as $uid=>$amount)StageMembership::firstOrCreate(['project_stage_id'=>$s->id,'user_id'=>$uid],['status'=>'observer']);
    $s->update(['status'=>'admission','gate_open_at'=>now(),'gate_close_at'=>$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?now()->addMinutes(3):now()->addHours($s->rules['gate_hours'])]);$this->audit($admin,'gate_opened',$s,['early'=>$early]);$this->enrollFirst($admin,$p,$s);return $s;

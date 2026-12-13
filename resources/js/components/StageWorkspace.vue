@@ -13,7 +13,13 @@ import QuestionEditor from './QuestionEditor.vue';
 const props=defineProps({admin:{type:Boolean,default:false},production:Boolean,projectScope:Number,levelPage:Boolean,levelPosition:Number,levelSection:String,planLockReason:String}),emit=defineEmits(['auth-error','edit-plan','open-level']);
 const projects=ref([]),projectId=ref(null),stageId=ref(null),busy=ref(false),error=ref(''),notice=ref(''),editing=ref(false),form=ref({}),ack=ref(false),report=ref(''),clock=ref(Date.now()),loaded=ref(false);
 const confirmRemoval=ref(null), optionEditor=ref(null);
-const canEditOptions=computed(()=>(props.admin||props.production)&&!project.value?.paused&&stage.value?.rules?.decision&&['draft','scheduled','preparation'].includes(stage.value.status));
+const confirmedContentStage=ref(null);
+const beforeAdmission=computed(()=>['draft','scheduled','preparation'].includes(stage.value?.status));
+const ballotStarted=computed(()=>!beforeAdmission.value&&!['admission','awaiting_vote'].includes(stage.value?.status));
+const confirmedContentEdit=computed(()=>confirmedContentStage.value===stage.value?.id);
+const canEditOptions=computed(()=>stage.value?.rules?.decision&&(props.admin
+ ? beforeAdmission.value||confirmedContentEdit.value
+ : props.production&&!project.value?.paused&&beforeAdmission.value));
 const canEditOption=option=>canEditOptions.value&&(props.admin||!option.approved);
 let timer,key=requestKey();let initialSelection=true;
 const project=computed(()=>projects.value.find(p=>p.id===projectId.value));
@@ -68,7 +74,7 @@ async function save(){
   const result=await api(endpoint,v.id?'PUT':'POST',{
    stage_question_id:v.stage_question_id||null,title:v.title,advantages:v.advantages,drawbacks:v.drawbacks,difficulty:v.difficulty||null,
    estimate_minutes:v.estimate_minutes||null,description:v.description,image_url:v.image_url||null,
-   video_url:v.video_url||null,cost:Number(v.cost),approved:props.production?false:v.approved,
+   video_url:v.video_url||null,cost:Number(v.cost),approved:props.production?false:v.approved,confirm_live_edit:confirmedContentEdit.value,
   });
   savedOptionId=result.option.id;
  },'گزینه ذخیره شد. می‌توانید رسانهٔ آن را اضافه کنید.');
@@ -122,14 +128,20 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
  <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{remaining(stage.gate_close_at)}}</small></div></div>
  <div v-if="admin&&stage.status!=='draft'" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>
  </template>
- <div v-show="!levelPage||levelSection==='content'"><QuestionEditor :key="stage.id" :stage="stage" :managed="(admin||production)&&stage.rules.decision" :editable="admin&&canEditOptions" @updated="load" @change-view="closeOptionEditor" @auth-error="e=>emit('auth-error',e)">
+ <div v-show="!levelPage||levelSection==='content'">
+ <div v-if="admin&&stage.rules.decision&&!beforeAdmission" class="hint">
+  <label class="toggle-row"><input type="checkbox" :checked="confirmedContentEdit" @change="confirmedContentStage=$event.target.checked?stage.id:null;closeOptionEditor()">
+   {{ballotStarted?'شورا شروع شده است. اصلاح متن و رسانه برای اعضا قابل مشاهده است.':'ورود اعضا باز شده است. تغییر سؤال‌ها و گزینه‌ها برای اعضا قابل مشاهده است.'}} تأیید ویرایش
+  </label>
+ </div>
+ <QuestionEditor :key="stage.id" :stage="stage" :managed="(admin||production)&&stage.rules.decision" :editable="admin&&canEditOptions" :confirmed="confirmedContentEdit" :content-only="ballotStarted" :allow-delete="beforeAdmission" @updated="load" @change-view="closeOptionEditor" @auth-error="e=>emit('auth-error',e)">
  <template #options="{question,options,allowCreate}">
-  <div class="panel-head"><h4>{{question?'گزینه‌ها':'گزینه‌های مرحله'}}</h4><button v-if="canEditOptions&&allowCreate" type="button" class="btn subtle" @click="edit(null,question?.id??null)"><Plus :size="18"/> افزودن گزینه</button></div>
+  <div class="panel-head"><h4>{{question?'گزینه‌ها':'گزینه‌های مرحله'}}</h4><button v-if="canEditOptions&&allowCreate&&!ballotStarted" type="button" class="btn subtle" @click="edit(null,question?.id??null)"><Plus :size="18"/> افزودن گزینه</button></div>
   <div v-if="!options.length&&!editing" class="empty-state">هنوز گزینه‌ای ثبت نشده است.</div>
- <form v-if="editing&&canEditOptions&&editingQuestion===(question?.id??null)" ref="optionEditor" class="form-stack stage-form" @submit.prevent="save"><h4>{{form.id?'ویرایش گزینه':'گزینهٔ جدید'}}</h4><label v-if="form.id&&stage.questions?.length">انتقال به سؤال<select v-model="form.stage_question_id" required><option :value="null" disabled>انتخاب سؤال</option><option v-for="q in stage.questions" :key="q.id" :value="q.id">{{q.title}}</option></select></label><label>عنوان<input v-model="form.title" required maxlength="150"></label><label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label><label>مزیت<textarea v-model="form.advantages" maxlength="600"/></label>
+ <form v-if="editing&&canEditOptions&&editingQuestion===(question?.id??null)" ref="optionEditor" class="form-stack stage-form" @submit.prevent="save"><h4>{{form.id?'ویرایش گزینه':'گزینهٔ جدید'}}</h4><label v-if="!ballotStarted&&form.id&&stage.questions?.length">انتقال به سؤال<select v-model="form.stage_question_id" required><option :value="null" disabled>انتخاب سؤال</option><option v-for="q in stage.questions" :key="q.id" :value="q.id">{{q.title}}</option></select></label><label>عنوان<input v-model="form.title" required maxlength="150"></label><label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label><label>مزیت<textarea v-model="form.advantages" maxlength="600"/></label>
  <label>چالش یا محدودیت<textarea v-model="form.drawbacks" maxlength="600"/></label>
- <label>زمان اجرا (دقیقه)<input type="number" v-model.number="form.estimate_minutes" min="1" max="5256000"><small v-if="Number.isFinite(form.estimate_minutes)&&form.estimate_minutes>=0" class="muted">معادل {{formatDuration(form.estimate_minutes)}}</small></label>
- <label>پیچیدگی<select v-model="form.difficulty"><option value="">مشخص نشده</option><option value="low">کم</option><option value="medium">متوسط</option><option value="high">زیاد</option></select></label><label>هزینه (تومان)<MoneyInput v-model="form.cost" :min="0" required/></label><label>تصویر HTTPS<input v-model="form.image_url" type="url" dir="ltr"></label><img data-image-zoom tabindex="0" role="button" v-if="/^https:\/\//i.test(form.image_url||'')" class="stage-link-preview" :src="form.image_url" alt="پیش‌نمایش تصویر گزینه"><label>ویدئو HTTPS<input v-model="form.video_url" type="url" dir="ltr"></label><label v-if="admin" class="toggle-row"><input v-model="form.approved" type="checkbox"> تأیید امکان‌سنجی فنی و مالی</label><div class="modal-actions"><button type="button" class="btn subtle" @click="editing=false">انصراف</button><button class="btn primary" :disabled="busy">ذخیره گزینه</button></div></form>
+ <template v-if="!ballotStarted"><label>زمان اجرا (دقیقه)<input type="number" v-model.number="form.estimate_minutes" min="1" max="5256000"><small v-if="Number.isFinite(form.estimate_minutes)&&form.estimate_minutes>=0" class="muted">معادل {{formatDuration(form.estimate_minutes)}}</small></label>
+ <label>پیچیدگی<select v-model="form.difficulty"><option value="">مشخص نشده</option><option value="low">کم</option><option value="medium">متوسط</option><option value="high">زیاد</option></select></label><label>هزینه (تومان)<MoneyInput v-model="form.cost" :min="0" required/></label></template><label>تصویر HTTPS<input v-model="form.image_url" type="url" dir="ltr"></label><img data-image-zoom tabindex="0" role="button" v-if="/^https:\/\//i.test(form.image_url||'')" class="stage-link-preview" :src="form.image_url" alt="پیش‌نمایش تصویر گزینه"><label>ویدئو HTTPS<input v-model="form.video_url" type="url" dir="ltr"></label><label v-if="admin&&!ballotStarted" class="toggle-row"><input v-model="form.approved" type="checkbox"> تأیید امکان‌سنجی فنی و مالی</label><div class="modal-actions"><button type="button" class="btn subtle" @click="editing=false">انصراف</button><button class="btn primary" :disabled="busy">ذخیره گزینه</button></div></form>
  <div class="stage-options">
   <article v-for="o in options" :key="o.id" :id="'stage-option-'+o.id" class="module-card">
    <div class="level-option-title"><img data-image-zoom tabindex="0" role="button" v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy"><div><b>{{o.title}}</b><p class="justify">{{o.description}}</p></div></div>
@@ -138,7 +150,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
    <span v-if="admin" class="status-tag" :class="o.approved?'success':'inactive'">{{o.approved?'تأیید شده':'پیش‌نویس'}}</span>
    <div v-if="canEditOption(o)" class="inline-actions">
     <button type="button" class="btn subtle" :disabled="busy" @click="edit(o,question?.id??null)"><Pencil :size="16"/> ویرایش</button>
-    <button type="button" class="btn subtle" :disabled="busy" @click="confirmRemoval=o.id"><Trash2 :size="16"/> حذف گزینه</button>
+    <button type="button" class="btn subtle" v-if="beforeAdmission" :disabled="busy" @click="confirmRemoval=o.id"><Trash2 :size="16"/> حذف گزینه</button>
    </div>
    <div v-if="confirmRemoval===o.id&&canEditOption(o)" class="hint">
     <p>«{{o.title}}» و فایل‌هایش حذف شوند؟</p>
@@ -148,7 +160,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
     </div>
    </div>
    <OptionMedia v-if="o.media?.length||canEditOption(o)" :option="o" :stage-id="stage.id"
-    :editable="canEditOption(o)" @updated="load" @auth-error="e=>emit('auth-error',e)"/>
+    :editable="canEditOption(o)" :confirmed="confirmedContentEdit" @updated="load" @auth-error="e=>emit('auth-error',e)"/>
   </article>
  </div>
  </template>

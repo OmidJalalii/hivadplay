@@ -422,3 +422,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - The discovery game details show a vertical roadmap with estimated duration visible and per-step requirements expandable.
 - Content images in game covers, options, file previews, reports, releases, playtest feedback and the landing page open a shared keyboard-operable zoom viewer.
 - Verified npm run build and git diff --check. Browser UI was not exercised.
+
+### Admin corrections to council content and full image display
+- مدیریت بازی → محتوای رأی‌گیری: administrators can confirm a warning to edit questions, options and media after members have been admitted. When a council exists, copy and media remain editable while ballot rules, approved option membership and cost/time are preserved. Destructive question/option removal remains limited to before admission.
+- Council start revalidates the derived budget after any pre-council edits. The image viewer opens in an uncropped fit-to-window view and offers «نمایش کامل» to return to it.
+- Verified npm run build and git diff --check. PHP runtime and browser UI were unavailable for execution.

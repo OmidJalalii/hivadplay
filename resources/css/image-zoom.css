@@ -12,3 +12,5 @@
 .image-zoom-viewport img{display:block;max-width:none;max-height:none;height:auto}
 .image-zoom-viewport.is-zoomed img{margin-inline:auto}
 .game-cover .cover-zoom-cue{position:absolute;left:12px;bottom:12px;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#141519d0;color:white;pointer-events:none}
+
+.image-zoom-viewport:not(.is-zoomed) img{max-width:100%;max-height:100%;object-fit:contain}

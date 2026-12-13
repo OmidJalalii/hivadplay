@@ -242,6 +242,7 @@ final class CouncilService {
   $eligible=User::whereIn('id',$ids)->orderBy('id')->lockForUpdate()->get()->filter(fn($x)=>$this->market->access($x));$weights=$stakes->only($eligible->pluck('id')->all())->filter(fn($n)=>$n>0);
   if($weights->count()<7||$weights->max()*100>$weights->sum()*$p->max_percent)$this->fail('حد نصاب یا تمرکز سرمایهٔ اعضای شورا معتبر نیست.');
   QuestionCouncil::validateReady($s);
+  QuestionCouncil::validateProjectBudget($p);
   $steps=$s->rules['decision_steps']??[];
   $minutes=$steps?self::decisionMinutes($steps):(int)$s->rules['council_hours']*60;
   $start=now();$end=$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?$start->copy()->addMinutes(8):$start->copy()->addMinutes($minutes);$cid=$this->t('stage_councils')->insertGetId(['project_stage_id'=>$s->id,'starts_at'=>$start,'ends_at'=>$end,'status'=>'running','flow_mode'=>($s->rules['flow_mode']??'legacy')==='compact'?'compact':'legacy','created_at'=>$start,'updated_at'=>$start]);

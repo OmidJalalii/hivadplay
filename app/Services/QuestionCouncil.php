@@ -7,16 +7,23 @@ final class QuestionCouncil {
  private static function fail(string $message):never{throw ValidationException::withMessages(['questions'=>$message]);}
  public static function questions(ProjectStage $s){return DB::table('stage_questions')->where('project_stage_id',$s->id)->orderBy('position')->orderBy('id');}
  public static function has(ProjectStage $s):bool{return self::questions($s)->exists();}
- public static function save(User $u,int $stage,?int $id,?array $data):void{
+ public static function save(User $u,int $stage,?int $id,?array $data,bool $confirmed=false):void{
   abort_unless($u->active&&$u->isAdmin(),403);
-  DB::transaction(function()use($u,$stage,$id,$data){
+  DB::transaction(function()use($u,$stage,$id,$data,$confirmed){
    $initial=ProjectStage::findOrFail($stage);$p=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();$s=ProjectStage::whereKey($stage)->lockForUpdate()->firstOrFail();
-   if($p->paused||!$s->rules['decision']||!in_array($s->status,['draft','scheduled','preparation'],true))self::fail('سؤال‌ها فقط قبل از باز شدن دروازه قابل ویرایش‌اند.');
+   $reviewed=StageService::contentReviewed($s);
+   if(!$s->rules['decision'])self::fail('این سطح سؤال رأی‌گیری ندارد.');
+   if($reviewed&&!$confirmed)self::fail('هشدار ویرایش پس از باز شدن ورود را تأیید کنید.');
+   if($reviewed&&$data===null)self::fail('پس از باز شدن ورود، حذف سؤال مجاز نیست.');
+   if(StageService::ballotStarted($s)){
+    if(!$id)self::fail('پس از شروع شورا نمی‌توان سؤال جدید اضافه کرد.');
+    $data=array_intersect_key($data,array_flip(['title','description']));
+   }
    if($id&&!self::questions($s)->where('id',$id)->exists())abort(404);
    if($data===null){if($s->options()->where('stage_question_id',$id)->exists())self::fail('ابتدا گزینه‌های این سؤال را منتقل یا حذف کنید.');self::questions($s)->where('id',$id)->delete();}
    elseif($id){self::questions($s)->where('id',$id)->update($data+['updated_at'=>now()]);}
    else{if(self::questions($s)->count()>=20)self::fail('حداکثر ۲۰ سؤال مجاز است.');$id=DB::table('stage_questions')->insertGetId($data+['project_stage_id'=>$stage,'created_at'=>now(),'updated_at'=>now()]);}
-   AuditLog::create(['actor_id'=>$u->id,'action'=>'council.question_changed','metadata'=>['stage_id'=>$stage,'question_id'=>$id,'deleted'=>$data===null]]);
+   AuditLog::create(['actor_id'=>$u->id,'action'=>'council.question_changed','metadata'=>['stage_id'=>$stage,'question_id'=>$id,'deleted'=>$data===null,'confirmed_live_edit'=>$reviewed]]);
   },3);
  }
  public static function maximumOptionCost($questions,$options):int{
@@ -25,6 +32,11 @@ final class QuestionCouncil {
   $byQuestion=$approved->groupBy('stage_question_id');
   return (int)$questions->sum(fn($question)=>$byQuestion->get($question->id,collect())
    ->sortByDesc('cost')->take($question->winner_count)->sum('cost'));
+ }
+ public static function validateProjectBudget(GameProject $p):void{
+    $budget=$p->stages()->with('options')->get()->sum(fn($level)=>$level->rules['decision']
+     ? QuestionCouncil::maximumOptionCost(QuestionCouncil::questions($level)->get(),$level->options) : 0);
+    if($budget>$p->capacity)self::fail('جمع بیشترین هزینهٔ ممکن گزینه‌های برنده در سطح‌ها از ظرفیت کل بازی بیشتر است.');
  }
  public static function validateReady(ProjectStage $s):void{
   $questions=self::questions($s)->get();

@@ -8,13 +8,13 @@ function showImage(source, trigger){
  const dialog=document.createElement('dialog');
  dialog.className='image-zoom-dialog';
  dialog.dir='rtl';
- dialog.setAttribute('aria-label',source.alt||'نمایش تصویر');
+ dialog.setAttribute('aria-label',source.alt||'نمایش کامل تصویر');
  dialog.innerHTML=`
   <div class="image-zoom-controls">
    <button type="button" data-zoom="close" aria-label="بستن تصویر" autofocus>×</button>
    <button type="button" data-zoom="in" aria-label="بزرگ‌نمایی">+</button>
    <button type="button" data-zoom="out" aria-label="کوچک‌نمایی">−</button>
-   <button type="button" data-zoom="fit">اندازهٔ اولیه</button>
+   <button type="button" data-zoom="fit">نمایش کامل</button>
   </div>
   <div class="image-zoom-viewport" tabindex="0" aria-label="تصویر قابل پیمایش"><img></div>`;
 

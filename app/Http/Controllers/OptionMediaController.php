@@ -1,20 +1,23 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\{GameProject,ProjectStage,StageOption,AuditLog};
-use App\Services\{StageChatService,MarketService};
+use App\Services\{StageChatService,MarketService,StageService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB,Storage};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 class OptionMediaController {
  private function staff($u):bool{return $u->active&&in_array($u->role,['admin','production'],true);}
- private function edit(Request $r,int $stage,int $option,callable $fn){
+ private function edit(Request $r,int $stage,int $option,callable $fn,bool $deletingOption=false){
   abort_unless($this->staff($r->user()),403);
-  return DB::transaction(function()use($r,$stage,$option,$fn){
+  return DB::transaction(function()use($r,$stage,$option,$fn,$deletingOption){
    $initial=ProjectStage::findOrFail($stage);$p=GameProject::whereKey($initial->game_project_id)->lockForUpdate()->firstOrFail();
    $s=ProjectStage::whereKey($stage)->lockForUpdate()->firstOrFail();$o=$s->options()->whereKey($option)->firstOrFail();
    abort_unless($s->status==='draft'||app(MarketService::class)->demo(),403);
-   abort_unless(in_array($s->status,['draft','scheduled','preparation'],true)&&$s->rules['decision']&&!$p->paused&&($r->user()->isAdmin()||!$o->approved),409,'رسانهٔ گزینه پیش از باز شدن دروازهٔ مرحله قابل تغییر است.');
+   $admin=$r->user()->isAdmin();
+   $draft=StageService::contentDraft($s);
+   abort_unless($s->rules['decision']&&($draft||!$deletingOption)&&($admin||($draft&&!$p->paused&&!$o->approved)),409,'ویرایش این محتوا در وضعیت فعلی مجاز نیست.');
+   if(!$draft&&!$r->boolean('confirm_live_edit'))throw ValidationException::withMessages(['files'=>'هشدار ویرایش پس از باز شدن ورود را تأیید کنید.']);
    return $fn($o,$s);
   });
  }
@@ -57,7 +60,7 @@ class OptionMediaController {
     'stage_id'=>$s->id,'project_id'=>$s->game_project_id,'option_id'=>$o->id,
    ]]);
    return $paths;
-  });
+  },true);
   if($paths)Storage::disk('local')->delete($paths);
   return response()->json(['ok'=>true]);
  }

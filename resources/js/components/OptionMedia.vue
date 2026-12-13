@@ -3,12 +3,12 @@ import CropFilePicker from './CropFilePicker.vue';
 import {ref,computed} from 'vue';
 import {ChevronLeft,ChevronRight,FileText,Upload,Trash2} from 'lucide-vue-next';
 import {api,fa} from '../api';
-const props=defineProps({option:{type:Object,required:true},stageId:Number,editable:Boolean});const emit=defineEmits(['updated','auth-error']);
+const props=defineProps({option:{type:Object,required:true},stageId:Number,editable:Boolean,confirmed:Boolean});const emit=defineEmits(['updated','auth-error']);
 const index=ref(0),busy=ref(false),error=ref(''),files=ref([]);
 const media=computed(()=>props.option.media||[]);const selected=computed(()=>media.value[Math.min(index.value,Math.max(0,media.value.length-1))]);
 const base=computed(()=>'/stages/'+props.stageId+'/options/'+props.option.id+'/media');
-async function upload(){if(busy.value||!files.value.length)return;busy.value=true;error.value='';try{const d=new FormData();for(const f of files.value)d.append('files[]',f);await api(base.value,'POST',d);files.value=[];emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
-async function remove(m){if(busy.value)return;busy.value=true;error.value='';try{await api(base.value+'/'+m.id,'DELETE');emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+async function upload(){if(busy.value||!files.value.length)return;busy.value=true;error.value='';try{const d=new FormData();if(props.confirmed)d.append("confirm_live_edit","1");for(const f of files.value)d.append('files[]',f);await api(base.value,'POST',d);files.value=[];emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+async function remove(m){if(busy.value)return;busy.value=true;error.value='';try{await api(base.value+'/'+m.id,'DELETE',props.confirmed?{confirm_live_edit:true}:undefined);emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 </script>
 <template>
  <section v-if="media.length||editable" class="option-media">
