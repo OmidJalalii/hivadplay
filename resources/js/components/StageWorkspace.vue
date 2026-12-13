@@ -38,6 +38,9 @@ const councilDuration=computed(()=>{
  return productionEstimate({min_minutes:minutes,max_minutes:minutes});
 });
 const started=computed(()=>project.value?.stages.some(stage=>stage.status!=='draft'));
+const workshopDraftStart=computed(()=>props.admin&&props.levelPage&&project.value?.workshop&&!started.value
+ &&stage.value?.status==='draft'&&stage.value.id===levelRows.value[0]?.stage?.id);
+
 function prepareDrafts(){
  return perform(()=>api('/admin/stages/projects/'+projectId.value+'/drafts','POST',{}),'سؤال‌ها و گزینه‌های این سطح آمادهٔ ثبت هستند.');
 }
@@ -102,9 +105,16 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
  <section v-if="stage&&(!admin||!projectScope||levelPage)" class="panel stage-detail">
  <div class="panel-head"><div><h3>{{levelPage?(levelSection==='execution'?'وضعیت اجرای سطح':'محتوای رأی‌گیری'):'سطح '+fa(stage.position)+' · '+stage.title}}</h3><p v-if="!levelPage||levelSection==='content'">{{stage.description}}</p></div><span class="status-tag gold">{{labels[stage.status]}}</span></div>
  <template v-if="!levelPage||levelSection==='execution'">
- <WorkshopStepButton v-if="admin&&project.workshop&&['preparation','admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status)" :project-id="project.id" :position="stage.position" :disabled="busy||project.paused"
-  @updated="workshopRevision++;load()" @auth-error="emit('auth-error',$event)"/>
- <p v-if="levelPage&&stage.status==='draft'" class="hint">این سطح پیش‌نویس است و هنوز برای اعضا باز نشده.</p>
+ <section v-if="levelPage&&stage.status==='draft'" class="hint">
+  <div>
+   <strong>اجرای بازی را شروع کنید</strong>
+   <p>این سطح پیش‌نویس است. بعد از شروع بازی، سطح اول وارد آماده‌سازی می‌شود و همان‌جا می‌توانید ورود اعضا را باز کنید.</p>
+  </div>
+  <a v-if="admin" class="btn subtle" :href="'#/admin-game?project='+project.id+'&tool=roadmap'">رفتن به مسیر ساخت بازی</a>
+ </section>
+ <WorkshopStepButton v-if="workshopDraftStart||(admin&&project.workshop&&['preparation','admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status))"
+  :project-id="project.id" :position="workshopDraftStart?undefined:stage.position" :disabled="busy||project.paused"
+  @updated="workshopRevision++;load()" @auth-error="e=>emit('auth-error',e)"/>
  <div class="academy-metrics"><div><small>استراحت</small><strong>{{fa(stage.rules.rest_hours)}} ساعت</strong></div><div><small>دروازه ورود</small><strong>{{fa(stage.rules.gate_hours)}} ساعت</strong></div><div v-if="stage.rules.decision"><small>زمان شورا</small><strong>{{councilDuration}}</strong></div><div v-if="project.production_estimate?.levels?.[stage.position]"><small>برآورد اجرای سطح</small><strong>{{productionEstimate(project.production_estimate.levels[stage.position])}}</strong></div><div><small>حداقل ورود</small><strong>{{fa(stage.rules.entry_min)}} تومان</strong></div><div><small>سقف هزینه گزینه</small><strong>{{fa(stage.rules.option_budget)}} تومان</strong></div></div>
  <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{remaining(stage.rest_until)}}</small></div></div>
  <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{remaining(stage.gate_close_at)}}</small></div></div>

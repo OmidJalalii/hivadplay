@@ -372,3 +372,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - مدیریت بازی → سطح → تنظیمات و زمان‌بندی → الگو → چینش آزاد نوبت‌ها. Add, repeat, move or remove discussion, capital and voting windows before the pinned final ballot. Each window has a title, description, time and independent extra capabilities. Preliminary ballots have separate rounds and respect question confidentiality. Final and runoff ballots are always secret in this mode. The existing 720-hour combined duration remains.
 - Legacy rules and running councils retain their behavior. Capital settlement remains an audited gate and extends downstream windows if settlement is delayed. Added a migration to widen round IDs. No deployment.
 - Verified npm run build, PHP lint, git diff --check, timeline assertions and Laravel smoke on isolated SQLite hivadplay_v2_test covering 12 windows, simultaneous permissions, preliminary ballot separation, settlement and certified final-stage progression. MySQL migration and browser rendering were not exercised here.
+
+### Draft level execution guidance
+- A draft level's execution tab now links to the build roadmap and explains when admission becomes available. In the isolated workshop the first draft also exposes «تست مرحله» directly; server readiness and permission checks still apply.
+- Verified npm run build and git diff --check. No deployment.
