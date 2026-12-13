@@ -23,7 +23,7 @@ async function openReview(r){
 function switchTab(key){tab.value=key;editor.value=null;review.value=null;error.value='';}
 async function perform(fn,message){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn();notice.value=message;editor.value=null;review.value=null;await load();emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 async function save(){const kind=editor.value;const body={};for(const k of Object.keys(defaults[kind]))body[k]=form.value[k];if(kind==='packages'){body.price=Number(body.price);body.gift=Number(body.gift);}if(kind==='lessons'){body.minutes=Number(body.minutes);body.position=Number(body.position);body.video_url=body.video_url||null;}if(kind==='questions')body.correct_index=Number(body.correct_index);await perform(()=>api('/admin/academy/'+kind+(form.value.id?'/'+form.value.id:''),form.value.id?'PUT':'POST',body),'اطلاعات ذخیره شد.');}
-async function decide(){const r=review.value;await perform(()=>api('/admin/academy/reviews/'+r.id,'POST',{decision:r.decision,note:r.note||null}),'نتیجه ارزیابی ثبت شد.');}
+async function decide(){const r=review.value;await perform(()=>api('/admin/academy/reviews/'+r.id,'POST',{decision:r.decision,note:r.decision==='reject'?r.note.trim():null}),'نتیجه ارزیابی ثبت شد.');}
 function snapshot(s){if(typeof s==='string'){try{return JSON.parse(s);}catch{return {};}}return s||{};}
 onMounted(load);
 </script>
@@ -54,11 +54,14 @@ onMounted(load);
  </dialog></Teleport>
  <Teleport to="body"><dialog v-if="review" ref="reviewDialog" class="panel academy-review-dialog" dir="rtl" aria-labelledby="review-title" @close="review=null"><div class="panel-head"><div><h3 id="review-title">بررسی صلاحیت {{review.name}}</h3><p>تصمیم و نام مدیر بررسی‌کننده ذخیره می‌شوند.</p></div><button class="icon-btn" aria-label="بستن" @click="reviewDialog.close()"><X :size="21"/></button></div>
   <div v-if="error" class="error-box" role="alert">{{error}}</div>
-  <form class="form-stack" @submit.prevent="decide"><label>نتیجه<select v-model="review.decision"><option value="approve">تأیید صلاحیت</option><option value="reject">رد درخواست</option></select></label><label>توضیحات (برای رد الزامی)<textarea v-model="review.note" :required="review.decision==='reject'" rows="4"></textarea></label><div class="hint">اگر پکیج شامل بازار باشد، تأیید مدیر سطح ۲ و هدیه آزمایشی را فعال می‌کند. برای پکیج فقط آموزشی، نتیجه آموزش تأیید می‌شود.</div><div class="modal-actions"><button type="button" class="btn subtle" @click="reviewDialog.close()">انصراف</button><button class="btn primary" :disabled="busy">ثبت تصمیم</button></div></form>
+  <form class="form-stack" @submit.prevent="decide"><label>نتیجه<select v-model="review.decision"><option value="approve">تأیید صلاحیت</option><option value="reject">رد درخواست</option></select></label><label v-if="review.decision==='reject'" class="review-rejection-reason">دلیل رد درخواست<textarea v-model.trim="review.note" required maxlength="3000" rows="4"></textarea></label><div v-else class="hint">اگر پکیج شامل بازار باشد، تأیید مدیر سطح ۲ و هدیه آزمایشی را فعال می‌کند. برای پکیج فقط آموزشی، نتیجه آموزش تأیید می‌شود.</div><div class="modal-actions"><button type="button" class="btn subtle" @click="reviewDialog.close()">انصراف</button><button class="btn primary" :disabled="busy">ثبت تصمیم</button></div></form>
  </dialog></Teleport>
 </template>
 
 <style scoped>
 .academy-review-dialog{width:min(560px,calc(100vw - 24px));max-height:85dvh;margin:auto;overflow:auto;color:#f5f1e7;background:#20232d}
+.review-rejection-reason{display:grid;gap:8px}
+.review-rejection-reason textarea{display:block;width:100%;box-sizing:border-box;padding:10px 12px;resize:vertical;border:1px solid #ffffff30;border-radius:10px;background:#161820;color:inherit;font:inherit}
+.review-rejection-reason textarea:focus-visible{outline:2px solid #ffdb52;outline-offset:2px}
 .academy-review-dialog::backdrop{background:#090a10b8}
 </style>

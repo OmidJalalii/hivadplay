@@ -401,3 +401,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Dedicated game creation and admin dialogs
 - فصل‌ها و بازی‌ها → افزودن بازی opens a dedicated creation page, then continues to the saved game's roadmap. Season forms and the Academy editors and eligibility review open as dialogs.
 - Verified npm run build and git diff --check. The browser smoke run could not start because the Chromium executable was missing.
+
+- Academy eligibility review shows a full-width required reason on rejection only and sends no reason on approval. Verified npm run build and git diff --check.
