@@ -1,5 +1,5 @@
 <script setup>
-import {formatDuration,productionEstimate} from '../productionEstimate';
+import {productionEstimate} from '../productionEstimate';
 import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue';
 import {Store,Wallet,Clock3,ArrowLeft,ArrowRight,ShieldCheck,LockKeyhole,Gamepad2,Info,CheckCircle2,ChevronDown,RefreshCw,Target,Users,Layers3} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
@@ -12,12 +12,6 @@ const data=ref(null),error=ref(''),notice=ref(''),busy=ref(false),season=ref('')
 let timer,attemptKey=null,loadId=0,nextExpiryCheck=0;const detailEl=ref(null),welcome=ref(null);
 const projects=computed(()=>data.value?.projects?.data||[]);
 const game=computed(()=>projects.value.find(g=>g.id===selected.value));
-const roadmapDurations=computed(()=>game.value?.roadmap?.map((stage,index)=>{
- const estimate=game.value.production_estimate?.levels?.[index+3];
- if(estimate&&estimate.min_minutes!==estimate.max_minutes)return null;
- const minutes=estimate?.min_minutes??(stage.hours??Number(stage.days)*24)*60;
- return Number.isFinite(minutes)?formatDuration(minutes):null;
-})??[]);
 const maxAmount=computed(()=>game.value?Math.max(0,Math.min(game.value.remaining,game.value.personal_limit_remaining,game.value.solo_demo?6000000:1000000000,data.value.balances?.available_balance||0)):0);
 const eligible=computed(()=>data.value?.market_access&&data.value.demo&&game.value?.status==='open'&&!game.value.personal_amount&&maxAmount.value>=game.value.minimum&&clock.value+offset.value<deadline(game.value));
 const validAmount=computed(()=>eligible.value&&Number.isSafeInteger(amount.value)&&amount.value>=game.value.minimum&&amount.value<=maxAmount.value);
@@ -95,17 +89,14 @@ onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('focus',tic
        <summary>
         <div class="discovery-roadmap-heading">
          <b>{{stage.title}}</b>
-         <span v-if="roadmapDurations[index]" class="discovery-roadmap-duration"><Clock3 :size="15"/> {{roadmapDurations[index]}}</span>
         </div>
         <ChevronDown class="discovery-roadmap-chevron" :size="18" aria-hidden="true"/>
        </summary>
        <div class="discovery-roadmap-content">
         <p v-if="stage.description">{{stage.description}}</p>
         <dl class="discovery-roadmap-conditions">
-         <div><dt>استراحت</dt><dd>{{formatDuration((stage.rules?.rest_hours??24)*60)}}</dd></div>
-         <div><dt>مهلت ورود</dt><dd>{{formatDuration((stage.rules?.gate_hours??48)*60)}}</dd></div>
          <div><dt>حداقل ورود</dt><dd>{{stage.rules?.entry_min?fa(stage.rules.entry_min)+' تومان':'رایگان'}}</dd></div>
-         <div><dt>نوع مرحله</dt><dd>{{stage.rules?.decision===false?'گزارش خروجی':'شورا · '+formatDuration((stage.rules?.council_hours??96)*60)}}</dd></div>
+         <div><dt>نوع مرحله</dt><dd>{{stage.rules?.decision===false?'گزارش خروجی':'شورا'}}</dd></div>
         </dl>
         <ul class="discovery-roadmap-notes">
          <li>{{stage.rules?.late_return?'ورود مجدد مجاز است. مبلغ اضافه برای هر مرحله از دست‌رفته '+fa(stage.rules.late_fee_per_stage)+' تومان است.':'ورود مجدد پس از از دست دادن این مرحله مجاز نیست.'}}</li>
@@ -141,7 +132,6 @@ onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('focus',tic
 .discovery-roadmap-card summary::-webkit-details-marker{display:none}
 .discovery-roadmap-card summary:focus-visible{outline:2px solid #f4cf6f;outline-offset:-3px}
 .discovery-roadmap-heading{display:flex;flex:1;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px}
-.discovery-roadmap-duration{display:inline-flex;align-items:center;gap:6px;color:#f4cf6f;font-size:.83rem}
 .discovery-roadmap-chevron{flex:none;opacity:.7}
 .discovery-roadmap-card[open] .discovery-roadmap-chevron{transform:rotate(180deg)}
 .discovery-roadmap-content{border-top:1px solid #ffffff14;padding:12px 14px}

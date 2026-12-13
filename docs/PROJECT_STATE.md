@@ -435,4 +435,4 @@ Public rank order derives from the actual weighted tally; displayed support rema
 
 - Option cards always show the admin edit action. If the gate has opened, clicking it presents a confirmation dialog before opening the option editor dialog. Verified npm run build and git diff --check.
 
-- Discovery roadmap rows show fixed durations only. Variable ranges remain in the overall build estimate. Verified npm run build and git diff --check.
+- Discovery roadmap hides all time values in rows and expanded stage details. The overall game build estimate remains in the game profile. Verified npm run build and git diff --check.
