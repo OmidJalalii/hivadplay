@@ -55,7 +55,7 @@ onBeforeUnmount(()=>clearInterval(refreshTimer));
   </header>
   <p v-if="error" class="error-box" role="alert">{{error}}</p>
   <p v-if="busy&&!data" role="status">در حال دریافت وضعیت ساخت…</p>
-  <WorkshopStepButton v-if="admin&&data?.workshop&&!data.released_at" :project-id="projectId"
+  <WorkshopStepButton v-if="admin&&data?.workshop&&!data.released_at" :project-id="projectId" :season-id="data.season_id"
    :disabled="busy||data.paused" @updated="load" @auth-error="emit('auth-error',$event)"/>
   <p v-if="data?.paused" class="hint">اجرای بازی متوقف است.</p>
   <ol v-if="data" class="build-steps">

@@ -13,7 +13,7 @@ class AdminStageController {
   else $games->where('published',true);
   if(!$r->user()->isAdmin())$games->where('published',true);
   return response()->json(['projects'=>$games->latest('id')->get()->map(fn($p)=>[
-   'id'=>$p->id,'workshop'=>$r->user()->isAdmin()&&BuildWorkshopService::enabled(),'title'=>$p->title,'paused'=>$p->paused,'roadmap'=>$p->roadmap,
+   'id'=>$p->id,'season_id'=>$p->season_id,'workshop'=>$r->user()->isAdmin()&&BuildWorkshopService::enabled(),'title'=>$p->title,'paused'=>$p->paused,'roadmap'=>$p->roadmap,
    'production_estimate'=>app(ProductionEstimate::class)->forProject($p),
    'stages'=>ProjectStage::where('game_project_id',$p->id)->orderBy('position')->get()->map(fn($stage)=>$s->stageData($stage)),
   ])]);
@@ -39,7 +39,7 @@ class AdminStageController {
     'decision'=>(bool)($stage->rules['decision']??false),'option_problem'=>$problem];
   });
   return response()->json([
-   'levels'=>$levels,'workshop'=>$user->isAdmin()&&BuildWorkshopService::enabled(),'plan_count'=>count($game->roadmap??[]),'paused'=>$game->paused,
+   'levels'=>$levels,'season_id'=>$game->season_id,'workshop'=>$user->isAdmin()&&BuildWorkshopService::enabled(),'plan_count'=>count($game->roadmap??[]),'paused'=>$game->paused,
    'launch'=>array_intersect_key($service->launchReadiness($game),['checks'=>true,'ready'=>true]),'demo'=>$market->demo(),
    'release_prepared'=>!empty($game->release_draft['title'])&&!empty($game->release_draft['links']),
    'released_at'=>$game->released_at?->toIso8601String(),

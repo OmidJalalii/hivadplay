@@ -146,6 +146,11 @@ onMounted(async ()=>{
  const params=new URLSearchParams(location.hash.split('?')[1]||'');
  if(!props.focused){
   if(params.has('project'))location.replace('#/admin-game?'+params);
+  else if(params.has('season')){
+   changeTab('seasons');
+   const season=data.value?.seasons.find(item=>String(item.id)===params.get('season'));
+   if(season)await edit(season);
+  }
   return;
  }
  window.scrollTo({top:0,left:0,behavior:'instant'});

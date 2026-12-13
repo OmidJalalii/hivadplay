@@ -113,7 +113,7 @@ onMounted(()=>{load();timer=setInterval(()=>clock.value=Date.now(),1000);});onBe
   <a v-if="admin" class="btn subtle" :href="'#/admin-game?project='+project.id+'&tool=roadmap'">رفتن به مسیر ساخت بازی</a>
  </section>
  <WorkshopStepButton v-if="workshopDraftStart||(admin&&project.workshop&&['preparation','admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status))"
-  :project-id="project.id" :position="workshopDraftStart?undefined:stage.position" :disabled="busy||project.paused"
+  :project-id="project.id" :season-id="project.season_id" :position="workshopDraftStart?undefined:stage.position" :disabled="busy||project.paused"
   @updated="workshopRevision++;load()" @auth-error="e=>emit('auth-error',e)"/>
  <div class="academy-metrics"><div><small>استراحت</small><strong>{{fa(stage.rules.rest_hours)}} ساعت</strong></div><div><small>دروازه ورود</small><strong>{{fa(stage.rules.gate_hours)}} ساعت</strong></div><div v-if="stage.rules.decision"><small>زمان شورا</small><strong>{{councilDuration}}</strong></div><div v-if="project.production_estimate?.levels?.[stage.position]"><small>برآورد اجرای سطح</small><strong>{{productionEstimate(project.production_estimate.levels[stage.position])}}</strong></div><div><small>حداقل ورود</small><strong>{{fa(stage.rules.entry_min)}} تومان</strong></div><div><small>سقف هزینه گزینه</small><strong>{{fa(stage.rules.option_budget)}} تومان</strong></div></div>
  <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{remaining(stage.rest_until)}}</small></div></div>

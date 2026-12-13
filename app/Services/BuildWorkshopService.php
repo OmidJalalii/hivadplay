@@ -83,9 +83,17 @@ final class BuildWorkshopService
     private function fundAndStart(User $admin, GameProject $game, $existing): string
     {
         $season = $game->season;
-        if (!$game->roadmap || !$game->published || !$season?->published) {
-            $this->fail('ابتدا سطح‌ها را تعریف و فصل و بازی را منتشر کنید.');
+        $errors = [];
+        if (!$game->roadmap) $errors['workshop_levels'] = 'برای بازی دست‌کم یک سطح تعریف و ذخیره کنید.';
+        if (!$season) {
+            $errors['workshop_game'] = 'در شناسنامهٔ بازی، یک فصل انتخاب و ذخیره کنید.';
+        } elseif (!$season->published) {
+            $errors['workshop_season'] = 'فصل «'.$season->title.'» هنوز پیش‌نویس است. تیک «انتشار» فصل را بزنید و ذخیره کنید.';
         }
+        if (!$game->published && !isset($errors['workshop_game'])) {
+            $errors['workshop_game'] = 'بازی «'.$game->title.'» هنوز پیش‌نویس است. تیک «انتشار» بازی را بزنید و ذخیره کنید.';
+        }
+        if ($errors) throw ValidationException::withMessages($errors);
 
         if ($existing->isEmpty()) {
             $count = max(8, (int)ceil(100 / $game->max_percent));
@@ -93,9 +101,14 @@ final class BuildWorkshopService
             if ($count * $amount > $game->capacity || $amount > intdiv($game->capacity * $game->max_percent, 100)) {
                 $this->fail('حداقل مشارکت، کف و ظرفیت بازی برای تأمین با اعضای هم‌سهم سازگار نیستند. مقادیر را در شناسنامه بررسی کنید.');
             }
-            if ($this->market->status($game, 0, $season) !== 'open') {
-                $this->fail('بازهٔ مشارکت فصل و بازی باید اکنون باز باشد.');
+            $now = now();
+            if ($now->lt($season->opens_at) || $now->gte($season->closes_at)) {
+                $errors['workshop_season'] = 'بازهٔ فصل فعال نیست. تاریخ آغاز و پایان فصل را بررسی کنید.';
             }
+            if ($now->lt($game->opens_at) || $now->gte($game->closes_at)) {
+                $errors['workshop_game'] = 'بازهٔ مشارکت بازی فعال نیست. تاریخ آغاز و پایان بازی را بررسی کنید.';
+            }
+            if ($errors) throw ValidationException::withMessages($errors);
             $version = hash('sha256', json_encode($this->market->terms($game), JSON_THROW_ON_ERROR));
             for ($index=1; $index<=$count; $index++) {
                 $bot = $this->bot($admin, $index);

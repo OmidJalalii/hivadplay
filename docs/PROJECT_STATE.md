@@ -376,3 +376,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Draft level execution guidance
 - A draft level's execution tab now links to the build roadmap and explains when admission becomes available. In the isolated workshop the first draft also exposes «تست مرحله» directly; server readiness and permission checks still apply.
 - Verified npm run build and git diff --check. No deployment.
+
+### Workshop prerequisites feedback
+- «تست مرحله» reports each missing level, unpublished game/season, or inactive participation window separately. Links open the game editor, level list or relevant season editor. Existing prerequisites still apply.
+- Verified npm run build, PHP lint and git diff --check. No deployment.
