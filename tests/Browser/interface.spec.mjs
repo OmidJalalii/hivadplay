@@ -802,8 +802,13 @@ test('admin opens project tools from the game and requests only that game report
  await page.getByRole('button',{name:'ویرایش',exact:true}).click();
  await expect(page.locator('.stage-form input').first()).toHaveValue('طراحی آزمایشی');
  await page.getByRole('button',{name:'انصراف',exact:true}).click();
- await page.getByRole('button',{name:'عکس، ویدئو و فایل'}).click();
- await expect(page.locator('.hp-file-add').filter({hasText:'افزودن عکس، ویدئو یا PDF'})).toBeVisible();
+ const addMedia=page.getByRole('button',{name:'افزودن عکس، ویدئو یا PDF'});
+ await expect(addMedia).toBeVisible();
+ const chooserPromise=page.waitForEvent('filechooser');
+ await addMedia.click();
+ const chooser=await chooserPromise;
+ await chooser.setFiles({name:'sample.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4')});
+ await expect(page.getByRole('button',{name:/بارگذاری.*فایل/})).toBeVisible();
  await page.getByRole('button',{name:'حذف گزینه',exact:true}).click();
  expect(removed).toBe(false);
  await page.getByRole('button',{name:'تأیید حذف گزینه',exact:true}).click();
