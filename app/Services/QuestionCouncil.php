@@ -19,6 +19,13 @@ final class QuestionCouncil {
    AuditLog::create(['actor_id'=>$u->id,'action'=>'council.question_changed','metadata'=>['stage_id'=>$stage,'question_id'=>$id,'deleted'=>$data===null]]);
   },3);
  }
+ public static function maximumOptionCost($questions,$options):int{
+  $approved=$options->where('approved',true);
+  if($questions->isEmpty())return (int)$approved->max('cost');
+  $byQuestion=$approved->groupBy('stage_question_id');
+  return (int)$questions->sum(fn($question)=>$byQuestion->get($question->id,collect())
+   ->sortByDesc('cost')->take($question->winner_count)->sum('cost'));
+ }
  public static function validateReady(ProjectStage $s):void{
   $questions=self::questions($s)->get();
   if($questions->isEmpty()){
@@ -27,13 +34,10 @@ final class QuestionCouncil {
    return;
   }
   if($s->options()->where('approved',true)->whereNull('stage_question_id')->exists())self::fail('تمام گزینه‌های تأییدشده باید به یک سؤال تعلق داشته باشند.');
-  $worst=0;
   foreach($questions as $q){$options=$s->options()->where('stage_question_id',$q->id)->where('approved',true);$count=(clone $options)->count();
    $required=max(2,$q->winner_count,$q->max_choices);
    if($count<$required)self::fail('سؤال «'.$q->title.'» '.$count.' گزینهٔ تأییدشده دارد و دست‌کم '.$required.' گزینه لازم است. در «سؤال‌ها و گزینه‌ها ← مدیریت گزینه‌ها» گزینه‌های همین سؤال را تأیید کنید.');
-   $worst+=(int)$options->orderByDesc('cost')->limit($q->winner_count)->pluck('cost')->sum();
   }
-  if($worst>(int)$s->rules['option_budget'])self::fail('بیشترین هزینه ممکن مجموع گزینه‌های برنده از سقف هزینه سطح بیشتر است.');
  }
  public static function optionIds(ProjectStage $s,int $qid):array{return $s->options()->where('stage_question_id',$qid)->where('approved',true)->orderBy('id')->pluck('id')->map(fn($v)=>(int)$v)->all();}
  public static function decode($v):array{return $v?json_decode($v,true,512,JSON_THROW_ON_ERROR):[];}

@@ -388,3 +388,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Workshop preparation budget
 - مدیریت بازی → سطح جاری → تنظیمات و زمان‌بندی: in the isolated workshop, a level in preparation with exclusively automated participants can save its option budget. The same transaction updates the runtime rules and roadmap, checks the total against project capacity, and records the change.
 - Verified npm run build and git diff --check. PHP runtime and local panel were unavailable for execution.
+
+### Automatic level option budget
+- وضعیت اجرا shows the maximum cost of approved winners. For each question it adds the highest costs up to the configured winner count. A legacy ballot uses its highest approved cost.
+- Removed manual budget entry. Admission checks the sum of derived level budgets against project capacity. Existing saved budget keys remain readable for compatibility.
+- Verified npm run build and git diff --check. PHP runtime was unavailable.

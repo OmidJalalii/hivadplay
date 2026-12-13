@@ -1,5 +1,5 @@
 <script setup>
-import {ref,computed,watch,onMounted,nextTick,defineAsyncComponent} from 'vue';
+import {ref,computed,onMounted,nextTick,defineAsyncComponent} from 'vue';
 import {Store,Gamepad2,CalendarDays,Users,Wallet,Plus,Pencil,RefreshCw,X,Layers3,Trash2,CheckCircle2,ShieldCheck,ChartPie} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {artLabels,riskLabels,marketStatuses} from '../market';
@@ -86,22 +86,6 @@ const data=ref(null),tab=ref('projects'),error=ref(''),notice=ref(''),busy=ref(f
 const tabs=[{id:'projects',label:'بازی‌ها و فرصت‌ها',icon:Gamepad2},{id:'seasons',label:'فصل‌ها',icon:CalendarDays},{id:'investments',label:'مشارکت‌ها',icon:Users}];
 const stats=computed(()=>[{label:'کل پروژه‌ها',value:data.value?.stats.projects,icon:Gamepad2},{label:'فرصت باز',value:data.value?.stats.open,icon:Store},{label:'مشارکت‌کنندگان',value:data.value?.stats.investors,icon:Users},{label:'تأمین‌شده آزمایشی (تومان)',value:data.value?.stats.funded,icon:Wallet}]);
 const locked=computed(()=>editor.value==='projects'&&(Number(form.value.funded||0)>0||(levelMode.value&&!!planLockReason.value)));
-const canEditWorkshopBudget=computed(()=>levelMode.value&&locked.value&&data.value?.workshop_budget_position!=null&&Number(data.value.workshop_budget_position)===levelPosition.value);
-const workshopBudget=ref(0);
-watch([canEditWorkshopBudget,levelRow],()=>{
- if(canEditWorkshopBudget.value)workshopBudget.value=Number(levelRow.value?.rules?.option_budget??0);
-},{immediate:true});
-async function saveWorkshopBudget(){
- if(!canEditWorkshopBudget.value||busy.value)return;
- busy.value=true;error.value='';notice.value='';
- try{
-  await api('/admin/market/projects/'+workspace.value.id+'/levels/'+levelPosition.value+'/workshop-budget','PUT',{budget:workshopBudget.value});
-  await load();
-  if(workspace.value)await edit(workspace.value,false);
-  levelRevision.value++;
-  notice.value='سقف هزینهٔ سطح ذخیره شد.';
- }catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}
-}
 const localTime=v=>{if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);const m=Object.fromEntries(parts.map(x=>[x.type,x.value]));return m.year+'-'+m.month+'-'+m.day+'T'+m.hour+':'+m.minute+':'+m.second;};
 const datePayload=v=>v?v+(v.length===16?':00':'')+'+03:30':null;
 function clone(v){return JSON.parse(JSON.stringify(v));}
@@ -242,12 +226,6 @@ onMounted(async ()=>{
   <button v-if="!form.published&&!locked" type="button" @click="publishSubmit?.form?.requestSubmit(publishSubmit)" class="btn primary" :disabled="busy">ذخیره و انتشار {{editor==='seasons'?'فصل':'بازی'}}</button>
   <button class="icon-btn" aria-label="بستن" @click="editor=null"><X :size="21"/></button>
  </div></div>
- <form v-if="canEditWorkshopBudget" class="form-stack hint" @submit.prevent="saveWorkshopBudget">
-  <label>سقف هزینهٔ سطح در کارگاه (تومان)
-   <input v-model.number="workshopBudget" type="number" min="0" max="100000000000" step="1" required :disabled="busy">
-  </label>
-  <button class="btn primary" type="submit" :disabled="busy">ذخیره سقف هزینه</button>
- </form>
  <form class="form-stack" @submit.prevent="save(null,$event.submitter?.value==='publish')">
   <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
   <div v-if="locked" class="hint"><ShieldCheck :size="18"/> {{levelMode?'تغییر ساختار و قواعد این سطح مجاز نیست؛ گزینه‌ها و رسانه‌های مجاز همچنان قابل مدیریت‌اند.':'پروژه دارای مشارکت است؛ فیلدهای قراردادی قفل هستند.'}}</div>
@@ -267,7 +245,7 @@ onMounted(async ()=>{
    <template v-if="editor==='projects'&&levelMode">
     <div v-if="!levelMode" id="game-roadmap-editor" class="panel-head"><div><h3>نقشه راه بازی</h3><p>چهار مرحله پیشنهادی؛ جزئیات فنی با تیم تولید است.</p></div><button class="btn subtle" type="button" :disabled="form.roadmap.length>=30" @click="form.roadmap.push(step())"><Plus :size="17"/> افزودن مرحله</button></div>
     <div v-if="!levelMode&&!locked" class="form-grid"><label>قالب زمانی تصمیم‌ها<select @change="chooseTiming(Number($event.target.value))"><option value="" selected disabled>انتخاب قالب</option><option value="24">کوچک · ۲۴ ساعت</option><option value="48">متوسط · ۴۸ ساعت</option><option value="96">بزرگ · ۹۶ ساعت</option></select></label><button v-if="!form.id" type="button" class="btn subtle" @click="form.roadmap=templateRoadmap()">بازنشانی قالب چهارمرحله‌ای</button></div>
-    <template v-for="(s,i) in form.roadmap" :key="i"><div v-if="!levelMode||i===levelIndex" class="roadmap-editor-row"><div v-if="!levelMode" class="panel-head"><b>سطح {{fa(i+3)}}</b><button class="icon-btn" type="button" :disabled="form.roadmap.length<=1" @click="form.roadmap.splice(i,1)" aria-label="حذف مرحله"><Trash2 :size="17"/></button></div><div class="form-grid"><label>عنوان مرحله<input v-model="s.title" required maxlength="150"></label><label>مدت پیش‌بینی‌شده سطح (ساعت)<input type="number" min="1" max="87600" step="1" :value="levelHours(s)" @input="changeLevelHours(s,$event)" required></label></div><label>موضوع تصمیم یا خروجی<textarea v-model="s.description" required rows="2"></textarea></label><button v-if="!s.rules" type="button" class="btn subtle" @click="s.rules=defaultRules()">تنظیم گفتگو، رأی و شرایط ورود</button><template v-if="s.rules"><label class="toggle-row"><input type="checkbox" v-model="s.rules.decision" @change="!s.rules.decision&&deleteDecisionSteps(s.rules)"> نیاز به شورای تصمیم‌گیری (در غیر این صورت گزارش خروجی)</label><DecisionFlowEditor v-if="s.rules.decision" v-model="s.rules" :disabled="locked"/><details class="level-entry-rules" @invalid.capture="$event.currentTarget.open=true"><summary>شرایط ورود و بودجه</summary><div class="form-grid"><label>استراحت (ساعت)<input v-model.number="s.rules.rest_hours" type="number" min="0" max="720" required></label><label>دروازه (ساعت)<input v-model.number="s.rules.gate_hours" type="number" min="1" max="720" required></label><label v-if="s.rules.decision&&!s.rules.decision_steps">کل زمان تصمیم (ساعت)<input v-model.number="s.rules.council_hours" type="number" min="1" max="720" required></label><label>حداقل ورود (تومان)<input v-model.number="s.rules.entry_min" type="number" min="0" :disabled="i===0" required></label><label>سقف هزینه مرحله (تومان)<input v-model.number="s.rules.option_budget" type="number" min="0" required></label><label>مبلغ اضافه برای ورود مجدد به ازای هر مرحله از دست‌رفته (تومان)<input v-model.number="s.rules.late_fee_per_stage" type="number" min="0" required></label></div><label class="toggle-row"><input type="checkbox" v-model="s.rules.credit_previous"> کم کردن افزایش مبلغ مرحله قبل از مبلغ لازم برای ورود</label><label class="toggle-row"><input type="checkbox" v-model="s.rules.late_return"> اجازه بازگشت مشاهده‌گر</label></details></template></div></template>
+    <template v-for="(s,i) in form.roadmap" :key="i"><div v-if="!levelMode||i===levelIndex" class="roadmap-editor-row"><div v-if="!levelMode" class="panel-head"><b>سطح {{fa(i+3)}}</b><button class="icon-btn" type="button" :disabled="form.roadmap.length<=1" @click="form.roadmap.splice(i,1)" aria-label="حذف مرحله"><Trash2 :size="17"/></button></div><div class="form-grid"><label>عنوان مرحله<input v-model="s.title" required maxlength="150"></label><label>مدت پیش‌بینی‌شده سطح (ساعت)<input type="number" min="1" max="87600" step="1" :value="levelHours(s)" @input="changeLevelHours(s,$event)" required></label></div><label>موضوع تصمیم یا خروجی<textarea v-model="s.description" required rows="2"></textarea></label><button v-if="!s.rules" type="button" class="btn subtle" @click="s.rules=defaultRules()">تنظیم گفتگو، رأی و شرایط ورود</button><template v-if="s.rules"><label class="toggle-row"><input type="checkbox" v-model="s.rules.decision" @change="!s.rules.decision&&deleteDecisionSteps(s.rules)"> نیاز به شورای تصمیم‌گیری (در غیر این صورت گزارش خروجی)</label><DecisionFlowEditor v-if="s.rules.decision" v-model="s.rules" :disabled="locked"/><details class="level-entry-rules" @invalid.capture="$event.currentTarget.open=true"><summary>شرایط ورود و بودجه</summary><div class="form-grid"><label>استراحت (ساعت)<input v-model.number="s.rules.rest_hours" type="number" min="0" max="720" required></label><label>دروازه (ساعت)<input v-model.number="s.rules.gate_hours" type="number" min="1" max="720" required></label><label v-if="s.rules.decision&&!s.rules.decision_steps">کل زمان تصمیم (ساعت)<input v-model.number="s.rules.council_hours" type="number" min="1" max="720" required></label><label>حداقل ورود (تومان)<input v-model.number="s.rules.entry_min" type="number" min="0" :disabled="i===0" required></label><label>مبلغ اضافه برای ورود مجدد به ازای هر مرحله از دست‌رفته (تومان)<input v-model.number="s.rules.late_fee_per_stage" type="number" min="0" required></label></div><label class="toggle-row"><input type="checkbox" v-model="s.rules.credit_previous"> کم کردن افزایش مبلغ مرحله قبل از مبلغ لازم برای ورود</label><label class="toggle-row"><input type="checkbox" v-model="s.rules.late_return"> اجازه بازگشت مشاهده‌گر</label></details></template></div></template>
    </template>
    <label v-if="!levelMode" class="toggle-row"><input type="checkbox" v-model="form.published"> انتشار</label>
   </fieldset>

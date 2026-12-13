@@ -9,14 +9,12 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Carbon;
 
 class AdminMarketController {
-    public function index(Request $request, MarketService $s, BuildWorkshopService $workshop){
+    public function index(Request $request, MarketService $s){
         $filter=$request->validate(['project_id'=>'nullable|integer|min:1']);
         if (!empty($filter['project_id'])) {
             $game=GameProject::with('season')->findOrFail($filter['project_id']);
             return response()->json([
                 'projects'=>[array_merge($s->data($game),['roadmap_lock_reason'=>$game->investments()->exists()?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':(ProjectStage::where('game_project_id',$game->id)->where('status','!=','draft')->exists()?'مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نیازمند گردش کار جداگانه است.':null)])],
-                'workshop_budget_position'=>$workshop->canEditPreparationBudget($game)
-                    ? $game->stages()->where('status','preparation')->value('position') : null,
                 'seasons'=>MarketSeason::latest('id')->get(),
             ]);
         }
@@ -29,35 +27,6 @@ class AdminMarketController {
         ]]);
     }
     private function fail(string $message):never {throw ValidationException::withMessages(['market'=>$message]);}
-    public function workshopBudget(Request $request, int $id, int $position, BuildWorkshopService $workshop)
-    {
-        $budget = (int)$request->validate(['budget'=>'required|integer|min:0|max:100000000000'])['budget'];
-        return DB::transaction(function () use ($request, $id, $position, $workshop, $budget) {
-            $game = GameProject::whereKey($id)->lockForUpdate()->firstOrFail();
-            abort_unless($workshop->canEditPreparationBudget($game), 403);
-            $stage = $game->stages()->where('position', $position)->lockForUpdate()->firstOrFail();
-            if ($stage->status !== 'preparation') $this->fail('سقف هزینه فقط پیش از باز شدن ورود سطح قابل تغییر است.');
-
-            $roadmap = $game->roadmap;
-            $index = $position - 3;
-            if (!isset($roadmap[$index])) $this->fail('سطح در نقشهٔ راه پیدا نشد.');
-            $previous = (int)$stage->rules['option_budget'];
-            $roadmap[$index]['rules'] ??= $stage->rules;
-            $roadmap[$index]['rules']['option_budget'] = $budget;
-            if (array_sum(array_map(fn ($plan) => (int)($plan['rules']['option_budget'] ?? 0), $roadmap)) > $game->capacity) {
-                $this->fail('جمع سقف هزینهٔ سطح‌ها از ظرفیت کل بازی بیشتر است.');
-            }
-
-            $stage->update(['rules'=>array_replace($stage->rules, ['option_budget'=>$budget])]);
-            $game->update(['roadmap'=>$roadmap]);
-            AuditLog::create(['actor_id'=>$request->user()->id,'action'=>'workshop.stage_budget','metadata'=>[
-                'stage_id'=>$stage->id,'previous'=>$previous,'budget'=>$budget,
-            ]]);
-
-            return response()->json(['budget'=>$budget]);
-        }, 3);
-    }
-
     public function season(Request $r,?int $id=null){
         $d=$r->validate(['title'=>'required|string|max:120','description'=>'required|string|max:5000','opens_at'=>'required|date','closes_at'=>'required|date|after:opens_at','published'=>'required|boolean']);
         foreach(['opens_at','closes_at'] as $k)$d[$k]=Carbon::parse($d[$k])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
@@ -142,7 +111,6 @@ class AdminMarketController {
             $rules['decision_steps']=$steps;$rules['flow_mode']='compact';$rules['council_hours']=(int)ceil($minutes/60);unset($rules);
         }}unset($plan);
         $d['roadmap']=array_values(array_map(function($x){$out=['title'=>$x['title'],'days'=>isset($x['hours'])?(int)ceil((int)$x['hours']/24):(int)$x['days'],'description'=>$x['description']];if(isset($x['hours']))$out['hours']=(int)$x['hours'];if(!empty($x['rules'])){$r=$x['rules'];foreach(['rest_hours','gate_hours','council_hours','entry_min','late_fee_per_stage','option_budget']as $k)$r[$k]=(int)$r[$k];foreach(['credit_previous','late_return','decision']as $k)$r[$k]=(bool)$r[$k];$out['rules']=$r;}return $out;},$d['roadmap']));
-        if(array_sum(array_map(fn($x)=>(int)($x['rules']['option_budget']??0),$d['roadmap']))>(int)$d['capacity'])$this->fail('جمع سقف هزینه مراحل از ظرفیت کل بیشتر است.');
         if((int)($d['roadmap'][0]['rules']['entry_min']??0)!==0)$this->fail('ورود به سطح سوم با همان مشارکت اولیه انجام می‌شود.');
         foreach(['season_id','minimum','capacity','funding_floor','max_percent','duration_days'] as $k)$d[$k]=(int)$d[$k];
         foreach(['opens_at','closes_at'] as $k)$d[$k]=Carbon::parse($d[$k])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
