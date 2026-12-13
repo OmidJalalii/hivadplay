@@ -11,7 +11,7 @@ const StageWorkspace=defineAsyncComponent(()=>import('./StageWorkspace.vue'));
 const AdminChat=defineAsyncComponent(()=>import('./AdminChat.vue'));
 const AdminFinance=defineAsyncComponent(()=>import('./AdminFinance.vue'));
 const AdminProduction=defineAsyncComponent(()=>import('./AdminProduction.vue'));
-const coverFile=ref(null),videoFile=ref(null);
+const coverFile=ref(null),videoFile=ref(null),publishSubmit=ref(null);
 const isUploaded=url=>Boolean(url?.startsWith('/api/v1/market/media/'));
 function setMediaLink(field,value){form.value[field]=value.trim();}
 const props=defineProps({focused:Boolean});
@@ -33,6 +33,7 @@ const activeLevelTab=computed(()=>levelTab.value??(decisionLevel.value?'content'
 const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||(Number(workspace.value?.funded||0)>0?'پس از ثبت اولین مشارکت، تغییر تعداد و قواعد سطوح مجاز نیست.':''));
 const canChangePlan=computed(()=>!planLockReason.value);
 const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspaceId.value));
+const workspaceSeason=computed(()=>data.value?.seasons.find(season=>season.id===workspace.value?.season_id));
 const workspaceTabs=[
  {id:'roadmap',label:'مسیر ساخت بازی'},
  {id:'details',label:'مشخصات، مبالغ و رسانه'},
@@ -114,10 +115,11 @@ async function edit(row=null,scroll=true){
  await nextTick();if(scroll)editEl.value?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function seasonChanged(){const s=data.value?.seasons.find(s=>s.id===Number(form.value.season_id));if(s){form.value.opens_at=localTime(s.opens_at);form.value.closes_at=localTime(s.closes_at);}}
-async function save(removedPosition=null){
+async function save(removedPosition=null,publish=false){
  if(busy.value)return;busy.value=true;error.value='';notice.value='';
  const v=form.value;const keys=editor.value==='seasons'?['title','description','opens_at','closes_at','published']:['season_id','title','genre','description','reference_game','cover_url','video_url','art','minimum','capacity','funding_floor','max_percent','duration_days','risk','risk_notes','roadmap','opens_at','closes_at','published','paused'];
  const body=Object.fromEntries(keys.map(k=>[k,v[k]]));
+ if(publish&&!levelMode.value)body.published=true;
  if(removedPosition!==null)body.removed_level=removedPosition;
  body.opens_at=datePayload(v.opens_at);body.closes_at=datePayload(v.closes_at);
  if(editor.value==='projects'){for(const k of ['season_id','minimum','capacity','funding_floor','max_percent','duration_days'])body[k]=Number(body[k]);for(const k of ['cover_url','video_url','reference_game'])body[k]=body[k]||null;body.roadmap=body.roadmap.map(s=>({...s,days:Number(s.days),...(s.hours!==undefined?{hours:Number(s.hours)}:{})}));}
@@ -131,7 +133,7 @@ async function save(removedPosition=null){
   if(videoFile.value)payload.append('video_file',videoFile.value);
   method='POST';
  }
- try{const saved=await api('/admin/market/'+editor.value+(v.id?'/'+v.id:''),method,payload);notice.value='اطلاعات ذخیره شد.';editor.value=null;if(levelMode.value){
+ try{const saved=await api('/admin/market/'+editor.value+(v.id?'/'+v.id:''),method,payload);notice.value=publish?'اطلاعات ذخیره و منتشر شد.':'اطلاعات ذخیره شد.';editor.value=null;if(levelMode.value){
   if(removedPosition!==null){location.hash=levelsUrl();return;}
   if(newLevel.value){openSavedLevel(v.roadmap.length+2);return;}
   await load();
@@ -196,6 +198,10 @@ onMounted(async ()=>{
  </div>
  <section v-if="workspace" class="panel">
   <div class="panel-head"><div><small v-if="levelMode">{{workspace.title}}</small><h2>{{levelMode?(newLevel?'تعریف سطح جدید':'سطح '+fa(levelPosition)+' · '+(savedLevel?.title||'')):workspace.title}}</h2></div><a v-if="levelMode" :href="levelsUrl()" class="btn subtle">بازگشت به فهرست سطوح</a><a v-else href="#/admin-market" class="btn subtle">بازگشت به فهرست بازی‌ها</a></div>
+  <div v-if="levelMode&&(!workspace.published||workspaceSeason?.published===false)" class="inline-actions publication-links">
+   <a v-if="workspaceSeason?.published===false" class="btn subtle" :href="'#/admin-market?season='+workspaceSeason.id">تنظیم انتشار فصل</a>
+   <a v-if="!workspace.published" class="btn subtle" :href="'#/admin-game?project='+workspace.id+'&tool=details'">تنظیم انتشار بازی</a>
+  </div>
   <div v-if="levelMode&&!newLevel" class="academy-tabs" aria-label="بخش‌های مدیریت سطح">
    <button v-for="item in levelTabs" :key="item.id" type="button" class="academy-tab"
     :class="{selected:activeLevelTab===item.id}" :aria-pressed="activeLevelTab===item.id"
@@ -216,8 +222,11 @@ onMounted(async ()=>{
   <AdminFinance v-if="workspaceSection==='finance'" :key="workspace.id" :project-id="workspace.id" @auth-error="emit('auth-error',$event)"/>
   <AdminProduction v-if="workspaceSection==='production'" :key="workspace.id" :project-id="workspace.id" @auth-error="emit('auth-error',$event)"/>
  </template>
- <section v-if="editor&&(!levelMode||levelRow)" v-show="!levelMode||newLevel||activeLevelTab==='settings'" ref="editEl" class="panel academy-editor market-editor"><div class="panel-head"><div><h3>{{levelMode?(newLevel?'تعریف سطح جدید':'تنظیمات سطح '+fa(levelPosition)):(form.id?'ویرایش':'تعریف')+' '+(editor==='seasons'?'فصل':'فرصت بازی')}}</h3><p v-if="!levelMode">تاریخ ورودی بر اساس ساعت ایران (میلادی) و نمایش عمومی شمسی است.</p></div><button v-if="!levelMode" class="icon-btn" aria-label="بستن" @click="editor=null"><X :size="21"/></button></div>
- <form class="form-stack" @submit.prevent="save()">
+ <section v-if="editor&&(!levelMode||levelRow)" v-show="!levelMode||newLevel||activeLevelTab==='settings'" ref="editEl" class="panel academy-editor market-editor"><div class="panel-head"><div><h3>{{levelMode?(newLevel?'تعریف سطح جدید':'تنظیمات سطح '+fa(levelPosition)):(form.id?'ویرایش':'تعریف')+' '+(editor==='seasons'?'فصل':'فرصت بازی')}}</h3><p v-if="!levelMode">تاریخ ورودی بر اساس ساعت ایران (میلادی) و نمایش عمومی شمسی است.</p></div><div v-if="!levelMode" class="inline-actions publication-links">
+  <button v-if="!form.published&&!locked" type="button" @click="publishSubmit?.form?.requestSubmit(publishSubmit)" class="btn primary" :disabled="busy">ذخیره و انتشار {{editor==='seasons'?'فصل':'بازی'}}</button>
+  <button class="icon-btn" aria-label="بستن" @click="editor=null"><X :size="21"/></button>
+ </div></div>
+ <form class="form-stack" @submit.prevent="save(null,$event.submitter?.value==='publish')">
   <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
   <div v-if="locked" class="hint"><ShieldCheck :size="18"/> {{levelMode?'تغییر ساختار و قواعد این سطح مجاز نیست؛ گزینه‌ها و رسانه‌های مجاز همچنان قابل مدیریت‌اند.':'پروژه دارای مشارکت است؛ فیلدهای قراردادی قفل هستند.'}}</div>
   <fieldset :disabled="locked" class="market-fieldset">
@@ -254,10 +263,11 @@ onMounted(async ()=>{
   </template>
   <div v-if="levelMode&&!locked&&!newLevel&&form.roadmap.length>1" class="admin-level-removal"><button v-if="!removePending" type="button" class="btn subtle" @click="removePending=true"><Trash2 :size="17"/> حذف این سطح</button><div v-else class="hint"><span>این سطح از نقشه راه حذف شود؟</span><button type="button" class="btn subtle" @click="removePending=false">انصراف از حذف</button><button type="button" class="btn primary" :disabled="busy" @click="removeLevel">تأیید حذف سطح</button></div></div>
   <div class="modal-actions"><button class="btn subtle" type="button" @click="levelMode?(newLevel?openLevelList():cancelLevelSettings()):editor=null">انصراف</button><button v-if="!levelMode||!locked" class="btn primary" :disabled="busy">{{newLevel?'ذخیره و ورود به سطح':levelMode?'ذخیره سطح':!form.id&&editor==='projects'?'ذخیره و ادامه به سطوح':'ذخیره اطلاعات'}}</button></div>
+  <button v-if="!levelMode&&!form.published&&!locked" ref="publishSubmit" type="submit" value="publish" hidden></button>
  </form>
  </section>
 </template>
 
 <style scoped>
-.level-entry-rules{margin-top:12px;padding:12px;border:1px solid #ffffff20;border-radius:10px}.level-entry-rules summary{cursor:pointer}.level-entry-rules .form-grid{margin-top:12px}.academy-tabs{flex-wrap:wrap}
+.level-entry-rules{margin-top:12px;padding:12px;border:1px solid #ffffff20;border-radius:10px}.level-entry-rules summary{cursor:pointer}.level-entry-rules .form-grid{margin-top:12px}.academy-tabs,.publication-links{flex-wrap:wrap}.publication-links{margin-block:8px}
 </style>
