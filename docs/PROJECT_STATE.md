@@ -397,3 +397,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Ready workshop member accounts
 - The guarded local workshop seed adds the standard active members ending in 04, 05, 07 and 08. Re-running the launcher preserves existing accounts and authored game data. Level-two members retain the Academy demo eligibility path.
 - Verified git diff --check. PHP runtime and the local login flow were unavailable.
+
+### Dedicated game creation and admin dialogs
+- فصل‌ها و بازی‌ها → افزودن بازی opens a dedicated creation page, then continues to the saved game's roadmap. Season forms and the Academy editors and eligibility review open as dialogs.
+- Verified npm run build and git diff --check. The browser smoke run could not start because the Chromium executable was missing.
