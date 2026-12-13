@@ -103,7 +103,6 @@ final class StageService {
  public function open(User $admin,int $id,bool $early=false):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$early){
    if($p->paused||$s->status!=='preparation'||(!$early&&$s->rest_until?->isFuture()))$this->fail('مرحله هنوز آماده انتشار نیست.');
-   if($s->rules['decision']&&$s->options()->where('approved',true)->count()<2)$this->fail('حداقل دو گزینه تأییدشده لازم است.');
    if($s->rules['decision'])QuestionCouncil::validateReady($s);
    $owners=$this->owners($this->positions($p));foreach($owners as $uid=>$amount)StageMembership::firstOrCreate(['project_stage_id'=>$s->id,'user_id'=>$uid],['status'=>'observer']);
    $s->update(['status'=>'admission','gate_open_at'=>now(),'gate_close_at'=>$p->code===DemoLabService::GAME&&DemoLabService::enabled(true)?now()->addMinutes(3):now()->addHours($s->rules['gate_hours'])]);$this->audit($admin,'gate_opened',$s,['early'=>$early]);$this->enrollFirst($admin,$p,$s);return $s;

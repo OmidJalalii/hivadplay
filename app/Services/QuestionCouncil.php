@@ -20,11 +20,17 @@ final class QuestionCouncil {
   },3);
  }
  public static function validateReady(ProjectStage $s):void{
-  $questions=self::questions($s)->get();if($questions->isEmpty())return;
+  $questions=self::questions($s)->get();
+  if($questions->isEmpty()){
+   $count=$s->options()->where('approved',true)->count();
+   if($count<2)self::fail('این سطح '.$count.' گزینهٔ تأییدشده دارد. در «سؤال‌ها و گزینه‌ها» دست‌کم ۲ گزینه را تأیید کنید.');
+   return;
+  }
   if($s->options()->where('approved',true)->whereNull('stage_question_id')->exists())self::fail('تمام گزینه‌های تأییدشده باید به یک سؤال تعلق داشته باشند.');
   $worst=0;
   foreach($questions as $q){$options=$s->options()->where('stage_question_id',$q->id)->where('approved',true);$count=(clone $options)->count();
-   if($count<2||$count<$q->winner_count||$count<$q->max_choices)self::fail('تعداد گزینه‌های تأییدشده سؤال «'.$q->title.'» برای تعداد انتخاب و برنده کافی نیست.');
+   $required=max(2,$q->winner_count,$q->max_choices);
+   if($count<$required)self::fail('سؤال «'.$q->title.'» '.$count.' گزینهٔ تأییدشده دارد و دست‌کم '.$required.' گزینه لازم است. در «سؤال‌ها و گزینه‌ها ← مدیریت گزینه‌ها» گزینه‌های همین سؤال را تأیید کنید.');
    $worst+=(int)$options->orderByDesc('cost')->limit($q->winner_count)->pluck('cost')->sum();
   }
   if($worst>(int)$s->rules['option_budget'])self::fail('بیشترین هزینه ممکن مجموع گزینه‌های برنده از سقف هزینه سطح بیشتر است.');

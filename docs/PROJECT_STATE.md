@@ -380,3 +380,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Workshop prerequisites feedback
 - «تست مرحله» reports each missing level, unpublished game/season, or inactive participation window separately. Links open the game editor, level list or relevant season editor. Existing prerequisites still apply.
 - Verified npm run build, PHP lint and git diff --check. No deployment.
+
+### Per-question approval feedback
+- مدیریت بازی → سطح → وضعیت اجرا: opening admission or starting council now reports the question, approved count, and required count. Manage approvals via سؤال‌ها و گزینه‌ها → مدیریت گزینه‌ها.
+- Verified git diff --check. PHP runtime and local panel were unavailable for execution.

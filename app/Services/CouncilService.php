@@ -240,7 +240,7 @@ final class CouncilService {
   if($c)return $c->id;if($p->paused||$s->status!=='awaiting_vote'||!$s->rules['decision'])$this->fail('مرحله برای آغاز شورا آماده نیست.');
   $ids=$s->memberships()->where('status','active')->lockForUpdate()->get(['user_id'])->pluck('user_id');$stakes=$p->investments()->where('status','committed')->lockForUpdate()->get()->groupBy('user_id')->map(fn($r)=>(int)$r->sum('amount'));
   $eligible=User::whereIn('id',$ids)->orderBy('id')->lockForUpdate()->get()->filter(fn($x)=>$this->market->access($x));$weights=$stakes->only($eligible->pluck('id')->all())->filter(fn($n)=>$n>0);
-  if($weights->count()<7||$weights->max()*100>$weights->sum()*$p->max_percent||$s->options()->where('approved',true)->count()<2)$this->fail('حد نصاب، تمرکز یا گزینه‌های شورا معتبر نیست.');
+  if($weights->count()<7||$weights->max()*100>$weights->sum()*$p->max_percent)$this->fail('حد نصاب یا تمرکز سرمایهٔ اعضای شورا معتبر نیست.');
   QuestionCouncil::validateReady($s);
   $steps=$s->rules['decision_steps']??[];
   $minutes=$steps?self::decisionMinutes($steps):(int)$s->rules['council_hours']*60;
