@@ -12,6 +12,12 @@ const data=ref(null),error=ref(''),notice=ref(''),busy=ref(false),season=ref('')
 let timer,attemptKey=null,loadId=0,nextExpiryCheck=0;const detailEl=ref(null),welcome=ref(null);
 const projects=computed(()=>data.value?.projects?.data||[]);
 const game=computed(()=>projects.value.find(g=>g.id===selected.value));
+const roadmapDurations=computed(()=>game.value?.roadmap?.map((stage,index)=>{
+ const estimate=game.value.production_estimate?.levels?.[index+3];
+ if(estimate&&estimate.min_minutes!==estimate.max_minutes)return null;
+ const minutes=estimate?.min_minutes??(stage.hours??Number(stage.days)*24)*60;
+ return Number.isFinite(minutes)?formatDuration(minutes):null;
+})??[]);
 const maxAmount=computed(()=>game.value?Math.max(0,Math.min(game.value.remaining,game.value.personal_limit_remaining,game.value.solo_demo?6000000:1000000000,data.value.balances?.available_balance||0)):0);
 const eligible=computed(()=>data.value?.market_access&&data.value.demo&&game.value?.status==='open'&&!game.value.personal_amount&&maxAmount.value>=game.value.minimum&&clock.value+offset.value<deadline(game.value));
 const validAmount=computed(()=>eligible.value&&Number.isSafeInteger(amount.value)&&amount.value>=game.value.minimum&&amount.value<=maxAmount.value);
@@ -89,7 +95,7 @@ onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('focus',tic
        <summary>
         <div class="discovery-roadmap-heading">
          <b>{{stage.title}}</b>
-         <span class="discovery-roadmap-duration"><Clock3 :size="15"/> {{game.production_estimate?.levels?.[index+3]?productionEstimate(game.production_estimate.levels[index+3]):formatDuration((stage.hours??Number(stage.days)*24)*60)}}</span>
+         <span v-if="roadmapDurations[index]" class="discovery-roadmap-duration"><Clock3 :size="15"/> {{roadmapDurations[index]}}</span>
         </div>
         <ChevronDown class="discovery-roadmap-chevron" :size="18" aria-hidden="true"/>
        </summary>

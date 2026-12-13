@@ -434,3 +434,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Verified npm run build, git diff --check and Node assertions for effective opening and closing times. Local Laravel scheduler and browser execution were unavailable.
 
 - Option cards always show the admin edit action. If the gate has opened, clicking it presents a confirmation dialog before opening the option editor dialog. Verified npm run build and git diff --check.
+
+- Discovery roadmap rows show fixed durations only. Variable ranges remain in the overall build estimate. Verified npm run build and git diff --check.
