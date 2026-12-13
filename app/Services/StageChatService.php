@@ -27,7 +27,7 @@ class StageChatService {
  }
  public function canWrite(User $u,ProjectStage $s):bool {
   return $s->status==='voting'&&$this->canReact($u,$s)
-   &&in_array($this->phase($s),['discussion1','discussion2','locked_discussion'],true);
+   &&$this->council->chatIsOpen($s);
  }
  public function write(User $u,ProjectStage $s):void{abort_unless($this->canWrite($u,$s),403,'ارسال پیام فقط برای اعضای فعال در بازه گفتگو مجاز است.');}
  public function locked(int $id,callable $callback):mixed {

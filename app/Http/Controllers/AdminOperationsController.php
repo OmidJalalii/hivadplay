@@ -19,7 +19,7 @@ class AdminOperationsController {
   $reports=DB::table('project_weekly_reports as e')->join('game_projects as p','p.id','=','e.game_project_id')->where('e.state','draft')->where('e.week_end','<',now()->toDateString());
   $chat=DB::table('stage_message_reports')->whereNull('resolved_at');
   $stageTasks=[];$stageCount=0;$blockedCount=0;$blocked=[];
-  $stages=DB::table('project_stages as s')->join('game_projects as p','p.id','=','s.game_project_id')->leftJoin('stage_councils as c','c.project_stage_id','=','s.id')->whereIn('s.status',['admission','awaiting_vote','voting','awaiting_delivery','blocked'])->select('s.id','s.game_project_id','s.title','s.status as stage_status','s.gate_close_at','p.title as project_title','p.paused','c.status','c.starts_at','c.ends_at','c.runoff_ends_at','c.settled_rounds')->orderBy('s.id')->cursor();
+  $stages=DB::table('project_stages as s')->join('game_projects as p','p.id','=','s.game_project_id')->leftJoin('stage_councils as c','c.project_stage_id','=','s.id')->whereIn('s.status',['admission','awaiting_vote','voting','awaiting_delivery','blocked'])->select('s.id','s.game_project_id','s.title','s.status as stage_status','s.gate_close_at','p.title as project_title','p.paused','c.id as council_id','c.project_stage_id','c.flow_mode','c.status','c.starts_at','c.ends_at','c.runoff_ends_at','c.settled_rounds','c.window_overrides')->orderBy('s.id')->cursor();
   $phaseLabels=['settle1'=>'تعیین تکلیف افزایش سرمایه اول','settle2'=>'تعیین تکلیف افزایش سرمایه دوم','final_due'=>'ثبت نتیجه شورا','runoff_due'=>'ثبت نتیجه دور دوم','tie_break'=>'رفع تساوی'];
   foreach($stages as $s){
    $label=null;
@@ -28,7 +28,10 @@ class AdminOperationsController {
    if($s->stage_status==='admission'&&$s->gate_close_at&&now()->gte(Carbon::parse($s->gate_close_at)))$label='پایان مهلت ورود';
    if($s->stage_status==='awaiting_vote')$label='آغاز شورا';
    if($s->stage_status==='awaiting_delivery')$label='بررسی تحویل مرحله';
-   if($s->stage_status==='voting'&&$s->status)$label=$phaseLabels[$council->phase($s)]??null;
+   if($s->stage_status==='voting'&&$s->status){
+    $phase=$council->phase((object)array_replace((array)$s,['id'=>$s->council_id]));
+    $label=$phaseLabels[$phase]??(CouncilService::isSettlement($phase)?'تعیین تکلیف افزایش مشارکت':null);
+   }
    if($label){$stageCount++;if(count($stageTasks)<5)$stageTasks[]=['label'=>$s->project_title.' · '.$s->title,'detail'=>$label,'project_id'=>$s->game_project_id,'stage_id'=>$s->id];}
   }
   $preview=fn($q)=>(clone $q)->select('p.title as label','e.created_at as date','e.game_project_id as project_id')->oldest('e.id')->limit(5)->get()->toArray();

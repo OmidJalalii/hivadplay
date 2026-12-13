@@ -367,3 +367,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Compact option media controls
 - مدیریت بازی → سطح → سؤال‌ها و گزینه‌ها → مدیریت گزینه‌ها: each editable option has its own small image-plus control that opens the file picker. Crop, remove pending files, and upload appear as needed after selection. Existing media retain their viewer and compact delete control.
 - Verified npm run build, git diff --check and Playwright 'admin opens project tools', including opening the file chooser and selecting a PDF in the option card. No deployment.
+
+### Flexible council windows
+- مدیریت بازی → سطح → تنظیمات و زمان‌بندی → الگو → چینش آزاد نوبت‌ها. Add, repeat, move or remove discussion, capital and voting windows before the pinned final ballot. Each window has a title, description, time and independent extra capabilities. Preliminary ballots have separate rounds and respect question confidentiality. Final and runoff ballots are always secret in this mode. The existing 720-hour combined duration remains.
+- Legacy rules and running councils retain their behavior. Capital settlement remains an audited gate and extends downstream windows if settlement is delayed. Added a migration to widen round IDs. No deployment.
+- Verified npm run build, PHP lint, git diff --check, timeline assertions and Laravel smoke on isolated SQLite hivadplay_v2_test covering 12 windows, simultaneous permissions, preliminary ballot separation, settlement and certified final-stage progression. MySQL migration and browser rendering were not exercised here.

@@ -23,7 +23,7 @@ final class CouncilAutomation {
     try{
      for($i=0;$i<3;$i++){
       $c=DB::table('stage_councils')->where('project_stage_id',$id)->first();if(!$c)break;$phase=$svc->phase($c);
-      if(in_array($phase,['settle1','settle2'],true))$svc->settle($admin,$id,true);
+      if(CouncilService::isSettlement($phase))$svc->settle($admin,$id,true);
       elseif(in_array($phase,['final_due','runoff_due'],true))$svc->finalize($admin,$id,true);
       elseif($phase==='runoff'){ $stage=ProjectStage::findOrFail($id);if($stage->project->code===DemoLabService::GAME)$lab->autoRunoffBots($stage,$svc);break;}
       else break;

@@ -73,8 +73,8 @@ final class QuestionCouncil {
   }
   return $rows;
  }
- public static function view($c,ProjectStage $s,User $u,string $phase,bool $public,array $stakes):array{
-  $round=in_array($phase,['runoff','runoff_due','tie_break'],true)?2:1;$prior=self::prior($c);$completed=$c->status==='completed';
+ public static function view($c,ProjectStage $s,User $u,string $phase,bool $public,array $stakes,int $round):array{
+  $prior=self::prior($c);$completed=$c->status==='completed';
   return self::questions($s)->get()->map(function($q)use($c,$s,$u,$phase,$public,$stakes,$round,$prior,$completed){
    $qid=(int)$q->id;$row=$prior[$qid]??[];$r=$completed||$phase==='tie_break'||$c->status==='blocked'?(int)($row['round']??1):$round;
    if($round===2&&in_array($phase,['runoff','runoff_due'],true)&&empty($row['runoff_ids']))$r=1;

@@ -174,14 +174,14 @@ final class BuildWorkshopService
         $c = DB::table('stage_councils')->where('project_stage_id',$stage->id)->first();
         $phase = $this->council->phase($c);
         app(DemoLabService::class)->sampleConversation($stage,$bots);
-        if (in_array($phase,['settle1','settle2'],true)) {
+        if (CouncilService::isSettlement($phase)) {
             $this->council->settle($admin,$stage->id);
         } elseif (in_array($phase,['final_due','runoff_due'],true)) {
             $this->council->finalize($admin,$stage->id);
         } elseif ($phase==='tie_break') {
             return 'آرا برابر است. گزینهٔ برنده را از بخش «وضعیت اجرا» تعیین کنید.';
         } else {
-            if ($this->council->canVotePhase($c,$phase)) $this->vote($stage,$c,$bots,$phase==='runoff'?2:1);
+            if ($this->council->canVotePhase($c,$phase)) $this->vote($stage,$c,$bots,$this->council->ballotRound($c,$phase));
             $this->council->advance($admin,$stage->id,$phase);
         }
         return 'یک نوبت شورا جلو رفت. وضعیت مرحله را بررسی کنید.';

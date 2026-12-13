@@ -88,13 +88,13 @@ const locked=computed(()=>editor.value==='projects'&&(Number(form.value.funded||
 const localTime=v=>{if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);const m=Object.fromEntries(parts.map(x=>[x.type,x.value]));return m.year+'-'+m.month+'-'+m.day+'T'+m.hour+':'+m.minute+':'+m.second;};
 const datePayload=v=>v?v+(v.length===16?':00':'')+'+03:30':null;
 function clone(v){return JSON.parse(JSON.stringify(v));}
-function deleteDecisionSteps(r){delete r.decision_steps;}
+function deleteDecisionSteps(r){delete r.decision_steps;delete r.flexible_flow;}
 function defaultRules(){return {flow_mode:'compact',rest_hours:12,gate_hours:12,council_hours:48,entry_min:0,credit_previous:true,late_return:false,late_fee_per_stage:0,option_budget:0,decision:true};}
 function levelHours(s){return s.hours??Number(s.days)*24;}
 function changeLevelHours(s,event){const hours=event.target.valueAsNumber;s.hours=Number.isFinite(hours)?hours:null;s.days=Number.isFinite(hours)?Math.ceil(hours/24):null;}
 function step(){return {title:'',days:4,hours:96,description:'',rules:{...defaultRules(),decision_steps:[{kind:'discussion',hours:24},{kind:'vote',hours:24,visibility:'secret'}]}};}
 function templateRoadmap(hours=48){return [['انتخاب ایده و داستان',true,2],['طراحی بازی',true,3],['تولید و آزمایش',false,30],['انتشار و درآمد',false,3]].map(([title,decision,days],i)=>({title,days,description:decision?(i===0?'انتخاب ایده و داستان از گزینه‌های تأییدشده':'انتخاب بسته طراحی شامل ظاهر و مکانیک'):(i===2?'تولید، تست و گزارش تیم':'آماده‌سازی و انتشار نسخه بازی'),rules:{...defaultRules(),rest_hours:i===0?0:12,council_hours:hours,decision}}));}
-function chooseTiming(hours){if(locked.value)return;for(const s of form.value.roadmap){if(s.rules?.decision){s.rules.flow_mode='compact';delete s.rules.decision_steps;s.rules.council_hours=hours;}}}
+function chooseTiming(hours){if(locked.value)return;for(const s of form.value.roadmap){if(s.rules?.decision){s.rules.flow_mode='compact';deleteDecisionSteps(s.rules);s.rules.council_hours=hours;}}}
 async function load(){try{
  const id=new URLSearchParams(location.hash.split('?')[1]||'').get('project');
  if(props.focused&&!/^\d+$/.test(id||'')){
