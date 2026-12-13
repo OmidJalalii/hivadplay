@@ -1,4 +1,4 @@
-param([switch]$Update,[switch]$OnlineDependencies,[switch]$ForceBuild)
+param([switch]$Update,[switch]$OnlineDependencies,[switch]$ForceBuild,[switch]$Workshop)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -38,6 +38,14 @@ try {
   $nodeVersion=(& $node --version).Trim().TrimStart('v')
   if ([int]($nodeVersion.Split('.')[0]) -lt 20) {throw 'Node.js 20 or newer is required.'}
   if (-not (Test-Path '.env')) {Copy-Item '.env.example' '.env'}
+  if ($Workshop) {
+    $env:DB_DATABASE='hivadplay_v2_workshop'
+    $env:HIVAD_BLANK_WORKSHOP='true'
+    $env:LARAVEL_STORAGE_PATH=Join-Path $runtime 'workshop-storage'
+    foreach ($dir in @('framework/cache/data','framework/sessions','framework/views','logs','app/private','app/public')) {
+      New-Item -ItemType Directory -Force (Join-Path $env:LARAVEL_STORAGE_PATH $dir) | Out-Null
+    }
+  }
   foreach ($dir in @('bootstrap/cache','storage/framework/cache/data','storage/framework/sessions','storage/framework/views','storage/logs','storage/app/private','storage/app/public')) {New-Item -ItemType Directory -Force $dir | Out-Null}
   # Trust exactly this project for git subprocesses in this launcher only, not every repository.
   $gitCount=0
@@ -137,7 +145,7 @@ try {
   Assert-HivadPortsFree
   $artisan='"'+(Join-Path $root 'artisan')+'"'
   $services=@(
-    @{Name='web';Args=@($artisan,'serve','--host=127.0.0.1','--port=8010')},
+    @{Name='web';Args=@($artisan,'serve','--host=127.0.0.1','--port=8010','--no-reload')},
     @{Name='reverb';Args=@($artisan,'reverb:start','--host=127.0.0.1','--port=8081')},
     @{Name='queue';Args=@($artisan,'queue:work','--sleep=2','--tries=1','--timeout=90')},
     @{Name='scheduler';Args=@($artisan,'schedule:work')}
@@ -154,6 +162,7 @@ try {
   $health=Invoke-WebRequest -Uri 'http://127.0.0.1:8010/up' -UseBasicParsing -TimeoutSec 10
   if ($health.StatusCode -ne 200) {throw 'Health check failed.'}
   Write-Host 'Ready: http://127.0.0.1:8010' -ForegroundColor Green
+  if ($Workshop) {Write-Host 'Blank workshop: create a season, then a game. Existing demo data is untouched.'}
   Write-Host 'Demo administrator: 09120000001 / OTP 12345'
   Start-Process 'http://127.0.0.1:8010'
 } catch {

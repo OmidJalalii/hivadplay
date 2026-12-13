@@ -2,6 +2,7 @@
 import {computed,onBeforeUnmount,onMounted,ref} from 'vue';
 import {ArrowLeft,CheckCircle2,RefreshCw} from 'lucide-vue-next';
 import {api,fa} from '../api';
+import WorkshopStepButton from './WorkshopStepButton.vue';
 import {gameRoadmap} from '../gameRoadmap';
 
 const props=defineProps({projectId:Number,admin:Boolean});
@@ -54,6 +55,8 @@ onBeforeUnmount(()=>clearInterval(refreshTimer));
   </header>
   <p v-if="error" class="error-box" role="alert">{{error}}</p>
   <p v-if="busy&&!data" role="status">در حال دریافت وضعیت ساخت…</p>
+  <WorkshopStepButton v-if="admin&&data?.workshop&&!data.released_at" :project-id="projectId"
+   :disabled="busy||data.paused" @updated="load" @auth-error="emit('auth-error',$event)"/>
   <p v-if="data?.paused" class="hint">اجرای بازی متوقف است.</p>
   <ol v-if="data" class="build-steps">
    <li v-for="(step,index) in steps" :key="step.id" :data-state="step.state" :aria-current="step===next?'step':undefined">

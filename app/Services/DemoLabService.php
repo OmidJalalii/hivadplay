@@ -83,7 +83,7 @@ final class DemoLabService {
   return 'صفحه انتشار آزمایشی و نمودارها آماده شدند؛ هیچ بازی یا درآمد واقعی منتشر نشده است.';
  }
  // Clearly labeled synthetic conversation in the isolated solo game only.
- private function sampleConversation(ProjectStage $stage,$bots):void{
+ public function sampleConversation(ProjectStage $stage,$bots):void{
   $chat=app(StageChatService::class);$stage=$stage->fresh();
   if(!$stage)return;
   $texts=['[پیام آزمایشی ربات] به نظرم گزینه‌ها را از نظر جذابیت بازی مقایسه کنیم. شما چه نظری دارید؟','[پیام آزمایشی ربات] من دوست دارم انتخابی داشته باشیم که ساخت آن برای تیم امکان‌پذیر باشد.'];

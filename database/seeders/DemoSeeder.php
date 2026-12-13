@@ -5,6 +5,12 @@ use Illuminate\Database\Seeder;
 class DemoSeeder extends Seeder {
     public function run():void{
         if(!app()->environment(['local','testing'])||!config('hivad.demo_mode'))throw new \RuntimeException('Demo seeder disabled.');
+        if(config('hivad.blank_workshop')){
+            if(!\App\Services\BuildWorkshopService::enabled())throw new \RuntimeException('Workshop database guard failed.');
+            User::firstOrCreate(['mobile'=>'09120000001'],['name'=>'مدیر کل هیواد','role'=>'admin','membership_level'=>1,'active'=>true]);
+            $this->call(AcademyDemoSeeder::class);
+            return;
+        }
         $rows=[
             ['مدیر کل هیواد','09120000001','admin',1,true],
             ['مدیر تولید','09120000002','production',1,true],

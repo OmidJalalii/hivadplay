@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\{MarketSeason,GameProject,GameInvestment,AuditLog,ProjectStage};
-use App\Services\{CouncilService,MarketService};
+use App\Services\{BuildWorkshopService,CouncilService,MarketService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB,Storage};
 use Illuminate\Support\Str;
@@ -21,7 +21,7 @@ class AdminMarketController {
         $games=GameProject::with('season')->withSum(['investments as funded_total'=>fn($q)=>$q->where('status','committed')],'amount')->latest('id')->get();
         $rows=GameInvestment::query()->join('users','users.id','=','game_investments.user_id')->join('game_projects','game_projects.id','=','game_investments.game_project_id')
             ->select('game_investments.id','game_investments.amount','game_investments.gift_used','game_investments.cash_used','game_investments.status','game_investments.created_at','users.name','users.mobile','game_projects.title as project_title')->latest('game_investments.id')->paginate(20);
-        return response()->json(['seasons'=>MarketSeason::latest('id')->get(),'projects'=>$games->map(fn($p)=>$s->data($p)),'investments'=>$rows,'stats'=>[
+        return response()->json(['workshop'=>BuildWorkshopService::enabled(),'seasons'=>MarketSeason::latest('id')->get(),'projects'=>$games->map(fn($p)=>$s->data($p)),'investments'=>$rows,'stats'=>[
             'projects'=>$games->count(),'open'=>$games->filter(fn($p)=>$s->status($p,(int)$p->funded_total)==='open')->count(),'funded'=>(int)$games->sum('funded_total'),
             'capacity'=>(int)$games->where('published',true)->sum('capacity'),'investors'=>GameInvestment::where('status','committed')->distinct()->count('user_id')
         ]]);
