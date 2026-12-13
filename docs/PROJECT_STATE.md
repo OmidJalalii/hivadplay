@@ -403,3 +403,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Verified npm run build and git diff --check. The browser smoke run could not start because the Chromium executable was missing.
 
 - Academy eligibility review shows a full-width required reason on rejection only and sends no reason on approval. Verified npm run build and git diff --check.
+
+### Game discovery and Persian date pickers
+- Members can view published games in published seasons before Academy approval. Participation and wallet access remain gated. The member navigation and discovery page use «فرصت‌های بازی‌سازی».
+- All four native date/datetime fields in season, game, finance and weekly production forms use the Persian calendar picker. Existing API date formats are preserved.
+- Verified npm run build, git diff --check, and Node checks for Nowruz, the leap-year boundary, and Persian date conversion. Browser and Laravel execution were unavailable.

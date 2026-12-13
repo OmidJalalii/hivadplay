@@ -183,13 +183,13 @@ class AdminMarketController {
             ? $match[1] : null;
     }
 
-    public function media(Request $r, string $name, MarketService $market)
+    public function media(Request $r, string $name)
     {
         $url = '/api/v1/market/media/'.$name;
         abort_unless(self::mediaName($url),404);
         $games = GameProject::where(fn($q)=>$q->where('cover_url',$url)->orWhere('video_url',$url));
         if (!$r->user()->isAdmin()) {
-            $market->requireAccess($r->user());
+            abort_unless($r->user()->role==='member',403);
             $games->where('published',true)->whereHas('season',fn($q)=>$q->where('published',true));
         }
         $disk = Storage::disk('local');

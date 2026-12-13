@@ -1,4 +1,6 @@
 <script setup>
+import {calendarDateFa} from "../api";
+
 import {ref,onBeforeUnmount,watch} from 'vue';
 import {CalendarDays,ChevronDown,RefreshCw,Image,CheckCircle2,Flag,Film} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
@@ -28,7 +30,7 @@ onBeforeUnmount(()=>seq++);
      <div v-if="r.media.length" class="report-gallery"><figure v-for="m in r.media" :key="m.id"><a :href="m.url" target="_blank" rel="noopener noreferrer"><img :src="m.url" :alt="m.caption||'تصویر گزارش ساخت'" loading="lazy"/></a><figcaption v-if="m.caption">{{m.caption}}</figcaption></figure></div>
      <details><summary>برنامه هفته بعد و موانع</summary><h4>موانع و چالش‌ها</h4><p class="report-text">{{r.blockers}}</p><h4>قدم بعدی تیم</h4><p class="report-text">{{r.next_plan}}</p></details>
      <details v-if="r.snapshot"><summary>آمار و ارقام این هفته</summary><div class="finance-summary"><div><small>درآمد ثبت‌شده</small><b>{{fa(r.snapshot.revenue)}} تومان</b></div><div><small>هزینه ثبت‌شده</small><b>{{fa(r.snapshot.expense)}} تومان</b></div><div><small>نتیجه عملیاتی</small><b>{{fa(r.snapshot.operating_result)}} تومان</b></div><div><small>دانلود ثبت‌شده هفته</small><b>{{fa(r.downloads)}}</b></div><div><small>فروش واحد هفته</small><b>{{fa(r.sales_units)}}</b></div><div><small>تعداد مراحل تمام‌شده در زمان انتشار گزارش</small><b>{{fa(r.snapshot.completed_stages)}} از {{fa(r.snapshot.total_stages)}}</b></div></div><p class="hp-note">منبع آمار اعلامی: {{r.metrics_source}}. تعداد اسناد قطعی: {{fa(r.snapshot.finance_entry_count)}}. آمار مالی مربوط به زمان انتشار همین گزارش است؛ این مبلغ سود قابل برداشت نیست.</p></details>
-     <small class="hp-note">بازه گزارش: {{r.week_start}} تا {{r.week_end}} (میلادی)</small>
+     <small class="hp-note">بازه گزارش: {{calendarDateFa(r.week_start)}} تا {{calendarDateFa(r.week_end)}}</small>
     </article>
     <div v-if="data.reports.last_page>1" class="finance-pagination"><button class="btn subtle" :disabled="page<=1" @click="page--;load()">قبلی</button><span>{{fa(page)}}</span><button class="btn subtle" :disabled="page>=data.reports.last_page" @click="page++;load()">بعدی</button></div>
    </template>

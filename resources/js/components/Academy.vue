@@ -77,7 +77,7 @@ onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListe
     <article v-for="p in data.packages" :key="p.id" class="package-card" :class="{featured:p.featured,chosen:selected?.id===p.id}">
      <div class="package-icon"><span class="hp-prize" :data-prize="p.featured?'cup':p.training?'book':'game'" aria-hidden="true"></span><span v-if="p.featured" class="status-tag gold">مسیر پیشنهادی</span></div>
      <h3>{{p.title}}</h3><div class="package-price">{{fa(p.price)}} <small>تومان</small></div><p class="justify">{{p.description}}</p>
-     <div class="package-features"><span><component :is="p.training?CheckCircle2:LockKeyhole" :size="17"/> {{p.training?'دسترسی به آموزش':'بدون دوره آموزشی'}}</span><span><component :is="p.market?CheckCircle2:LockKeyhole" :size="17"/> {{p.market?'ورود به بازار پس از قبولی و تأیید مدیر':'بدون دسترسی به بازار'}}</span><span><Wallet :size="17"/> {{p.gift?fa(p.gift)+' تومان هدیه پس از تأیید عضویت':'بدون اعتبار هدیه'}}</span></div>
+     <div class="package-features"><span><component :is="p.training?CheckCircle2:LockKeyhole" :size="17"/> {{p.training?'دسترسی به آموزش':'بدون دوره آموزشی'}}</span><span><component :is="p.market?CheckCircle2:LockKeyhole" :size="17"/> {{p.market?'شروع مشارکت پس از قبولی و تأیید مدیر':'بدون امکان مشارکت'}}</span><span><Wallet :size="17"/> {{p.gift?fa(p.gift)+' تومان هدیه پس از تأیید عضویت':'بدون اعتبار هدیه'}}</span></div>
      <button class="btn full" :class="p.featured?'primary':'subtle'" :disabled="!data.demo||busy" @click="selectPack(p)">انتخاب پکیج <ArrowLeft :size="17"/></button>
     </article>
    </div>
@@ -89,13 +89,13 @@ onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListe
    </div>
   </template>
   <template v-else>
-   <details class="panel academy-summary academy-archive"><summary>اطلاعات عضویت و پکیج</summary><div class="panel-head"><div><h3>{{pack.title}}</h3><p>ثبت شده در {{dateFa(order.paid_at)}} · پرداخت آزمایشی</p></div><span class="status-tag" :class="data.market_access?'success':'gold'">{{data.market_access?'بازار تأیید شده':'مسیر عضویت'}}</span></div>
+   <details class="panel academy-summary academy-archive"><summary>اطلاعات عضویت و پکیج</summary><div class="panel-head"><div><h3>{{pack.title}}</h3><p>ثبت شده در {{dateFa(order.paid_at)}} · پرداخت آزمایشی</p></div><span class="status-tag" :class="data.market_access?'success':'gold'">{{data.market_access?'صلاحیت مشارکت تأیید شد':'مسیر عضویت'}}</span></div>
     <div class="academy-metrics"><div><small>مبلغ پکیج</small><strong>{{fa(pack.price)}} تومان</strong></div><div><small>اعتبار هدیه باقی‌مانده</small><strong class="gold-text">{{fa(data.gift_balance)}} تومان</strong></div><div><small>وضعیت صلاحیت</small><strong>{{statusLabels[attempt?.status]||'ارزیابی نشده'}}</strong></div></div>
     <div v-if="pack.market&&!data.market_access" class="hint"><LockKeyhole :size="16"/> اعتبار هدیه {{fa(pack.gift)}} تومان، پس از قبولی و تأیید مدیریت فعال خواهد شد.</div>
-    <div v-if="data.approved&&!pack.market" class="hint"><Info :size="16"/> آموزش شما تأیید شده است؛ پکیج شما فقط آموزشی است و امکان ورود به بازار را ندارد.</div>
-    <div v-if="data.market_access" class="academy-success"><ShieldCheck :size="19"/> شما به سطح ۲ رسیده‌اید و می‌توانید بازی‌ها را در بازار ببینید.</div>
+    <div v-if="data.approved&&!pack.market" class="hint"><Info :size="16"/> آموزش شما تأیید شده است؛ پکیج شما فقط آموزشی است و امکان شروع مشارکت را ندارد.</div>
+    <div v-if="data.market_access" class="academy-success"><ShieldCheck :size="19"/> شما به سطح ۲ رسیده‌اید و می‌توانید در بازی‌های منتشرشده مشارکت کنید.</div>
    </details>
-   <section v-if="data.approved" class="academy-earned"><button class="merit-replay" @click="reveal.open()"><img width="128" height="128" src="/play-art/merit-transparent.svg" alt="">تکرار جشن دریافت نشان</button><h2>{{data.market_access?'شایستگی ورود به بازار تأیید شد':'ارزیابی آموزشی تأیید شد'}}</h2><p>{{data.market_access?'اکنون می‌توانی فرصت‌های خلق بازی را بررسی کنی.':'پکیج فعلی شامل دسترسی بازار نیست.'}}</p><a v-if="data.market_access" href="#/market" class="btn primary">کشف بازی‌ها <ArrowLeft :size="18"/></a><a v-else href="#/dashboard" class="btn subtle">بازگشت به خانه</a></section>
+   <section v-if="data.approved" class="academy-earned"><button class="merit-replay" @click="reveal.open()"><img width="128" height="128" src="/play-art/merit-transparent.svg" alt="">تکرار جشن دریافت نشان</button><h2>{{data.market_access?'شایستگی شروع مشارکت تأیید شد':'ارزیابی آموزشی تأیید شد'}}</h2><p>{{data.market_access?'اکنون می‌توانی فرصت‌های خلق بازی را بررسی کنی.':'پکیج فعلی شامل دسترسی مشارکت نیست.'}}</p><a v-if="data.market_access" href="#/market" class="btn primary">فرصت‌های بازی‌سازی <ArrowLeft :size="18"/></a><a v-else href="#/dashboard" class="btn subtle">بازگشت به خانه</a></section>
    <button v-if="pack.training&&!learning&&!activeExam" class="text-btn academy-archive-link" @click="showArchive=!showArchive">{{showArchive?'بستن درس‌های تکمیل‌شده':'مرور درس‌های تکمیل‌شده'}}</button>
    <section v-if="pack.training&&(learning||showArchive)&&!activeExam" class="panel academy-learning">
     <div class="panel-head"><div><h3>دوره آشنایی با هیواد پلی</h3><p>{{fa(data.progress.completed)}} درس از {{fa(data.progress.total)}} درس تکمیل شده</p></div><span class="status-tag gold">{{fa(data.progress.percent)}}٪</span></div>
@@ -122,7 +122,7 @@ onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListe
     <div v-else-if="canStart" class="form-stack">
      <details class="panel prep-guide">
       <summary>مرور روند ساخت و معیارهای موفقیت بازی</summary>
-      <p><b>بازار و بازی‌های من</b> · در بازار، بودجه و شرایط پروژه‌ها را مقایسه کن. بعد از مشارکت، نقشهٔ راه، مأموریت فعلی و گزارش تولید در «بازی‌های من» است.</p>
+      <p><b>فرصت‌های بازی‌سازی و بازی‌های من</b> · در بازار، بودجه و شرایط پروژه‌ها را مقایسه کن. بعد از مشارکت، نقشهٔ راه، مأموریت فعلی و گزارش تولید در «بازی‌های من» است.</p>
       <p><b>شورا</b> · پیام گفتگو رأی نیست. انتخابت را پیش از پایان مهلت در رأی‌گیری ثبت کن. پس از پایان شورا، نتیجه را در همان بخش ببین.</p>
       <p><b>از ایده تا انتشار</b> · اول نمونه‌ای ساده را با مخاطب هدف امتحان کن. پیش از افزودن قابلیت، هزینه و زمان آن را بسنج. در انتشار محدود، خطاها و نقاط خروج بازیکنان را پیدا کن.</p>
       <p><b>ماندگاری بازیکنان</b> · دانلود، نصب و بازگشت سه معیار متفاوت‌اند. اگر از ۱۰۰ بازیکن جدید، ۲۵ نفر فردا برگردند، نرخ بازگشت روز بعد ۲۵٪ است. برای سنجش اثر یک تغییر، گروه‌های مشابه را در بازه‌های یکسان مقایسه کن.</p>

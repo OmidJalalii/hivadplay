@@ -1,4 +1,5 @@
 <script setup>
+import PersianDatePicker from "./PersianDatePicker.vue";
 import {ref,computed,onMounted,nextTick,defineAsyncComponent} from 'vue';
 import {Store,Gamepad2,CalendarDays,Users,Wallet,Plus,Pencil,RefreshCw,X,Layers3,Trash2,CheckCircle2,ShieldCheck,ChartPie} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
@@ -181,7 +182,7 @@ onMounted(async ()=>{
 <template>
  <div v-if="error&&editor!=='seasons'" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success"><CheckCircle2 :size="18"/>{{notice}}</div>
  <template v-if="!focused">
- <section class="academy-banner"><div><div class="eyebrow"><Store :size="18"/> HIVAD PLAY / MARKET CONTROL</div><h2>مدیریت <span>بازار بازی‌ها</span></h2><p class="justify">فصل‌ها، شناسنامه پروژه، ظرفیت، زمان‌بندی و مسیر از پیش اعلام‌شده بازی‌ها را مدیریت کنید.</p></div><div class="hp-prize" data-prize="game" aria-hidden="true"></div></section>
+ <section class="academy-banner"><div><div class="eyebrow"><Store :size="18"/> HIVAD PLAY / MARKET CONTROL</div><h2>مدیریت <span>فرصت‌های بازی‌سازی</span></h2><p class="justify">فصل‌ها، شناسنامه پروژه، ظرفیت، زمان‌بندی و مسیر از پیش اعلام‌شده بازی‌ها را مدیریت کنید.</p></div><div class="hp-prize" data-prize="game" aria-hidden="true"></div></section>
  <section v-if="data?.workshop&&!data.projects?.length" class="panel">
   <h3>اولین بازی کارگاه را بسازید</h3>
   <p>{{data.seasons.length?'شناسنامه بازی را بسازید و سپس سطح‌ها، سؤال‌ها و گزینه‌ها را ثبت کنید.':'ابتدا فصلی با بازهٔ زمانی فعال تعریف و منتشر کنید. بعد اولین بازی را در آن فصل بسازید.'}}</p>
@@ -228,7 +229,7 @@ onMounted(async ()=>{
   <AdminProduction v-if="workspaceSection==='production'" :key="workspace.id" :project-id="workspace.id" @auth-error="emit('auth-error',$event)"/>
  </template>
  <Teleport to="body" :disabled="editor!=='seasons'">
- <component :is="editor==='seasons'?'dialog':'section'" ref="editEl" @close="editor=null" :aria-label="editor==='seasons'?'فرم فصل':undefined" dir="rtl" v-if="editor&&(!levelMode||levelRow)" v-show="!levelMode||newLevel||activeLevelTab==='settings'" class="panel academy-editor market-editor" :class="{'market-season-dialog':editor==='seasons'}"><div class="panel-head"><div><h3>{{levelMode?(newLevel?'تعریف سطح جدید':'تنظیمات سطح '+fa(levelPosition)):(form.id?'ویرایش':'تعریف')+' '+(editor==='seasons'?'فصل':'فرصت بازی')}}</h3><p v-if="!levelMode">تاریخ ورودی بر اساس ساعت ایران (میلادی) و نمایش عمومی شمسی است.</p></div><div v-if="!levelMode" class="inline-actions publication-links">
+ <component :is="editor==='seasons'?'dialog':'section'" ref="editEl" @close="editor=null" :aria-label="editor==='seasons'?'فرم فصل':undefined" dir="rtl" v-if="editor&&(!levelMode||levelRow)" v-show="!levelMode||newLevel||activeLevelTab==='settings'" class="panel academy-editor market-editor" :class="{'market-season-dialog':editor==='seasons'}"><div class="panel-head"><div><h3>{{levelMode?(newLevel?'تعریف سطح جدید':'تنظیمات سطح '+fa(levelPosition)):(form.id?'ویرایش':'تعریف')+' '+(editor==='seasons'?'فصل':'فرصت بازی')}}</h3><p v-if="!levelMode">تاریخ‌ها شمسی و ساعت‌ها به وقت تهران هستند.</p></div><div v-if="!levelMode" class="inline-actions publication-links">
   <button v-if="!form.published&&!locked" type="button" @click="publishSubmit?.form?.requestSubmit(publishSubmit)" class="btn primary" :disabled="busy">ذخیره و انتشار {{editor==='seasons'?'فصل':'بازی'}}</button>
   <a v-if="creatingGame" href="#/admin-market" class="btn subtle">بازگشت به فهرست بازی‌ها</a><button v-else class="icon-btn" aria-label="بستن" @click="editor=null"><X :size="21"/></button>
  </div></div>
@@ -243,7 +244,7 @@ onMounted(async ()=>{
    <label>عنوان<input v-model="form.title" required maxlength="120"></label>
    <label>توضیحات<textarea v-model="form.description" required rows="4"></textarea></label>
    <div v-if="editor==='projects'" class="form-grid"><label>ژانر<input v-model="form.genre" required maxlength="80"></label><label>بازی مرجع<input v-model="form.reference_game"></label></div>
-   <div class="form-grid"><label>آغاز فرصت / فصل<input type="datetime-local" v-model="form.opens_at" step="1" required dir="ltr"></label><label>پایان فرصت / فصل<input type="datetime-local" v-model="form.closes_at" step="1" required dir="ltr"></label></div>
+   <div class="form-grid"><PersianDatePicker v-model="form.opens_at" label="آغاز فرصت / فصل" with-time/><PersianDatePicker v-model="form.closes_at" label="پایان فرصت / فصل" with-time/></div>
    <template v-if="editor==='projects'">
     <div class="form-grid"><label>حداقل مشارکت (تومان)<input type="number" min="10000" v-model.number="form.minimum" required></label><label>ظرفیت هدف (تومان)<input type="number" min="10000" v-model.number="form.capacity" required></label><label>کف تأمین مالی (تومان)<input type="number" min="10000" v-model.number="form.funding_floor" required></label><label>سقف عضو (% ظرفیت)<input type="number" min="1" max="100" v-model.number="form.max_percent" required></label><label>مدت پایه برای بازی بدون نقشهٔ راه (روز)<input type="number" min="1" max="3650" v-model.number="form.duration_days" required></label><label>ریسک نسبی<select v-model="form.risk"><option v-for="(t,k) in riskLabels" :key="k" :value="k">{{t}}</option></select></label></div>
     <label>شناسنامه و توضیحات ریسک<textarea v-model="form.risk_notes" required rows="4"></textarea></label>
@@ -259,7 +260,7 @@ onMounted(async ()=>{
   </fieldset>
   <template v-if="editor==='projects'&&!levelMode">
    <fieldset class="form-grid">
-    <legend>رسانهٔ معرفی بازی در بازار</legend>
+    <legend>رسانهٔ معرفی بازی در فهرست فرصت‌ها</legend>
     <div class="form-stack">
      <label>لینک ویدئو HTTPS<input type="url" dir="ltr" :value="isUploaded(form.video_url)?'':form.video_url" @input="setMediaLink('video_url',$event.target.value)"></label>
      <CropFilePicker v-model="videoFile" :source="form.video_url" source-kind="video" :disabled="busy" label="آپلود ویدئو MP4 یا WebM" accept="video/mp4,video/webm"/>

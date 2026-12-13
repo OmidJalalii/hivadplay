@@ -34,10 +34,10 @@ defineExpose({open});
     <b class="merit-tag">نشان شایستگی را گرفتی!</b>
     <h2 id="award-title">{{academy.market_access?'به سطح ۲ خوش آمدی!':'آکادمی را با موفقیت گذراندی!'}}</h2>
     <p v-if="academy.attempt?.score!=null" class="merit-score">نتیجهٔ آزمون · {{fa(academy.attempt.score)}} از ۱۰۰</p>
-    <p>{{academy.market_access?'عضویت بازار تأیید شد. حالا می‌توانی بازی‌ها را بررسی کنی و مسیر مشارکتت را انتخاب کنی.':'مدیر نتیجهٔ آزمونت را تأیید کرد. نشان تو در تالار دستاوردها ثبت شده است.'}}</p>
+    <p>{{academy.market_access?'صلاحیت مشارکت تأیید شد. حالا می‌توانی بازی‌ها را بررسی کنی و مسیر مشارکتت را انتخاب کنی.':'مدیر نتیجهٔ آزمونت را تأیید کرد. نشان تو در تالار دستاوردها ثبت شده است.'}}</p>
     <p v-if="academy.market_access&&academy.gift_balance" class="merit-gift">اعتبار هدیهٔ باقی‌مانده · {{fa(academy.gift_balance)}} تومان <small>غیرقابل برداشت</small></p>
     <div class="merit-actions">
-     <a :href="academy.market_access?'#/market':'#/club'" @click="dismiss">{{academy.market_access?'کشف بازی‌ها':'دیدن نشان من'}} ←</a>
+     <a :href="academy.market_access?'#/market':'#/club'" @click="dismiss">{{academy.market_access?'فرصت‌های بازی‌سازی':'دیدن نشان من'}} ←</a>
      <button type="button" @click="dismiss" autofocus>متوجه شدم</button>
     </div>
    </section>

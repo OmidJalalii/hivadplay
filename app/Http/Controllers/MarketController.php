@@ -7,13 +7,13 @@ use Illuminate\Http\Request;
 class MarketController {
     public function index(Request $r,MarketService $s){
         $u=$r->user();abort_unless($u->role==='member',403);
-        if(!$s->access($u))return response()->json(['market_access'=>false,'demo'=>$s->demo(),'seasons'=>[],'projects'=>[]]);
+        $canParticipate=$s->access($u);
         $d=$r->validate(['season_id'=>'nullable|integer|min:1']);
         $q=GameProject::where('published',true)->whereHas('season',fn($q)=>$q->where('published',true))->with('season')
             ->withSum(['investments as funded_total'=>fn($q)=>$q->where('status','committed')],'amount')->latest('opens_at');
         if(!empty($d['season_id']))$q->where('season_id',$d['season_id']);
-        return response()->json(['market_access'=>true,'demo'=>$s->demo(),'server_time'=>now()->toIso8601String(),'balances'=>$s->balances($u),
-            'seasons'=>MarketSeason::where('published',true)->latest('opens_at')->get(),'projects'=>$q->paginate(24)->through(fn($p)=>$s->data($p,$u))]);
+        return response()->json(['market_access'=>$canParticipate,'demo'=>$s->demo(),'server_time'=>now()->toIso8601String(),'balances'=>$canParticipate?$s->balances($u):null,
+            'seasons'=>MarketSeason::where('published',true)->latest('opens_at')->get(),'projects'=>$q->paginate(24)->through(fn($p)=>$s->data($p,$canParticipate?$u:null))]);
     }
     public function readiness(Request $r,int $project,MarketService $market,\App\Services\StageService $stages){
         $market->requireAccess($r->user());

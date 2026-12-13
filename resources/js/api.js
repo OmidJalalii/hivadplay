@@ -11,3 +11,8 @@ export async function api(path,method='GET',body,signal){
 export const fa=n=>Number(n||0).toLocaleString('fa-IR');
 export function dateFa(value){if(!value)return '—';try{return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(value));}catch{return '—';}}
 export const roleNames={admin:'مدیر کل',production:'مدیر تولید',finance:'مدیر مالی',member:'عضو'};
+
+export function calendarDateFa(value){
+ if(!value)return "—";
+ return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(value.slice(0,10)+"T00:00:00Z"));
+}
