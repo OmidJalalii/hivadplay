@@ -1,4 +1,5 @@
 <script setup>
+import {formatDuration} from "../productionEstimate";
 import {computed} from 'vue';
 import {MessageCircle,Vote,Wallet,Plus,Trash2,ArrowUp,ArrowDown} from 'lucide-vue-next';
 import {fa} from '../api';
@@ -72,7 +73,7 @@ function remove(i){if(flexible.value?i<steps.value.length-1:steps.value[i]?.kind
     <label v-if="i<steps.length-1">نوع نوبت<select :value="step.kind" :disabled="disabled" @change="change(i,'kind',$event.target.value)"><option v-for="kind in order" :key="kind" :value="kind">{{kind==='vote'?'رأی‌گیری':labels[kind]}}</option></select></label>
     <label>عنوان نوبت<input :value="step.title" :disabled="disabled" @input="change(i,'title',$event.target.value)" maxlength="120" required></label>
     <label>مدت (ساعت)<input type="number" min="0" max="720" :value="hours(step)" :disabled="disabled" @input="setDuration(i,$event.target.valueAsNumber||0,remainder(step))" required></label>
-    <label>مدت (دقیقه)<input type="number" min="0" max="59" :value="remainder(step)" :disabled="disabled" @input="setDuration(i,hours(step),$event.target.valueAsNumber||0)" required></label>
+    <label>مدت (دقیقه)<input type="number" min="0" max="59" :value="remainder(step)" :disabled="disabled" @input="setDuration(i,hours(step),$event.target.valueAsNumber||0)" required><small class="muted">معادل {{formatDuration(minutes(step))}}</small></label>
     <label v-if="i<steps.length-1&&(step.kind==='vote'||step.vote_open)">نمایش رأی<select :value="step.visibility" :disabled="disabled" @change="change(i,'visibility',$event.target.value)"><option value="secret">محرمانه</option><option value="public">شفاف برای اعضا</option></select></label>
     <label class="flow-description">توضیح نوبت<textarea rows="2" maxlength="600" :value="step.description" :disabled="disabled" @input="change(i,'description',$event.target.value)" required/></label>
    </div>
@@ -84,13 +85,13 @@ function remove(i){if(flexible.value?i<steps.value.length-1:steps.value[i]?.kind
    </div>
   </div>
   <div class="level-flow-add"><button v-for="kind in available" :key="kind" type="button" class="btn subtle" :disabled="disabled" @click="add(kind)"><Plus :size="16"/> افزودن {{kind==='vote'?'رأی‌گیری':labels[kind]}}</button></div>
-  <small>زمان کل {{fa(Math.floor(total/60))}} ساعت و {{fa(total%60)}} دقیقه. رأی‌های بین مسیر پیش‌نظرسنجی‌اند. نتیجه از رأی محرمانهٔ پایانی محاسبه می‌شود.</small>
+  <small>زمان کل {{formatDuration(total)}}. رأی‌های بین مسیر پیش‌نظرسنجی‌اند. نتیجه از رأی محرمانهٔ پایانی محاسبه می‌شود.</small>
   <p v-if="total>43200||steps.some(step=>minutes(step)<1)" class="error-box">هر نوبت حداقل یک دقیقه و مجموع نوبت‌ها حداکثر ۷۲۰ ساعت باشد.</p>
  </template>
  <template v-else-if="mode==='custom'">
-  <div v-for="(s,i) in steps" :key="s.kind" class="level-flow-step"><span class="level-flow-num">{{fa(i+1)}}</span><component :is="icons[s.kind]" :size="20"/><b>{{labels[s.kind]}}</b><button v-if="s.kind!=='vote'" type="button" class="icon-btn" :disabled="disabled" :aria-label="'حذف '+labels[s.kind]" @click="remove(i)"><Trash2 :size="17"/></button><div class="level-flow-fields"><label>مدت (ساعت)<input type="number" min="0" max="720" required :disabled="disabled" :value="hours(s)" @input="setDuration(i,$event.target.valueAsNumber||0,remainder(s))"/></label><label>مدت (دقیقه)<input type="number" min="0" max="59" required :disabled="disabled" :value="remainder(s)" @input="setDuration(i,hours(s),$event.target.valueAsNumber||0)"/></label><label v-if="s.kind==='vote'">نمایش رأی<select :disabled="disabled" :value="s.visibility" @change="change(i,'visibility',$event.target.value)"><option value="secret">محرمانه تا پایان</option><option value="public">شفاف برای اعضای بازی</option></select></label></div></div>
+  <div v-for="(s,i) in steps" :key="s.kind" class="level-flow-step"><span class="level-flow-num">{{fa(i+1)}}</span><component :is="icons[s.kind]" :size="20"/><b>{{labels[s.kind]}}</b><button v-if="s.kind!=='vote'" type="button" class="icon-btn" :disabled="disabled" :aria-label="'حذف '+labels[s.kind]" @click="remove(i)"><Trash2 :size="17"/></button><div class="level-flow-fields"><label>مدت (ساعت)<input type="number" min="0" max="720" required :disabled="disabled" :value="hours(s)" @input="setDuration(i,$event.target.valueAsNumber||0,remainder(s))"/></label><label>مدت (دقیقه)<input type="number" min="0" max="59" required :disabled="disabled" :value="remainder(s)" @input="setDuration(i,hours(s),$event.target.valueAsNumber||0)"/><small class="muted">معادل {{formatDuration(minutes(s))}}</small></label><label v-if="s.kind==='vote'">نمایش رأی<select :disabled="disabled" :value="s.visibility" @change="change(i,'visibility',$event.target.value)"><option value="secret">محرمانه تا پایان</option><option value="public">شفاف برای اعضای بازی</option></select></label></div></div>
   <div class="level-flow-add"><button v-for="k in available" :key="k" type="button" class="btn subtle" :disabled="disabled" @click="add(k)"><Plus :size="16"/> افزودن {{labels[k]}}</button></div>
-  <small>زمان کل تصمیم: {{fa(Math.floor(total/60))}} ساعت و {{fa(total%60)}} دقیقه. گفتگو بدون ثبت رأی است؛ رأی نهایی در نوبت خودش انجام می‌شود. در صورت تساوی، قواعد فعلی شورا برقرارند.</small><p v-if="total>43200" class="error-box">زمان کل نباید بیشتر از ۷۲۰ ساعت باشد.</p><p v-if="steps.some(s=>minutes(s)<1)" class="error-box">مدت هر نوبت باید دست‌کم یک دقیقه باشد.</p>
+  <small>زمان کل تصمیم: {{formatDuration(total)}}. گفتگو بدون ثبت رأی است؛ رأی نهایی در نوبت خودش انجام می‌شود. در صورت تساوی، قواعد فعلی شورا برقرارند.</small><p v-if="total>43200" class="error-box">زمان کل نباید بیشتر از ۷۲۰ ساعت باشد.</p><p v-if="steps.some(s=>minutes(s)<1)" class="error-box">مدت هر نوبت باید دست‌کم یک دقیقه باشد.</p>
  </template>
  <small v-else>الگوی قبلی بدون تغییر باقی می‌ماند. برای کم یا زیاد کردن نوبت‌ها، الگوی سفارشی را انتخاب کنید.</small>
  </section>

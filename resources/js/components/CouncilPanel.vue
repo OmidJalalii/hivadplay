@@ -135,7 +135,7 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
    </ul>
    <form v-if="c.recovery.can_reopen" class="form-stack" @submit.prevent="reopenVote">
     <p>برای اینکه اعضا بتوانند رأی‌های ناقص را تکمیل کنند، مهلت جدید تعیین کنید. رأی‌های قبلی باقی می‌مانند.</p>
-    <label>مهلت جدید رأی‌گیری (دقیقه)<input v-model.number="reopenMinutes" type="number" min="1" max="43200" required></label>
+    <label>مهلت جدید رأی‌گیری (دقیقه)<input v-model.number="reopenMinutes" type="number" min="1" max="43200" required><small v-if="Number.isFinite(reopenMinutes)&&reopenMinutes>=0" class="muted">معادل {{formatDuration(reopenMinutes)}}</small></label>
     <button class="btn primary" :disabled="busy">بازگشایی رأی‌گیری</button>
    </form>
   </section>

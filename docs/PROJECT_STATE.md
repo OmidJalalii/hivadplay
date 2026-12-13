@@ -408,3 +408,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Members can view published games in published seasons before Academy approval. Participation and wallet access remain gated. The member navigation and discovery page use «فرصت‌های بازی‌سازی».
 - All four native date/datetime fields in season, game, finance and weekly production forms use the Persian calendar picker. Existing API date formats are preserved.
 - Verified npm run build, git diff --check, and Node checks for Nowruz, the leap-year boundary, and Persian date conversion. Browser and Laravel execution were unavailable.
+
+### Money inputs and duration previews
+- Typed amounts in game, level, option, finance and Academy forms display comma grouping and submit integers. Minute inputs show the equivalent duration below the field, including the combined duration of a council window.
+- Verified npm run build, git diff --check and Node checks for Persian/Arabic digits, grouping, validation and day/hour/minute conversion. Browser UI was not exercised.
