@@ -20,6 +20,8 @@ import ContextHelp from './ContextHelp.vue';
 import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
 const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),loading=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),tab=ref('mission'),chatRevision=ref(0),clock=ref(Date.now());let key=requestKey(),timer,seq=0;const attemptedBegin=new Set(),attemptedRelease=new Set();const reportRequest=ref(0);
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!firstFree.value);
+const failedCover=ref(null);
+const headerCover=computed(()=>project.value?.cover_url!==failedCover.value?project.value?.cover_url:null);
 const released=computed(()=>!!project.value?.journey?.released_at);
 const allDone=computed(()=>!!project.value?.stages?.length&&project.value.stages.every(x=>x.status==='completed'));
 const finished=computed(()=>released.value||allDone.value);
@@ -112,7 +114,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
   <section v-else-if="!project&&loaded&&!error" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
   <template v-if="project">
    <div v-if="finished&&projects.length>1" class="release-game-selector"><label>انتخاب بازی<select :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label></div>
-   <section v-if="!finished" v-show="!chatFocus" class="hp-hero compact game-summary" aria-label="خلاصه بازی">
+   <section v-if="!finished" v-show="!chatFocus" class="hp-hero compact game-summary" :class="{'has-journey-cover':headerCover}" aria-label="خلاصه بازی">
     <div class="hp-emblem"><Gamepad2 :size="32"/></div>
     <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
     <dl class="game-summary-stats">
@@ -123,6 +125,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
       <div><dt>سطح شما در این بازی</dt><dd>{{fa(project.journey?.player_level??2)}} <small>· {{stage?'مرحله '+fa(stage.position):nextLevel?'مرحله '+fa(nextLevel.position)+' · هنوز باز نشده':'همه مراحل انجام شده'}}</small></dd></div>
 
     </dl>
+    <img v-if="headerCover" :key="headerCover" class="journey-header-cover" :src="headerCover" :alt="'کاور '+project.title" data-image-zoom tabindex="0" role="button" @error="failedCover=headerCover">
    </section>
    <button v-if="project.journey?.solo_demo&&!released" type="button" class="solo-demo-fab" :disabled="busy||released" @click="advanceDemo" title="کار ربات‌ها و رویداد بعدی آزمایشی"><Flag :size="20"/> {{busy?'در حال اجرا…':released?'تست تکمیل شد':allDone?'آماده‌سازی انتشار آزمایشی':'ادامه تست'}}</button>
    <JourneyRoadmap v-if="!finished" v-show="!chatFocus" :project="project" :stage="stage" :hidden="chatFocus"/>
@@ -166,3 +169,9 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
   </template>
  </div>
 </template>
+
+<style scoped>
+.game-summary.has-journey-cover{--scene:none}
+.journey-header-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:brightness(.43);z-index:-1}
+.journey-header-cover:focus-visible{filter:brightness(.6)}
+</style>
