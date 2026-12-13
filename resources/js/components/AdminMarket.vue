@@ -1,5 +1,5 @@
 <script setup>
-import {ref,computed,onMounted,nextTick,defineAsyncComponent} from 'vue';
+import {ref,computed,watch,onMounted,nextTick,defineAsyncComponent} from 'vue';
 import {Store,Gamepad2,CalendarDays,Users,Wallet,Plus,Pencil,RefreshCw,X,Layers3,Trash2,CheckCircle2,ShieldCheck,ChartPie} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {artLabels,riskLabels,marketStatuses} from '../market';
@@ -86,6 +86,22 @@ const data=ref(null),tab=ref('projects'),error=ref(''),notice=ref(''),busy=ref(f
 const tabs=[{id:'projects',label:'بازی‌ها و فرصت‌ها',icon:Gamepad2},{id:'seasons',label:'فصل‌ها',icon:CalendarDays},{id:'investments',label:'مشارکت‌ها',icon:Users}];
 const stats=computed(()=>[{label:'کل پروژه‌ها',value:data.value?.stats.projects,icon:Gamepad2},{label:'فرصت باز',value:data.value?.stats.open,icon:Store},{label:'مشارکت‌کنندگان',value:data.value?.stats.investors,icon:Users},{label:'تأمین‌شده آزمایشی (تومان)',value:data.value?.stats.funded,icon:Wallet}]);
 const locked=computed(()=>editor.value==='projects'&&(Number(form.value.funded||0)>0||(levelMode.value&&!!planLockReason.value)));
+const canEditWorkshopBudget=computed(()=>levelMode.value&&locked.value&&data.value?.workshop_budget_position!=null&&Number(data.value.workshop_budget_position)===levelPosition.value);
+const workshopBudget=ref(0);
+watch([canEditWorkshopBudget,levelRow],()=>{
+ if(canEditWorkshopBudget.value)workshopBudget.value=Number(levelRow.value?.rules?.option_budget??0);
+},{immediate:true});
+async function saveWorkshopBudget(){
+ if(!canEditWorkshopBudget.value||busy.value)return;
+ busy.value=true;error.value='';notice.value='';
+ try{
+  await api('/admin/market/projects/'+workspace.value.id+'/levels/'+levelPosition.value+'/workshop-budget','PUT',{budget:workshopBudget.value});
+  await load();
+  if(workspace.value)await edit(workspace.value,false);
+  levelRevision.value++;
+  notice.value='سقف هزینهٔ سطح ذخیره شد.';
+ }catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}
+}
 const localTime=v=>{if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);const m=Object.fromEntries(parts.map(x=>[x.type,x.value]));return m.year+'-'+m.month+'-'+m.day+'T'+m.hour+':'+m.minute+':'+m.second;};
 const datePayload=v=>v?v+(v.length===16?':00':'')+'+03:30':null;
 function clone(v){return JSON.parse(JSON.stringify(v));}
@@ -226,6 +242,12 @@ onMounted(async ()=>{
   <button v-if="!form.published&&!locked" type="button" @click="publishSubmit?.form?.requestSubmit(publishSubmit)" class="btn primary" :disabled="busy">ذخیره و انتشار {{editor==='seasons'?'فصل':'بازی'}}</button>
   <button class="icon-btn" aria-label="بستن" @click="editor=null"><X :size="21"/></button>
  </div></div>
+ <form v-if="canEditWorkshopBudget" class="form-stack hint" @submit.prevent="saveWorkshopBudget">
+  <label>سقف هزینهٔ سطح در کارگاه (تومان)
+   <input v-model.number="workshopBudget" type="number" min="0" max="100000000000" step="1" required :disabled="busy">
+  </label>
+  <button class="btn primary" type="submit" :disabled="busy">ذخیره سقف هزینه</button>
+ </form>
  <form class="form-stack" @submit.prevent="save(null,$event.submitter?.value==='publish')">
   <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
   <div v-if="locked" class="hint"><ShieldCheck :size="18"/> {{levelMode?'تغییر ساختار و قواعد این سطح مجاز نیست؛ گزینه‌ها و رسانه‌های مجاز همچنان قابل مدیریت‌اند.':'پروژه دارای مشارکت است؛ فیلدهای قراردادی قفل هستند.'}}</div>

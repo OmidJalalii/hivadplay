@@ -384,3 +384,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Per-question approval feedback
 - مدیریت بازی → سطح → وضعیت اجرا: opening admission or starting council now reports the question, approved count, and required count. Manage approvals via سؤال‌ها و گزینه‌ها → مدیریت گزینه‌ها.
 - Verified git diff --check. PHP runtime and local panel were unavailable for execution.
+
+### Workshop preparation budget
+- مدیریت بازی → سطح جاری → تنظیمات و زمان‌بندی: in the isolated workshop, a level in preparation with exclusively automated participants can save its option budget. The same transaction updates the runtime rules and roadmap, checks the total against project capacity, and records the change.
+- Verified npm run build and git diff --check. PHP runtime and local panel were unavailable for execution.

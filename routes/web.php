@@ -164,6 +164,7 @@ Route::prefix('api/v1')->group(function(){
             Route::post('/market/seasons',[AdminMarketController::class,'season']);
             Route::put('/market/seasons/{id}',[AdminMarketController::class,'season'])->whereNumber('id');
             Route::post('/market/projects',[AdminMarketController::class,'project']);
+            Route::put('/market/projects/{id}/levels/{position}/workshop-budget',[AdminMarketController::class,'workshopBudget'])->whereNumber(['id','position']);
             Route::put('/market/projects/{id}',[AdminMarketController::class,'project'])->whereNumber('id');
             Route::post('/academy/packages',[AdminAcademyController::class,'package']);
             Route::put('/academy/packages/{id}',[AdminAcademyController::class,'package'])->whereNumber('id');

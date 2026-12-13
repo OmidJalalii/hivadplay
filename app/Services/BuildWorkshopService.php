@@ -74,6 +74,16 @@ final class BuildWorkshopService
         }, 3);
     }
 
+    public function canEditPreparationBudget(GameProject $game): bool
+    {
+        if (!self::enabled()) return false;
+
+        $participantIds = $game->investments()->distinct()->pluck('user_id');
+
+        return $participantIds->isNotEmpty() && User::whereIn('id', $participantIds)->get()
+            ->every(fn(User $participant) => $this->isBot($participant));
+    }
+
     private function isBot(User $user): bool
     {
         return $user->role === 'member' && $user->active && MembershipOrder::where('user_id', $user->id)
