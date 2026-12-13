@@ -60,9 +60,10 @@ final class MarketService {
             return $entry;
         });
     }
-    public function invest(User $user,int $projectId,int $amount,string $key,string $version):GameInvestment {
+    public function invest(User $user,int $projectId,int $amount,string $key,string $version,bool $workshop=false):GameInvestment {
         abort_unless($this->demo(),403,'مشارکت مالی در این نسخه فقط آزمایشی است.');
-        return DB::transaction(function()use($user,$projectId,$amount,$key,$version){
+        abort_if($workshop && !BuildWorkshopService::enabled(),403);
+        return DB::transaction(function()use($user,$projectId,$amount,$key,$version,$workshop){
             // Lock order: user, season, project. All balance mutations lock user.
             $u=User::whereKey($user->id)->lockForUpdate()->firstOrFail();$this->requireAccess($u);
             $old=GameInvestment::where('user_id',$u->id)->where('request_key',$key)->first();
@@ -73,7 +74,7 @@ final class MarketService {
             if($p->season_id!==$season->id)$this->fail('فصل پروژه تغییر کرده است؛ دوباره بررسی کنید.');
             $positions=$p->investments()->where('status','committed')->lockForUpdate()->get(['user_id','amount']);
             $funded=(int)$positions->sum('amount');
-            if($this->status($p,$funded,$season)!=='open')$this->fail('فرصت سرمایه‌گذاری در این پروژه باز نیست.');
+            if($workshop ? (!$p->published||!$season->published||$p->paused) : $this->status($p,$funded,$season)!=='open')$this->fail('فرصت سرمایه‌گذاری در این پروژه باز نیست.');
             if(!hash_equals(hash('sha256',json_encode($this->terms($p),JSON_THROW_ON_ERROR)),$version))$this->fail('شرایط پروژه تغییر کرده است؛ صفحه را تازه کنید.');
             // Initial participation once per game. Stage increases are Phase 05.
             if($positions->where('user_id',$u->id)->sum('amount')>0)$this->fail('شما قبلاً در این بازی مشارکت کرده‌اید؛ افزایش سرمایه در مراحل بعدی فعال می‌شود.');

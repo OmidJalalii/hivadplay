@@ -68,14 +68,15 @@ final class StageService {
    $this->syncDrafts($project);
   });
  }
- public function initialize(User $admin,int $projectId):ProjectStage {
+ public function initialize(User $admin,int $projectId,bool $workshop=false):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);
-  return DB::transaction(function()use($admin,$projectId){
+  abort_if($workshop && !BuildWorkshopService::enabled(),403);
+  return DB::transaction(function()use($admin,$projectId,$workshop){
    $initial=GameProject::findOrFail($projectId);$season=MarketSeason::whereKey($initial->season_id)->lockForUpdate()->firstOrFail();$p=GameProject::whereKey($projectId)->lockForUpdate()->firstOrFail();
    if($p->season_id!==$season->id)$this->fail('فصل تغییر کرده است.');
    $existing=ProjectStage::where('game_project_id',$p->id)->where('status','!=','draft')->orderBy('position')->first();if($existing)return $existing;
    $owners=$this->owners($this->positions($p));$funded=(int)$owners->sum();$eligible=$this->activeOwners($owners);
-   if(!$p->published||!$season->published||$p->paused||!in_array($this->market->status($p,$funded,$season),['closed','full'],true))$this->fail('ابتدا فرصت باید پایان یابد یا ظرفیت تکمیل شود.');
+   if(!$p->published||!$season->published||$p->paused||(!$workshop&&!in_array($this->market->status($p,$funded,$season),['closed','full'],true)))$this->fail('ابتدا فرصت باید پایان یابد یا ظرفیت تکمیل شود.');
    if($funded<$p->funding_floor||$eligible->count()<7)$this->fail('کف تأمین مالی و حداقل ۷ حساب تأییدشده لازم است.');
    if($owners->max()*100>$funded*$p->max_percent)$this->fail('تمرکز واقعی سرمایه از سقف پروژه بیشتر است.');
    if(!$p->roadmap)$this->fail('نقشه راه مشخص نشده است.');

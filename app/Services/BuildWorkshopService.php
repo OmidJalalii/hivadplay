@@ -101,26 +101,15 @@ final class BuildWorkshopService
             if ($count * $amount > $game->capacity || $amount > intdiv($game->capacity * $game->max_percent, 100)) {
                 $this->fail('حداقل مشارکت، کف و ظرفیت بازی برای تأمین با اعضای هم‌سهم سازگار نیستند. مقادیر را در شناسنامه بررسی کنید.');
             }
-            $now = now();
-            if ($now->lt($season->opens_at) || $now->gte($season->closes_at)) {
-                $errors['workshop_season'] = 'بازهٔ فصل فعال نیست. تاریخ آغاز و پایان فصل را بررسی کنید.';
-            }
-            if ($now->lt($game->opens_at) || $now->gte($game->closes_at)) {
-                $errors['workshop_game'] = 'بازهٔ مشارکت بازی فعال نیست. تاریخ آغاز و پایان بازی را بررسی کنید.';
-            }
-            if ($errors) throw ValidationException::withMessages($errors);
             $version = hash('sha256', json_encode($this->market->terms($game), JSON_THROW_ON_ERROR));
             for ($index=1; $index<=$count; $index++) {
                 $bot = $this->bot($admin, $index);
                 $this->credit($bot, $amount);
-                $this->market->invest($bot, $game->id, $amount, (string)Str::uuid(), $version);
+                $this->market->invest($bot, $game->id, $amount, (string)Str::uuid(), $version, workshop: true);
             }
         }
 
-        if ($game->closes_at->isFuture()) {
-            $game->update(['closes_at'=>now()]);
-        }
-        $this->stages->initialize($admin, $game->id);
+        $this->stages->initialize($admin, $game->id, workshop: true);
         return 'مشارکت آزمایشی ثبت شد و اولین سطح آمادهٔ اجراست.';
     }
 
