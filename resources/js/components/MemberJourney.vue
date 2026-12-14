@@ -22,6 +22,17 @@ const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['aut
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!firstFree.value);
 const failedCover=ref(null);
 const headerCover=computed(()=>project.value?.cover_url!==failedCover.value?project.value?.cover_url:null);
+const descriptionOpen=ref(false);
+let descriptionTimer;
+watch(()=>project.value?.id,id=>{
+ clearTimeout(descriptionTimer);
+ descriptionOpen.value=id!=null;
+ if(id!=null)descriptionTimer=setTimeout(()=>descriptionOpen.value=false,10000);
+});
+function toggleDescription(){
+ clearTimeout(descriptionTimer);
+ descriptionOpen.value=!descriptionOpen.value;
+}
 const released=computed(()=>!!project.value?.journey?.released_at);
 const allDone=computed(()=>!!project.value?.stages?.length&&project.value.stages.every(x=>x.status==='completed'));
 const finished=computed(()=>released.value||allDone.value);
@@ -48,7 +59,13 @@ function exitChat(e){if(e.key==='Escape'&&chatFocus.value){tab.value='mission';}
 watch(chatFocus,async focused=>{document.body.classList.toggle('game-focus-open',focused);if(focused){await nextTick();document.querySelector('.game-chat-focus .game-view-tabs button[aria-pressed=true]')?.focus({preventScroll:true});}},{flush:'post'});
 
 function hintSignal(type){window.dispatchEvent(new CustomEvent('hivad-help-signal',{detail:{scope:'mission-'+project.value?.id,type}}));}
-function changeTab(value){if(tab.value!==value){tab.value=value;hintSignal('tab-change');}}
+async function changeTab(value){
+ if(tab.value===value)return;
+ tab.value=value;
+ hintSignal('tab-change');
+ await nextTick();
+ if(!chatFocus.value)window.scrollTo({top:0,behavior:'instant'});
+}
 async function openReports(){tab.value='progress';reportRequest.value++;await nextTick();document.getElementById('production-report-section')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
 function feedbackAction(e){if(e.detail?.projectId!==project.value?.id)return;if(e.detail.action==='reports')openReports();if(e.detail.action==='release')tab.value='mission';}
 function proceed(target){if(target==='chat'){tab.value='chat';return;}if(target==='reports'){openReports();return;}tab.value='mission';const node=document.getElementById(target==='entry'?'game-entry':'game-council');if(node){node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});node.focus({preventScroll:true});}}
@@ -104,15 +121,21 @@ function refreshJourneyClock(){
   load();
  }
 }
-onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();nextJourneyRefresh=Date.now()+10000;timer=setInterval(refreshJourneyClock,1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;request?.abort();});
+onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();nextJourneyRefresh=Date.now()+10000;timer=setInterval(refreshJourneyClock,1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);clearTimeout(descriptionTimer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;request?.abort();});
 </script>
 <template>
- <div class="member-experience" :class="{'game-chat-focus':chatFocus}">
+ <div class="member-experience" :class="{'game-chat-focus':chatFocus,'has-game-tabs':started}">
   <div v-show="!chatFocus" class="hp-subnav"><a href="#/portfolio" class="icon-btn back-icon" aria-label="بازگشت به بازی‌های من" title="بازگشت به بازی‌های من"><ArrowRight :size="23"/></a><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="18"/></button></div>
   <div v-if="error" class="error-box" role="alert"><span>{{error}}</span><button v-if="!project" type="button" class="btn subtle" :disabled="loading" @click="load">تلاش دوباره</button></div><div v-if="notice" v-show="!chatFocus" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
   <div v-if="!loaded&&!error" class="panel empty-state">در حال دریافت مسیر بازی…</div>
   <section v-else-if="!project&&loaded&&!error" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
   <template v-if="project">
+   <div v-if="chatFocus" class="game-focus-title"><button type="button" class="icon-btn" aria-label="بازگشت به مأموریت" @click="tab='mission'"><ArrowRight :size="22"/></button><div><small>{{chatTitle}}</small><b>{{project.title}}</b></div><GameSoundToggle/><button type="button" class="icon-btn" aria-label="به‌روزرسانی بازی" @click="load"><RefreshCw :size="18"/></button></div>
+   <nav v-if="started" class="game-view-tabs" aria-label="بخش‌های بازی">
+    <button type="button" :class="{active:tab==='mission'}" :aria-pressed="tab==='mission'" @click="changeTab('mission')"><Flag :size="20"/> {{allDone?'صفحه بازی':'مأموریت من'}}</button>
+    <button type="button" :class="{active:tab==='chat'}" :aria-pressed="tab==='chat'" :disabled="!chatStage" @click="changeTab('chat')"><MessagesSquare :size="20"/> {{chatTitle}}</button>
+    <button type="button" :class="{active:tab==='progress'}" :aria-pressed="tab==='progress'" @click="changeTab('progress')"><ChartNoAxesColumnIncreasing :size="20"/> {{allDone?'سوابق و مالی':'پیشرفت و مالی'}}</button>
+   </nav>
    <div v-if="finished&&projects.length>1" class="release-game-selector"><label>انتخاب بازی<select :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label></div>
    <section v-if="!finished" v-show="!chatFocus" class="hp-hero compact game-summary" :class="{'has-journey-cover':headerCover}" aria-label="خلاصه بازی">
     <div class="hp-emblem"><Gamepad2 :size="32"/></div>
@@ -127,14 +150,12 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
     </dl>
     <img v-if="headerCover" :key="headerCover" class="journey-header-cover" :src="headerCover" :alt="'کاور '+project.title" data-image-zoom tabindex="0" role="button" @error="failedCover=headerCover">
    </section>
+   <details v-if="project.description&&!finished" v-show="!chatFocus&&tab==='mission'" class="panel journey-game-description" :open="descriptionOpen">
+    <summary @click.prevent="toggleDescription">توضیحات بازی</summary>
+    <p>{{project.description}}</p>
+   </details>
    <button v-if="project.journey?.solo_demo&&!released" type="button" class="solo-demo-fab" :disabled="busy||released" @click="advanceDemo" title="کار ربات‌ها و رویداد بعدی آزمایشی"><Flag :size="20"/> {{busy?'در حال اجرا…':released?'تست تکمیل شد':allDone?'آماده‌سازی انتشار آزمایشی':'ادامه تست'}}</button>
    <JourneyRoadmap v-if="!finished" v-show="!chatFocus" :project="project" :stage="stage" :hidden="chatFocus"/>
-   <div v-if="chatFocus" class="game-focus-title"><button type="button" class="icon-btn" aria-label="بازگشت به مأموریت" @click="tab='mission'"><ArrowRight :size="22"/></button><div><small>{{chatTitle}}</small><b>{{project.title}}</b></div><GameSoundToggle/><button type="button" class="icon-btn" aria-label="به‌روزرسانی بازی" @click="load"><RefreshCw :size="18"/></button></div>
-   <nav v-if="started&&!finished" class="game-view-tabs" aria-label="بخش‌های بازی">
-    <button type="button" :class="{active:tab==='mission'}" :aria-pressed="tab==='mission'" @click="changeTab('mission')"><Flag :size="20"/> {{allDone?'صفحه بازی':'مأموریت من'}}</button>
-    <button type="button" :class="{active:tab==='chat'}" :aria-pressed="tab==='chat'" :disabled="!chatStage" @click="changeTab('chat')"><MessagesSquare :size="20"/> {{chatTitle}}</button>
-    <button type="button" :class="{active:tab==='progress'}" :aria-pressed="tab==='progress'" @click="changeTab('progress')"><ChartNoAxesColumnIncreasing :size="20"/> {{allDone?'سوابق و مالی':'پیشرفت و مالی'}}</button>
-   </nav>
    <div v-show="!started||tab!=='progress'" class="game-social-layout" :class="{'with-chat':!allDone&&chatStage&&tab==='mission'}">
    <div v-show="!started||tab==='mission'" class="game-view-content">
    <ReleasedGame v-if="released||allDone" :key="'release-'+project.id" :project="project" :member-id="memberId" :active="tab==='mission'" @reports="openReports" @auth-error="e=>emit('auth-error',e)"/>
@@ -174,4 +195,16 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
 .game-summary.has-journey-cover{--scene:none}
 .journey-header-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:brightness(.43);z-index:-1}
 .journey-header-cover:focus-visible{filter:brightness(.6)}
+.journey-game-description{padding:13px 16px}
+.journey-game-description summary{cursor:pointer;color:#efd28b;font-weight:700}
+.journey-game-description p{white-space:pre-line;overflow-wrap:anywhere;margin:10px 0 0;line-height:1.85}
+@media(min-width:951px){
+ .has-game-tabs:not(.game-chat-focus)>.game-view-tabs{position:sticky;top:76px;z-index:22}
+}
+@media(max-width:950px){
+ .has-game-tabs:not(.game-chat-focus){padding-bottom:62px}
+ .has-game-tabs:not(.game-chat-focus)>.game-view-tabs{position:fixed;inset-inline:8px;bottom:calc(60px + max(8px,env(safe-area-inset-bottom)));z-index:39;box-shadow:0 4px 18px #0008}
+ .has-game-tabs:not(.game-chat-focus) .solo-demo-fab{bottom:calc(133px + env(safe-area-inset-bottom))}
+ .game-chat-focus>.game-view-tabs{order:2}
+}
 </style>
