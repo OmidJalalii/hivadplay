@@ -24,6 +24,12 @@ final class CouncilAutomation {
      if($stages->launchReadiness($project)['ready']){$stages->initialize($admin,$project->id);$count++;}
     }catch(\Throwable $e){Log::warning('Automatic game launch deferred',['project_id'=>$project->id,'error'=>$e->getMessage()]);}
    });
+   ProjectStage::where('status','blocked')->whereHas('project',fn($q)=>$q->where('paused',false))
+    ->whereNotExists(fn($q)=>$q->selectRaw('1')->from('stage_councils')->whereColumn('stage_councils.project_stage_id','project_stages.id'))
+    ->eachById(function($stage)use($stages,$admin,&$count){
+     try{if($stages->resumeBlockedAdmission($admin,$stage->id))$count++;}
+     catch(\Throwable $e){Log::warning('Automatic admission recovery deferred',['stage_id'=>$stage->id,'error'=>$e->getMessage()]);}
+    });
    foreach(ProjectStage::whereIn('status',['preparation','admission','awaiting_vote'])->whereHas('project',fn($q)=>$q->where('paused',false))->orderBy('id')->get() as $s){
     try{
      if($s->status==='preparation'&&(!$s->rest_until||!$s->rest_until->isFuture())&&$s->project->code===DemoLabService::GAME)$lab->prepareDemoOptions($admin,$s,$stages);

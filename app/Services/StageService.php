@@ -194,6 +194,32 @@ final class StageService {
    return $s;
   });
  }
+ private function admissionProgress(GameProject $p,ProjectStage $s):array {
+  $owners=$this->owners($p->investments()->where('status','committed')->get(['user_id','amount']));
+  $active=$s->memberships()->where('status','active')->pluck('user_id');
+  $qualified=$this->activeOwners($owners)->intersect($active);
+  $amounts=$owners->only($qualified->all());
+  $total=$amounts->sum();
+  $largest=(int)$amounts->max();
+  return [
+   'qualified'=>$qualified->count(),'required'=>7,
+   'distribution_ok'=>$total>0&&$largest*100<=$total*$p->max_percent,
+   'largest_percent'=>$total>0?round($largest*100/$total,2):null,
+   'minimum_cap'=>$total>0?intdiv($largest*100+$total-1,$total):null,
+   'configured_cap'=>(int)$p->max_percent,
+  ];
+ }
+ public function resumeBlockedAdmission(User $admin,int $id):bool {
+  abort_unless($admin->active&&$admin->isAdmin()&&$this->market->demo(),403);
+  return $this->withStage($id,function($p,$s)use($admin){
+   if($s->status!=='blocked'||$p->paused||DB::table('stage_councils')->where('project_stage_id',$s->id)->exists())return false;
+   $progress=$this->admissionProgress($p,$s);
+   if($progress['qualified']<$progress['required']||!$progress['distribution_ok'])return false;
+   $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']);
+   $this->audit($admin,'gate_resumed',$s,['active'=>$progress['qualified']]);
+   return true;
+  });
+ }
  public function reopenAdmission(User $admin,int $id,int $minutes):ProjectStage {
   abort_unless($admin->active&&$admin->isAdmin()&&$this->market->demo(),403);
   return $this->withStage($id,function($p,$s)use($admin,$minutes){
@@ -230,20 +256,11 @@ final class StageService {
   $out['options']=$out['options']->map(function($o)use($s,$media){$data=$o->toArray();$data['media']=$media->get($o->id,collect())->map(fn($m)=>['id'=>$m->id,'name'=>$m->name,'kind'=>$m->kind,'url'=>'/api/v1/stages/'.$s->id.'/options/'.$o->id.'/media/'.$m->id])->values();return $data;});
   if($admin){$out['active_count']=$s->memberships()->where('status','active')->count();$out['observer_count']=$s->memberships()->where('status','observer')->count();}
   else{$out['membership']=$m;$out['quote']=$m&&$s->status==='admission'?$this->entryQuote($s,$u):null;}
-  if($admin&&$s->status==='blocked'&&!DB::table('stage_councils')->where('project_stage_id',$s->id)->exists()){
-   $out['can_reopen_admission']=!$s->project->paused&&$this->market->demo();
-   $gateBlocked=true;
-  }
-  if((!$admin&&in_array($s->status,['admission','awaiting_vote'],true))||!empty($gateBlocked)){
-   $owners=$this->owners($s->project->investments()->where('status','committed')->get(['user_id','amount']));
-   $active=$s->memberships()->where('status','active')->pluck('user_id');
-   $qualified=$this->activeOwners($owners)->intersect($active);
-   $amounts=$owners->only($qualified->all());
-   $out['admission_progress']=[
-    'qualified'=>$qualified->count(),
-    'required'=>7,
-    'distribution_ok'=>$amounts->isNotEmpty()&&$amounts->max()*100<=$amounts->sum()*$s->project->max_percent,
-   ];
+  $gateBlocked=$s->status==='blocked'&&!DB::table('stage_councils')->where('project_stage_id',$s->id)->exists();
+  if($admin&&$gateBlocked)$out['can_reopen_admission']=!$s->project->paused&&$this->market->demo();
+  if($gateBlocked||(!$admin&&in_array($s->status,['admission','awaiting_vote'],true))){
+   $progress=$this->admissionProgress($s->project,$s);
+   $out['admission_progress']=$admin?$progress:array_intersect_key($progress,array_flip(['qualified','required','distribution_ok']));
   }
   return $out;
  }

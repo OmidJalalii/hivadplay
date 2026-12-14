@@ -123,7 +123,7 @@ async function refreshTimedStage(){
  if(busy.value||editing.value||(props.levelPage&&props.levelSection!=='execution'))return;
  const previous=stage.value;
  if(!previous||project.value?.paused||clock.value<nextStatusCheck)return;
- if(!(previous.status==='preparation'&&restDone.value)&&!(previous.status==='admission'&&gateDone.value)&&previous.status!=='awaiting_vote')return;
+ if(!(previous.status==='preparation'&&restDone.value)&&!(previous.status==='admission'&&gateDone.value)&&previous.status!=='awaiting_vote'&&!(previous.status==='blocked'&&previous.can_reopen_admission))return;
  nextStatusCheck=clock.value+5000;
  await load();
  if(stage.value?.id===previous.id&&stage.value.status!==previous.status){
@@ -219,15 +219,20 @@ onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmou
  </div><form v-if="stage.status==='awaiting_delivery'" class="form-stack" @submit.prevent="action('deliver')"><label>گزارش خروجی مرحله<textarea required v-model="report" rows="4"></textarea></label><button class="btn primary" :disabled="busy">ثبت خروجی و شروع مرحله بعد</button></form></template>
  <template v-else-if="!production"><div v-if="stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> شما عضو فعال این مرحله هستید.</div><div v-else-if="stage.quote&&stage.status==='admission'&&!gateDone" class="stage-form"><div class="academy-metrics"><div><small>اعتبار افزایش مرحله قبل</small><strong>{{fa(stage.quote.previous_credit)}} تومان</strong></div><div><small>مراحل غیبت</small><strong>{{fa(stage.quote.missed)}}</strong></div><div><small>مشارکت لازم برای ورود</small><strong>{{fa(stage.quote.required)}} تومان</strong></div></div><p v-if="!stage.quote.allowed" class="hint">ورود دیرهنگام در این مرحله مجاز نیست.</p><template v-else><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و ثبت مشارکت آزمایشی را تأیید می‌کنم.</label><button class="btn primary" :disabled="!ack||busy" @click="join">ورود به مرحله <ArrowLeft :size="17"/></button></template></div><div v-else-if="stage.membership" class="hint"><Eye :size="18"/> مشاهده‌گر؛ مشارکت مالی قبلی شما محفوظ است.</div></template>
  <section v-if="admin&&stage.status==='blocked'&&stage.admission_progress" class="panel form-stack">
-  <h3>ورود اعضا پیش از تشکیل شورا متوقف شده است</h3>
-  <p>اعضای واجد شرایط این سطح {{fa(stage.admission_progress.qualified)}} نفر از حداقل {{fa(stage.admission_progress.required)}} نفر هستند.</p>
-  <p v-if="!stage.admission_progress.distribution_ok">شرط سقف سهم مشارکت هر عضو در میان اعضای واجد شرایط برقرار نیست.</p>
+  <h3>{{stage.admission_progress.qualified<stage.admission_progress.required?'برای شروع، اعضای بیشتری لازم است':!stage.admission_progress.distribution_ok?'سهم یک عضو از سقف بیشتر است':'شرایط ادامه فراهم است'}}</h3>
+  <p>{{fa(stage.admission_progress.qualified)}} عضو واجد شرایط وارد شده‌اند. حداقل لازم {{fa(stage.admission_progress.required)}} نفر است.</p>
+  <p v-if="!stage.admission_progress.distribution_ok&&stage.admission_progress.largest_percent!=null">
+   بیشترین سهم از مجموع مشارکت اعضای همین سطح {{fa(stage.admission_progress.largest_percent)}}٪ است. سقف فعلی {{fa(stage.admission_progress.configured_cap)}}٪ است.
+   برای ادامه با همین اعضا، سقف باید دست‌کم {{fa(stage.admission_progress.minimum_cap)}}٪ باشد.
+  </p>
+  <a v-if="!stage.admission_progress.distribution_ok&&stage.admission_progress.minimum_cap!=null" class="btn subtle" :href="'#/admin-game?project='+project.id+'&tool=details'">ویرایش سقف مشارکت بازی</a>
+  <p v-if="stage.can_reopen_admission">وقتی شرایط برقرار شود، سطح خودکار ادامه پیدا می‌کند. اگر می‌خواهید اعضای بیشتری وارد شوند، مهلت جدید بدهید.</p>
   <form v-if="stage.can_reopen_admission" class="form-stack" @submit.prevent="reopenAdmission">
    <label>مهلت جدید ورود (دقیقه)<input v-model.number="reopenAdmissionMinutes" type="number" min="1" max="43200" required><small v-if="Number.isFinite(reopenAdmissionMinutes)&&reopenAdmissionMinutes>0">معادل {{formatDuration(reopenAdmissionMinutes)}}</small></label>
    <button class="btn primary" :disabled="busy">بازگشایی ورود اعضا</button>
   </form>
  </section>
- <CouncilPanel v-if="!production&&['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" :key="stage.id" :stage="stage" :admin="admin" :refresh-token="String(workshopRevision)" @updated="load" @auth-error="e=>emit('auth-error',e)"/><div v-if="stage.status==='blocked'" class="hint">تعداد اعضای فعال یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد. نتیجه‌ای ثبت نمی‌شود و مبالغ قبلی باقی می‌مانند. برای ادامه، مدیریت باید تصمیم بگیرد.</div><div v-if="stage.result?.report" class="hint justify">{{stage.result.report}}</div>
+ <CouncilPanel v-if="!production&&['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" :key="stage.id" :stage="stage" :admin="admin" :refresh-token="String(workshopRevision)" @updated="load" @auth-error="e=>emit('auth-error',e)"/><div v-if="stage.status==='blocked'&&!stage.admission_progress" class="hint">تعداد اعضای فعال یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد. نتیجه‌ای ثبت نمی‌شود و مبالغ قبلی باقی می‌مانند. برای ادامه، مدیریت باید تصمیم بگیرد.</div><div v-if="stage.result?.report" class="hint justify">{{stage.result.report}}</div>
  </template>
  </section></template>
 </template>

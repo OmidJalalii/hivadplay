@@ -442,3 +442,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - The member journey header uses the selected project's saved cover and opens it in the full-image viewer. Verified npm run build and git diff --check. Browser rendering was not exercised.
 
 - Admins can reopen blocked admission before a council exists, with a new deadline. The stage keeps existing memberships and shows qualified count and concentration issues. Verified npm run build and git diff --check. Local PHP execution was unavailable.
+
+- Blocked admission shows the exact qualified count, largest share and required cap to admins, with a direct edit link. The demo/workshop scheduler resumes before council once admission checks pass. Members see the specific reason without amounts. Verified npm run build and git diff --check. Local scheduler execution was unavailable.

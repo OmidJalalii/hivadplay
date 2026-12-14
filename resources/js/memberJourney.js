@@ -95,7 +95,13 @@ export function gameMission(project,stage,now=Date.now()){
     'پس از پایان مهلت، گام بعدی مشخص می‌شود.',{deadline:c.deadline,deadlineKind:c.phase,tone:can&&!c.voted?'action':c.voted?'success':'waiting',...(can?{target:'council',cta:c.voted?'مشاهده یا تغییر انتخاب':'مشاهده گزینه‌ها'}:{})});
   }
   case 'awaiting_delivery':return out(stage.rules?.decision===false?'ساخت و اجرای بازی':stage.position===3&&stage.result?.winner?'سناریو انتخاب شد':'تیم در حال اجرای مرحله است',name,'تیم باید خروجی واقعی را ثبت کند.','فعلاً اقدامی لازم نیست.','گزارش ساخت و گام بعد',{...(stage.rules?.decision===false?{target:'reports',cta:'مشاهده گزارش تولید'}:{})});
-  case 'blocked':return out('مرحله نیاز به بررسی دارد',name,'مدیر باید بررسی کند چرا تعداد اعضا یا شرایط لازم برای ادامه مرحله کافی نبوده است.','مبلغ ثبت‌شده شما باقی می‌ماند. فعلاً کاری لازم نیست انجام دهید.','اعلام تصمیم مدیریت',{tone:'blocked'});
+  case 'blocked':
+   if(stage.admission_progress){
+    const {qualified,required,distribution_ok}=stage.admission_progress;
+    const reason=qualified<required?'هنوز تعداد اعضای واردشده به حداقل لازم نرسیده است.':!distribution_ok?'سهم مشارکت یکی از اعضا از سقف این مرحله بیشتر است.':'شرایط ادامه فراهم است و سامانه مرحله را به‌روز می‌کند.';
+    return out('مرحله موقتاً متوقف است',name,reason,'مشارکت شما محفوظ است. فعلاً کاری لازم نیست.', 'ادامهٔ خودکار پس از تکمیل شرایط',{tone:'blocked'});
+   }
+   return out('مرحله نیاز به بررسی دارد',name,'مدیر باید بررسی کند چرا تعداد اعضا یا شرایط لازم برای ادامه مرحله کافی نبوده است.','مبلغ ثبت‌شده شما باقی می‌ماند. فعلاً کاری لازم نیست انجام دهید.','اعلام تصمیم مدیریت',{tone:'blocked'});
   default:return out('در انتظار وضعیت بعدی',name,'ثبت وضعیت جدید توسط سامانه.','فعلاً کاری لازم نیست انجام دهید.','به‌روزرسانی وضعیت');
  }
 }
