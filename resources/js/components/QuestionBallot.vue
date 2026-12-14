@@ -1,7 +1,7 @@
 <script setup>
 import {formatDuration} from '../productionEstimate';
 import {ref,computed,watch} from 'vue';
-import {CheckCircle2,Vote,LockKeyhole,Trophy,ChevronLeft,ChevronRight} from 'lucide-vue-next';
+import {CheckCircle2,Vote,LockKeyhole,Trophy,ChevronDown,ChevronLeft,ChevronRight} from 'lucide-vue-next';
 import {fa} from '../api';
 import OptionMedia from './OptionMedia.vue';
 const props=defineProps({stage:Object,council:Object,canVote:Boolean,busy:Boolean,admin:Boolean});
@@ -14,12 +14,24 @@ const tieMode=computed(()=>props.admin&&props.council.phase==='tie_break'&&q.val
 const limit=computed(()=>tieMode.value?q.value.result.needed:q.value?.max_choices||1);
 const scores=computed(()=>completed.value?q.value?.result?.scores||{}:q.value?.public_support||{});
 const options=computed(()=>{if(!q.value)return [];const ids=tieMode.value?q.value.result.tie_ids:q.value.allowed_ids;const list=props.stage.options.filter(o=>Number(o.stage_question_id)===Number(q.value.id)&&ids.includes(o.id));if(q.value.vote_public&&!completed.value&&q.value.rank_order?.length){const ranks=new Map(q.value.rank_order.map((id,i)=>[id,i]));return list.sort((a,b)=>(ranks.get(a.id)??999)-(ranks.get(b.id)??999)||a.id-b.id);}return (q.value.vote_public||completed.value)?list.sort((a,b)=>(completed.value?Number(q.value.result?.winner_ids?.includes(b.id))-Number(q.value.result?.winner_ids?.includes(a.id)):0)||(Number(scores.value[b.id]?.score??scores.value[b.id]??0)-Number(scores.value[a.id]?.score??scores.value[a.id]??0))||a.id-b.id):list;});
-const signature=computed(()=>[q.value?.id,props.council.phase,q.value?.result?.tie_ids?.join(',')||'',(q.value?.own_choices||[]).join(',')].join(':'));
-watch(signature,()=>{draft.value=tieMode.value?[]:[...(q.value?.own_choices||[])];reason.value='';},{immediate:true});
-const editable=computed(()=>!props.busy&&(tieMode.value||(!props.admin&&props.canVote&&q.value?.can_answer)));
-const dirty=computed(()=>draft.value.slice().sort().join(',')!==(q.value?.own_choices||[]).slice().sort().join(','));
-function toggle(id){if(!editable.value)return;if(draft.value.includes(id))draft.value=draft.value.filter(x=>x!==id);else if(limit.value===1)draft.value=[id];else if(draft.value.length<limit.value)draft.value=[...draft.value,id];}
-function save(){if(tieMode.value)emit('tie',{question_id:q.value.id,option_ids:draft.value,reason:reason.value});else emit('vote',{question_id:q.value.id,option_ids:draft.value});}
+const tieOptions=computed(()=>q.value?.result?.tie_ids?.join(',')||'');
+watch([()=>q.value?.id,tieMode,tieOptions],()=>{draft.value=[];reason.value='';});
+const editable=computed(()=>tieMode.value||(!props.admin&&props.canVote&&q.value?.can_answer));
+const selected=computed(()=>tieMode.value?draft.value:q.value?.own_choices||[]);
+function toggle(id){
+ if(!editable.value||props.busy)return;
+ const current=selected.value;
+ let next;
+ if(current.includes(id))next=current.filter(value=>value!==id);
+ else if(limit.value===1)next=[id];
+ else if(current.length<limit.value)next=[...current,id];
+ else return;
+ if(tieMode.value){draft.value=next;return;}
+ emit('vote',{question_id:q.value.id,option_ids:next});
+}
+function saveTie(){
+ emit('tie',{question_id:q.value.id,option_ids:draft.value,reason:reason.value});
+}
 function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Number(v?.score??v??0),0);return total?Math.round(100*Number(scores.value[id]?.score??scores.value[id]??0)/total):0;}
 </script>
 <template><section v-if="q" class="question-ballot">
@@ -29,10 +41,26 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
  <small>{{fa(q.max_choices)}} انتخاب مجاز · {{fa(q.winner_count)}} برنده <template v-if="!q.vote_public&&!completed"> · <LockKeyhole :size="13"/> نتیجه فعلاً مخفی است</template></small>
  <p v-if="tieMode" class="hint">برای رفع تساوی، {{fa(limit)}} گزینه از میان گزینه‌های مساوی انتخاب کنید و دلیل را ثبت کنید.</p>
  <p v-else-if="council.phase==='runoff'&&!q.can_answer" class="hint">این سؤال به دور دوم نیاز ندارد.</p>
- <TransitionGroup name="question-rank" tag="div" class="question-options"><article v-for="(o,i) in options" :key="o.id" class="question-option" :class="{chosen:draft.includes(o.id),winner:completed&&q.result?.winner_ids?.includes(o.id)}"><div class="question-option-heading"><b>{{o.title}}</b><small v-if="completed&&q.result?.winner_ids?.includes(o.id)"><Trophy :size="16"/> برنده</small><small v-else-if="q.vote_public||completed">{{fa(i+1)}}</small></div><img data-image-zoom tabindex="0" role="button" v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy"/><OptionMedia :option="o" :stage-id="stage.id"/><p class="justify">{{o.description}}</p><small v-if="o.estimate_minutes">زمان اجرا {{formatDuration(o.estimate_minutes)}}</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">مشاهده ویدئو</a>
- <div v-if="(q.vote_public||completed)&&scores[o.id]!==undefined" class="question-meter"><span>{{fa(support(o.id))}}٪ حمایت تقریبی</span><div><i :style="{width:support(o.id)+'%'}"></i></div></div>
- <button v-if="editable" type="button" class="vote-select" :aria-pressed="draft.includes(o.id)" :disabled="!draft.includes(o.id)&&draft.length>=limit&&limit!==1" @click="toggle(o.id)"><component :is="draft.includes(o.id)?CheckCircle2:Vote" :size="17"/>{{draft.includes(o.id)?(q.own_choices?.includes(o.id)?'انتخاب ثبت‌شده':'انتخاب موقت'):'انتخاب گزینه'}}</button></article></TransitionGroup>
- <div v-if="editable" class="question-save"><p v-if="!tieMode&&dirty" class="hint" role="status">برای نهایی کردن این تغییر، «ثبت انتخاب‌ها» را بزنید. {{q.vote_public?'درصد حمایت پس از ثبت محاسبه می‌شود.':'این رأی محرمانه است.'}}</p><small>{{fa(draft.length)}} از {{fa(limit)}} انتخاب</small><label v-if="tieMode">دلیل رفع تساوی<textarea v-model="reason" rows="2" maxlength="3000"/></label><button type="button" class="btn primary" :disabled="tieMode?draft.length!==limit||!reason.trim():!dirty" @click="save">{{tieMode?'ثبت رفع تساوی':'ثبت انتخاب‌ها'}}</button></div>
- <p v-if="!admin&&q.own_choices?.length&&!dirty&&!completed" role="status" class="vote-saved">انتخاب‌های شما ثبت شده‌اند.</p><small v-if="completed&&q.result?.round===2">امتیازهای نمایش‌داده‌شده مربوط به گزینه‌های حاضر در دور دوم است.</small><p v-if="completed" class="academy-success"><Trophy :size="20"/> نتیجه سؤال قطعی شد.</p><p v-if="council.status==='blocked'" class="hint">نتیجه قطعی نشده است؛ حد نصاب یا شرایط شورا کامل نیست.</p>
+ <TransitionGroup name="question-rank" tag="div" class="question-options">
+  <article v-for="o in options" :key="o.id" class="question-option" :class="{chosen:selected.includes(o.id),winner:completed&&q.result?.winner_ids?.includes(o.id)}">
+   <details>
+    <summary class="question-option-heading"><b>{{o.title}}</b><small v-if="completed&&q.result?.winner_ids?.includes(o.id)"><Trophy :size="16"/> برنده</small><ChevronDown :size="16" aria-hidden="true"/></summary>
+    <div class="question-option-details">
+     <img data-image-zoom tabindex="0" role="button" v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy">
+     <OptionMedia :option="o" :stage-id="stage.id"/>
+     <p v-if="o.description" class="justify">{{o.description}}</p>
+     <small v-if="o.estimate_minutes">زمان اجرا {{formatDuration(o.estimate_minutes)}}</small>
+     <a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">مشاهده ویدئو</a>
+     <div v-if="(q.vote_public||completed)&&scores[o.id]!==undefined" class="question-meter"><span>{{fa(support(o.id))}}٪ حمایت تقریبی</span><div><i :style="{width:support(o.id)+'%'}"></i></div></div>
+    </div>
+   </details>
+   <button v-if="editable" type="button" class="vote-select" :aria-pressed="selected.includes(o.id)" :disabled="busy||(!selected.includes(o.id)&&selected.length>=limit&&limit!==1)" @click="toggle(o.id)"><component :is="selected.includes(o.id)?CheckCircle2:Vote" :size="17"/>{{selected.includes(o.id)?(tieMode?'انتخاب شده':'لغو انتخاب'):'انتخاب گزینه'}}</button>
+  </article>
+ </TransitionGroup>
+ <div v-if="tieMode" class="question-save">
+  <label>دلیل رفع تساوی<textarea v-model="reason" rows="2" maxlength="3000"/></label>
+  <button type="button" class="btn primary" :disabled="busy||draft.length!==limit||!reason.trim()" @click="saveTie">ثبت رفع تساوی</button>
+ </div>
+ <p v-if="!admin&&editable&&!completed" role="status" class="vote-saved">{{busy?'در حال ثبت…':selected.length?'انتخاب شما ثبت شد.':'با انتخاب گزینه، رأی شما همان لحظه ثبت می‌شود.'}}</p><small v-if="completed&&q.result?.round===2">امتیازهای نمایش‌داده‌شده مربوط به گزینه‌های حاضر در دور دوم است.</small><p v-if="completed" class="academy-success"><Trophy :size="20"/> نتیجه سؤال قطعی شد.</p><p v-if="council.status==='blocked'" class="hint">نتیجه قطعی نشده است؛ حد نصاب یا شرایط شورا کامل نیست.</p>
  </section></template>
-<style scoped>.question-ballot{display:grid;gap:10px;min-width:0}.question-nav{display:flex;align-items:center;justify-content:space-between;color:#eac66f}.question-progress{display:flex;gap:5px;overflow:auto}.question-progress button{flex:none;width:33px;height:33px;border:1px solid #ffffff25;background:none;color:#ddd;border-radius:50%;font:inherit;cursor:pointer}.question-progress button.current{border-color:#efd28b;color:#efd28b}.question-progress button.answered{background:#2c4138}.question-ballot h3{margin:0;color:#efd28b}.question-ballot small{color:#bfc1ca;font-size:12px}.question-ballot small svg{display:inline;vertical-align:middle}.question-options{display:grid;gap:8px}.question-option{display:grid;gap:8px;padding:12px;border:1px solid #ffffff1c;border-radius:13px;background:#23252d;min-width:0}.question-option.chosen{border-color:#d4b15b99}.question-option.winner{border-color:#83c8ad}.question-option-heading{display:flex;justify-content:space-between;align-items:center;gap:6px}.question-option img{max-width:100%;max-height:240px;object-fit:contain;border-radius:9px}.question-meter{display:grid;gap:5px;font-size:11px;color:#eac66f}.question-meter>div{height:5px;border-radius:10px;background:#ffffff17}.question-meter i{display:block;height:100%;background:linear-gradient(90deg,#d2a54f,#ffe29b);border-radius:10px;transition:width .3s}.question-save{display:grid;gap:6px}.question-rank-move{transition:transform .45s cubic-bezier(.2,.7,.25,1)}@media(prefers-reduced-motion:reduce){.question-rank-move,.question-meter i{transition:none}}</style>
+<style scoped>.question-ballot{display:grid;gap:10px;min-width:0}.question-nav{display:flex;align-items:center;justify-content:space-between;color:#eac66f}.question-progress{display:flex;gap:5px;overflow:auto}.question-progress button{flex:none;width:33px;height:33px;border:1px solid #ffffff25;background:none;color:#ddd;border-radius:50%;font:inherit;cursor:pointer}.question-progress button.current{border-color:#efd28b;color:#efd28b}.question-progress button.answered{background:#2c4138}.question-ballot h3{margin:0;color:#efd28b}.question-ballot small{color:#bfc1ca;font-size:12px}.question-ballot small svg{display:inline;vertical-align:middle}.question-options{display:grid;gap:8px}.question-option{display:grid;gap:8px;padding:12px;border:1px solid #ffffff1c;border-radius:13px;background:#23252d;min-width:0}.question-option.chosen{border-color:#d4b15b99}.question-option.winner{border-color:#83c8ad}.question-option-heading{display:flex;justify-content:space-between;align-items:center;gap:6px}.question-option img{max-width:100%;max-height:240px;object-fit:contain;border-radius:9px}.question-meter{display:grid;gap:5px;font-size:11px;color:#eac66f}.question-meter>div{height:5px;border-radius:10px;background:#ffffff17}.question-meter i{display:block;height:100%;background:linear-gradient(90deg,#d2a54f,#ffe29b);border-radius:10px;transition:width .3s}.question-save{display:grid;gap:6px}.question-rank-move{transition:transform .45s cubic-bezier(.2,.7,.25,1)}@media(prefers-reduced-motion:reduce){.question-rank-move,.question-meter i{transition:none}}.question-option-heading{cursor:pointer;list-style:none}.question-option-heading::-webkit-details-marker{display:none}.question-option-heading b{flex:1}.question-option-details{display:grid;gap:8px;padding-block-start:10px}.question-option details[open]>.question-option-heading>svg{transform:rotate(180deg)}</style>
