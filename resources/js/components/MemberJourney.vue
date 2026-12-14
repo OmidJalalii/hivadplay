@@ -2,7 +2,7 @@
 import {productionEstimate} from '../productionEstimate';
 import Playtest from './Playtest.vue';
 import {ref,computed,onMounted,onBeforeUnmount,watch,nextTick} from 'vue';
-import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,ChevronDown,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
+import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,Minus,Plus,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
 import {api,fa} from '../api';
 import {requestKey} from '../market';
 import {automaticStageEntry,takeRequestedProject,gameMission,journeySections,journeyLevels} from '../memberJourney';
@@ -151,7 +151,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <div v-if="finished&&projects.length>1" class="release-game-selector"><label>انتخاب بازی<select :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label></div>
    <section v-if="!finished" v-show="!chatFocus" class="hp-hero compact game-summary" :class="{'has-journey-cover':headerCover}" aria-label="خلاصه بازی">
     <div class="hp-emblem"><Gamepad2 :size="32"/></div>
-    <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><button type="button" class="btn subtle journey-summary-toggle" :aria-expanded="summaryOpen" aria-controls="journey-summary-stats" @click="toggleSummary()"><ChevronDown :size="16" aria-hidden="true"/> {{summaryOpen?'جمع کردن آمار':'مشاهده آمار'}}</button><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
+    <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><button type="button" class="btn subtle journey-summary-toggle" :aria-expanded="summaryOpen" aria-controls="journey-summary-stats" :aria-label="summaryOpen?'جمع کردن آمار':'باز کردن آمار'" :title="summaryOpen?'جمع کردن آمار':'باز کردن آمار'" @click="toggleSummary()"><component :is="summaryOpen?Minus:Plus" :size="18" aria-hidden="true"/></button><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
     <dl v-show="summaryOpen" id="journey-summary-stats" class="game-summary-stats" @focusin="keepSummaryOpen">
       <div v-if="project.production_estimate"><dt>برآورد زمان ساخت</dt><dd>{{productionEstimate(project.production_estimate)}}</dd></div>
       <div><dt>مشارکت شما</dt><dd>{{project.journey?.own_amount!=null?fa(project.journey.own_amount)+' تومان':'—'}}</dd></div>
@@ -163,7 +163,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
     <img v-if="headerCover" :key="headerCover" class="journey-header-cover" :src="headerCover" :alt="'کاور '+project.title" data-image-zoom tabindex="0" role="button" @error="failedCover=headerCover">
    </section>
    <details v-if="project.description&&!finished" v-show="!chatFocus&&tab==='mission'" class="panel journey-game-description" :open="descriptionOpen">
-    <summary @click.prevent="toggleDescription">توضیحات بازی</summary>
+    <summary @click.prevent="toggleDescription"><span>توضیحات بازی</span><component :is="descriptionOpen?Minus:Plus" :size="18" aria-hidden="true"/></summary>
     <p>{{project.description}}</p>
    </details>
    <button v-if="project.journey?.solo_demo&&!released" type="button" class="solo-demo-fab" :disabled="busy||released" @click="advanceDemo" title="کار ربات‌ها و رویداد بعدی آزمایشی"><Flag :size="20"/> {{busy?'در حال اجرا…':released?'تست تکمیل شد':allDone?'آماده‌سازی انتشار آزمایشی':'ادامه تست'}}</button>
@@ -208,7 +208,8 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
 .journey-header-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:brightness(.43);z-index:-1}
 .journey-header-cover:focus-visible{filter:brightness(.6)}
 .journey-game-description{padding:13px 16px}
-.journey-game-description summary{cursor:pointer;color:#efd28b;font-weight:700}
+.journey-game-description summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;color:#efd28b;font-weight:700}
+.journey-game-description summary::-webkit-details-marker{display:none}
 .journey-game-description p{white-space:pre-line;overflow-wrap:anywhere;margin:10px 0 0;line-height:1.85}
 @media(min-width:951px){
  .has-game-tabs:not(.game-chat-focus)>.game-view-tabs{position:sticky;top:76px;z-index:22}
@@ -219,6 +220,5 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
  .has-game-tabs:not(.game-chat-focus) .solo-demo-fab{bottom:calc(133px + env(safe-area-inset-bottom))}
  .game-chat-focus>.game-view-tabs{order:2}
 }
-.journey-summary-toggle{margin-block-end:4px;min-height:34px;padding:4px 9px;font-size:.8rem}
-.journey-summary-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.journey-summary-toggle{margin-block-end:4px;min-width:36px;min-height:36px;padding:4px}
 </style>
