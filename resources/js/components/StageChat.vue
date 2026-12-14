@@ -7,6 +7,7 @@ import {openStageChatSocket} from '../stageChatSocket';
 import ContextHelp from './ContextHelp.vue';
 import ChatInvestors from './ChatInvestors.vue';
 import ChatDialog from './ChatDialog.vue';
+import ChatMemberProfile from './ChatMemberProfile.vue';
 // Future advanced levels can restore topic and circle controls without losing records.
 const lobbyEnabled=false;
 const props=defineProps({ballot:Object,stage:{type:Object,required:true},embedded:Boolean,active:Boolean,refreshToken:String,focused:Boolean,title:{type:String,default:'گفتگوی اعضا'}});const emit=defineEmits(['auth-error']);
@@ -18,6 +19,7 @@ const topics=computed(()=>(props.stage.options||[]).filter(o=>o.approved));
 function applyFilter(){load(null)}
 const base=computed(()=>'/stages/'+props.stage.id+'/chat');
 const canReact=computed(()=>data.value?.can_react??data.value?.can_write??false);
+const memberProfile=ref(null);
 const reportError=ref(''),reportBusy=ref(false);
 const visible=computed(()=>messages.value.length>0);
 const chatDay=new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',year:'numeric',month:'numeric',day:'numeric'});
@@ -127,7 +129,9 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
     <article v-for="{message:m,continuation} in groupedMessages" :key="m.id" class="chat-message" :class="{mine:m.mine,hidden:m.hidden,'chat-continuation':continuation}">
      <div v-if="m.hidden" class="hp-note">پیام توسط مدیریت پنهان شده است.</div>
      <template v-else>
-      <span class="social-avatar" :class="{'chat-avatar-space':continuation}" aria-hidden="true"><template v-if="!continuation"><img v-if="m.avatar_url&&!failedAvatars.has(m.avatar_url)" :src="m.avatar_url" alt="" loading="lazy" decoding="async" @error="failedAvatars.add(m.avatar_url)"/><template v-else>{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</template></template></span>
+      <component :is="m.mine||continuation?'span':'button'" class="social-avatar"
+       :type="m.mine||continuation?undefined:'button'" :aria-label="m.mine||continuation?undefined:'نمایش پروفایل '+m.author"
+       :aria-haspopup="m.mine||continuation?undefined:'dialog'" @click="!m.mine&&!continuation&&(memberProfile=m)"  :class="{'chat-avatar-space':continuation}" :aria-hidden="m.mine||continuation?true:undefined"><template v-if="!continuation"><img v-if="m.avatar_url&&!failedAvatars.has(m.avatar_url)" :src="m.avatar_url" alt="" loading="lazy" decoding="async" @error="failedAvatars.add(m.avatar_url)"/><template v-else>{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</template></template></component>
       <div class="chat-bubble">
       <small v-if="lobbyEnabled&&m.topic" class="gold-text">{{topics.find(o=>o.id===m.topic)?.title}}</small><div v-if="!continuation" class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><ContextHelp v-if="m.vote_profile&&!m.staff" anchored :tip-key="'chat-vote-'+stage.id+'-'+m.id" :title="'اطلاعات رأی '+(m.mine?'شما':m.author)"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status">{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight">تأثیر {{fa(m.vote_profile.influence)}}٪</span></ContextHelp></div>
       
@@ -138,6 +142,9 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
      </template>
     </article>
    </div>
+   <ChatMemberProfile v-if="memberProfile" :name="memberProfile.author" :avatar-url="memberProfile.avatar_url"
+    :label="memberProfile.staff?'تیم هیواد':'عضو گفتگو'" :influence="memberProfile.staff?null:memberProfile.vote_profile?.influence"
+    @close="memberProfile=null"/>
    <ChatDialog v-if="reporting" title="گزارش تخلف" @close="closeReport">
     <form class="form-stack" @submit.prevent="submitReport">
      <label>دلیل گزارش<textarea v-model="reason" maxlength="500" required rows="3" autofocus/></label>

@@ -290,3 +290,5 @@ label.toggle-row{min-height:44px;align-items:center;gap:12px;cursor:pointer}labe
 
 .social-chat .chat-avatar-space{visibility:hidden;height:0;margin:0}
 .social-chat .chat-message.chat-continuation{margin-block-start:-7px}
+
+.social-chat button.social-avatar{padding:0;cursor:pointer}.social-chat button.social-avatar:hover,.social-chat button.social-avatar:focus-visible{outline:2px solid #efd28b;outline-offset:2px}

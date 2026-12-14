@@ -3,6 +3,7 @@ import {ref,computed,onBeforeUnmount} from 'vue';
 import {Users,RefreshCw,ArrowDown,ArrowUp,ArrowUpDown} from 'lucide-vue-next';
 import {api,fa} from '../api';
 import ChatDialog from './ChatDialog.vue';
+import ChatMemberProfile from './ChatMemberProfile.vue';
 
 const props=defineProps({stageId:{type:Number,required:true},count:Number});
 const emit=defineEmits(['auth-error']);
@@ -10,6 +11,7 @@ const open=ref(false),rows=ref([]),sort=ref('influence'),direction=ref('descendi
 const busy=ref(false),loaded=ref(false),error=ref(''),failed=ref(new Set());
 const columns=[{key:'influence',label:'اثرگذاری'},{key:'wins',label:'برنده‌ها'}];
 const labels={voter:'دارای حق رأی',observer:'تماشاگر',waiting:'منتظر شورا',inactive:'غیرفعال'};
+const profile=ref(null);
 let serial=0;
 const displayCount=computed(()=>props.count??(loaded.value?rows.value.length:null));
 const sorted=computed(()=>[...rows.value].sort((a,b)=>{
@@ -36,7 +38,7 @@ async function load(){
  }finally{if(token===serial)busy.value=false;}
 }
 function show(){open.value=true;load();}
-function close(){open.value=false;serial++;busy.value=false;}
+function close(){profile.value=null;open.value=false;serial++;busy.value=false;}
 onBeforeUnmount(()=>serial++);
 </script>
 
@@ -60,7 +62,9 @@ onBeforeUnmount(()=>serial++);
      </tr></thead>
      <tbody><tr v-for="member in sorted" :key="member.id" class="chat-investor-row">
       <td><div class="investor-name">
-       <span class="investor-avatar"><img v-if="member.avatar_url&&!failed.has(member.avatar_url)" :src="member.avatar_url" alt="" loading="lazy" @error="failed.add(member.avatar_url)"/><template v-else>{{(member.name||'ع').slice(0,1)}}</template></span>
+       <component :is="member.mine?'span':'button'" class="investor-avatar" :type="member.mine?undefined:'button'"
+        :aria-label="member.mine?undefined:'نمایش پروفایل '+member.name" :aria-haspopup="member.mine?undefined:'dialog'"
+        @click="!member.mine&&(profile=member)"><img v-if="member.avatar_url&&!failed.has(member.avatar_url)" :src="member.avatar_url" alt="" loading="lazy" @error="failed.add(member.avatar_url)"/><template v-else>{{(member.name||'ع').slice(0,1)}}</template></component>
        <span><b>{{member.name}} <small v-if="member.mine">· شما</small></b><small>{{labels[member.status]||'—'}}</small></span>
       </div></td>
       <td>{{member.influence==null?'—':fa(member.influence)+'٪'}}</td>
@@ -69,6 +73,8 @@ onBeforeUnmount(()=>serial++);
     </table>
    </div>
   </ChatDialog>
+  <ChatMemberProfile v-if="profile" :name="profile.name" :avatar-url="profile.avatar_url" :label="labels[profile.status]"
+   :influence="profile.influence" :wins="profile.wins" @close="profile=null"/>
  </div>
 </template>
 
@@ -86,4 +92,4 @@ th button{display:inline-flex;align-items:center;gap:3px;padding:5px 0;backgroun
 .investor-name b small{display:inline}
 .investor-avatar{flex:none;width:28px;height:28px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#d4b15b20;color:#efd28b}
 .investor-avatar img{width:100%;height:100%;object-fit:cover}
-</style>
+button.investor-avatar{padding:0;border:1px solid #d4b15b40;cursor:pointer}button.investor-avatar:focus-visible{outline:2px solid #efd28b}</style>
