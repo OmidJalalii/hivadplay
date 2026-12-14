@@ -1,7 +1,7 @@
 <script setup>
 import {formatDuration} from '../productionEstimate';
 import {ref,computed,watch} from 'vue';
-import {CheckCircle2,Vote,LockKeyhole,Trophy,ChevronDown,ChevronLeft,ChevronRight} from 'lucide-vue-next';
+import {CheckCircle2,Vote,LockKeyhole,Trophy,Crown,ChevronDown,ChevronLeft,ChevronRight} from 'lucide-vue-next';
 import {fa} from '../api';
 import OptionMedia from './OptionMedia.vue';
 const props=defineProps({stage:Object,council:Object,canVote:Boolean,busy:Boolean,admin:Boolean});
@@ -14,6 +14,13 @@ const tieMode=computed(()=>props.admin&&props.council.phase==='tie_break'&&q.val
 const limit=computed(()=>tieMode.value?q.value.result.needed:q.value?.max_choices||1);
 const scores=computed(()=>completed.value?q.value?.result?.scores||{}:q.value?.public_support||{});
 const options=computed(()=>{if(!q.value)return [];const ids=tieMode.value?q.value.result.tie_ids:q.value.allowed_ids;const list=props.stage.options.filter(o=>Number(o.stage_question_id)===Number(q.value.id)&&ids.includes(o.id));if(q.value.vote_public&&!completed.value&&q.value.rank_order?.length){const ranks=new Map(q.value.rank_order.map((id,i)=>[id,i]));return list.sort((a,b)=>(ranks.get(a.id)??999)-(ranks.get(b.id)??999)||a.id-b.id);}return (q.value.vote_public||completed.value)?list.sort((a,b)=>(completed.value?Number(q.value.result?.winner_ids?.includes(b.id))-Number(q.value.result?.winner_ids?.includes(a.id)):0)||(Number(scores.value[b.id]?.score??scores.value[b.id]??0)-Number(scores.value[a.id]?.score??scores.value[a.id]??0))||a.id-b.id):list;});
+const leadingOption=computed(()=>{
+ const first=options.value[0];
+ if(!first)return null;
+ if(completed.value)return q.value?.result?.winner_ids?.includes(first.id)?first.id:null;
+ return q.value?.vote_public&&q.value.rank_order?.[0]===first.id
+  &&Object.values(scores.value).some(score=>Number(score)>0)?first.id:null;
+});
 const tieOptions=computed(()=>q.value?.result?.tie_ids?.join(',')||'');
 watch([()=>q.value?.id,tieMode,tieOptions],()=>{draft.value=[];reason.value='';});
 const editable=computed(()=>tieMode.value||(!props.admin&&props.canVote&&q.value?.can_answer));
@@ -42,7 +49,8 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
  <p v-if="tieMode" class="hint">برای رفع تساوی، {{fa(limit)}} گزینه از میان گزینه‌های مساوی انتخاب کنید و دلیل را ثبت کنید.</p>
  <p v-else-if="council.phase==='runoff'&&!q.can_answer" class="hint">این سؤال به دور دوم نیاز ندارد.</p>
  <TransitionGroup name="question-rank" tag="div" class="question-options">
-  <article v-for="o in options" :key="o.id" class="question-option" :class="{chosen:selected.includes(o.id),winner:completed&&q.result?.winner_ids?.includes(o.id)}">
+  <article v-for="o in options" :key="o.id" class="question-option" :class="{chosen:selected.includes(o.id),'council-leading-option':leadingOption===o.id,winner:completed&&q.result?.winner_ids?.includes(o.id)}">
+   <div v-if="leadingOption===o.id" class="council-leader-mark" :aria-label="completed?'گزینهٔ برنده':'رتبهٔ اول'"><Crown :size="20"/></div>
    <details>
     <summary class="question-option-heading"><b>{{o.title}}</b><small v-if="completed&&q.result?.winner_ids?.includes(o.id)"><Trophy :size="16"/> برنده</small><span v-if="(q.vote_public||completed)&&scores[o.id]!==undefined" class="question-support-summary">{{fa(support(o.id))}}٪ حمایت</span><ChevronDown :size="16" aria-hidden="true"/></summary>
     <div class="question-option-details">
