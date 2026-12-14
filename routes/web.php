@@ -153,6 +153,7 @@ Route::prefix('api/v1')->group(function(){
             Route::match(['put','delete'],'/stages/{stage}/questions/{question}',[AdminStageController::class,'question'])->whereNumber('stage')->whereNumber('question');
             Route::post('/stages/{stage}/open',[AdminStageController::class,'open'])->whereNumber('stage');
             Route::post('/stages/{stage}/close',[AdminStageController::class,'close'])->whereNumber('stage');
+            Route::post('/stages/{stage}/reopen-admission',[AdminStageController::class,'reopenAdmission'])->whereNumber('stage');
             Route::post('/stages/{stage}/deliver',[AdminStageController::class,'deliver'])->whereNumber('stage');
             Route::post('/stages/{stage}/council/start',[CouncilController::class,'start'])->whereNumber('stage');
             Route::post('/stages/{stage}/council/advance',[CouncilController::class,'advance'])->whereNumber('stage');

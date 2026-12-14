@@ -440,3 +440,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Member missions distinguish the individual's admission from the shared waiting period, show qualified entrant counts and unmet distribution when relevant, and explain the next transition. Free auto-enrollment also creates a missing eligible membership record. Verified npm run build, git diff --check, and Node mission-state checks. Browser and PHP execution were unavailable.
 
 - The member journey header uses the selected project's saved cover and opens it in the full-image viewer. Verified npm run build and git diff --check. Browser rendering was not exercised.
+
+- Admins can reopen blocked admission before a council exists, with a new deadline. The stage keeps existing memberships and shows qualified count and concentration issues. Verified npm run build and git diff --check. Local PHP execution was unavailable.

@@ -64,5 +64,9 @@ class AdminStageController {
  }
  public function open(Request $r,int $stage,StageService $s){$d=$r->validate(['early'=>'sometimes|boolean']);return response()->json(['stage'=>$s->open($r->user(),$stage,(bool)($d['early']??false))]);}
  public function close(Request $r,int $stage,StageService $s){$d=$r->validate(['early'=>'sometimes|boolean']);return response()->json(['stage'=>$s->close($r->user(),$stage,(bool)($d['early']??false))]);}
+ public function reopenAdmission(Request $r,int $stage,StageService $s){
+  $d=$r->validate(['minutes'=>'required|integer|min:1|max:43200']);
+  return response()->json(['stage'=>$s->reopenAdmission($r->user(),$stage,(int)$d['minutes'])]);
+ }
  public function deliver(Request $r,int $stage,StageService $s){$d=$r->validate(['report'=>'required|string|max:10000']);return response()->json(['stage'=>$s->deliver($r->user(),$stage,$d['report'])]);}
 }

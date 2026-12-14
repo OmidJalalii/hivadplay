@@ -194,6 +194,18 @@ final class StageService {
    return $s;
   });
  }
+ public function reopenAdmission(User $admin,int $id,int $minutes):ProjectStage {
+  abort_unless($admin->active&&$admin->isAdmin()&&$this->market->demo(),403);
+  return $this->withStage($id,function($p,$s)use($admin,$minutes){
+   if($s->status!=='blocked'||$p->paused||DB::table('stage_councils')->where('project_stage_id',$s->id)->exists()){
+    $this->fail('فقط ورود سطح متوقف‌شده پیش از تشکیل شورا قابل بازگشایی است.');
+   }
+   $s->update(['status'=>'admission','gate_close_at'=>now()->addMinutes($minutes)]);
+   $this->enrollFirst($admin,$p,$s);
+   $this->audit($admin,'gate_reopened',$s,['minutes'=>$minutes]);
+   return $s;
+  });
+ }
  public function close(User $admin,int $id,bool $early=false):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$early){
    if($s->status!=='admission'||(!$early&&$s->gate_close_at?->isFuture())||$p->paused)$this->fail('مهلت ورود هنوز پایان نیافته یا پروژه متوقف است.');
@@ -218,7 +230,11 @@ final class StageService {
   $out['options']=$out['options']->map(function($o)use($s,$media){$data=$o->toArray();$data['media']=$media->get($o->id,collect())->map(fn($m)=>['id'=>$m->id,'name'=>$m->name,'kind'=>$m->kind,'url'=>'/api/v1/stages/'.$s->id.'/options/'.$o->id.'/media/'.$m->id])->values();return $data;});
   if($admin){$out['active_count']=$s->memberships()->where('status','active')->count();$out['observer_count']=$s->memberships()->where('status','observer')->count();}
   else{$out['membership']=$m;$out['quote']=$m&&$s->status==='admission'?$this->entryQuote($s,$u):null;}
-  if(!$admin&&in_array($s->status,['admission','awaiting_vote'],true)){
+  if($admin&&$s->status==='blocked'&&!DB::table('stage_councils')->where('project_stage_id',$s->id)->exists()){
+   $out['can_reopen_admission']=!$s->project->paused&&$this->market->demo();
+   $gateBlocked=true;
+  }
+  if((!$admin&&in_array($s->status,['admission','awaiting_vote'],true))||!empty($gateBlocked)){
    $owners=$this->owners($s->project->investments()->where('status','committed')->get(['user_id','amount']));
    $active=$s->memberships()->where('status','active')->pluck('user_id');
    $qualified=$this->activeOwners($owners)->intersect($active);
