@@ -2,7 +2,7 @@
 import {productionEstimate} from '../productionEstimate';
 import Playtest from './Playtest.vue';
 import {ref,computed,onMounted,onBeforeUnmount,watch,nextTick} from 'vue';
-import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
+import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,ChevronDown,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
 import {api,fa} from '../api';
 import {requestKey} from '../market';
 import {automaticStageEntry,takeRequestedProject,gameMission,journeySections,journeyLevels} from '../memberJourney';
@@ -22,6 +22,18 @@ const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['aut
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!firstFree.value);
 const failedCover=ref(null);
 const headerCover=computed(()=>project.value?.cover_url!==failedCover.value?project.value?.cover_url:null);
+const summaryOpen=ref(false);
+let summaryTimer;
+watch(()=>project.value?.id,id=>{
+ clearTimeout(summaryTimer);
+ summaryOpen.value=id!=null;
+ if(id!=null)summaryTimer=setTimeout(()=>summaryOpen.value=false,5000);
+});
+function keepSummaryOpen(){clearTimeout(summaryTimer);}
+function toggleSummary(){
+ keepSummaryOpen();
+ summaryOpen.value=!summaryOpen.value;
+}
 const descriptionOpen=ref(false);
 let descriptionTimer;
 watch(()=>project.value?.id,id=>{
@@ -121,7 +133,7 @@ function refreshJourneyClock(){
   load();
  }
 }
-onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();nextJourneyRefresh=Date.now()+10000;timer=setInterval(refreshJourneyClock,1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);clearTimeout(descriptionTimer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;request?.abort();});
+onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();nextJourneyRefresh=Date.now()+10000;timer=setInterval(refreshJourneyClock,1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);clearTimeout(summaryTimer);clearTimeout(descriptionTimer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;request?.abort();});
 </script>
 <template>
  <div class="member-experience" :class="{'game-chat-focus':chatFocus,'has-game-tabs':started}">
@@ -139,8 +151,8 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <div v-if="finished&&projects.length>1" class="release-game-selector"><label>انتخاب بازی<select :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></label></div>
    <section v-if="!finished" v-show="!chatFocus" class="hp-hero compact game-summary" :class="{'has-journey-cover':headerCover}" aria-label="خلاصه بازی">
     <div class="hp-emblem"><Gamepad2 :size="32"/></div>
-    <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
-    <dl class="game-summary-stats">
+    <div class="game-summary-title"><span class="hp-kicker">مسیر خلق بازی</span><h1>{{project.title}}</h1><button type="button" class="btn subtle journey-summary-toggle" :aria-expanded="summaryOpen" aria-controls="journey-summary-stats" @click="toggleSummary()"><ChevronDown :size="16" aria-hidden="true"/> {{summaryOpen?'جمع کردن آمار':'مشاهده آمار'}}</button><select v-if="projects.length>1" :value="selected" aria-label="انتخاب بازی" @change="pick(projects.find(p=>p.id===Number($event.target.value)))"><option v-for="p in projects" :key="p.id" :value="p.id">{{p.title}}</option></select></div>
+    <dl v-show="summaryOpen" id="journey-summary-stats" class="game-summary-stats" @focusin="keepSummaryOpen">
       <div v-if="project.production_estimate"><dt>برآورد زمان ساخت</dt><dd>{{productionEstimate(project.production_estimate)}}</dd></div>
       <div><dt>مشارکت شما</dt><dd>{{project.journey?.own_amount!=null?fa(project.journey.own_amount)+' تومان':'—'}}</dd></div>
       <div><dt>درصد مشارکت <ContextHelp tip-key="participation-ratio" title="درصد مشارکت یعنی چه؟">این عدد نسبت مبلغ شما به کل مبالغ ثبت‌شده است؛ نه درصد مالکیت، وزن رأی یا سود قطعی.</ContextHelp></dt><dd>{{project.journey?.own_ratio!=null?fa(project.journey.own_ratio)+'٪':'—'}}</dd></div>
@@ -207,4 +219,6 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
  .has-game-tabs:not(.game-chat-focus) .solo-demo-fab{bottom:calc(133px + env(safe-area-inset-bottom))}
  .game-chat-focus>.game-view-tabs{order:2}
 }
+.journey-summary-toggle{margin-block-end:4px;min-height:34px;padding:4px 9px;font-size:.8rem}
+.journey-summary-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
 </style>
