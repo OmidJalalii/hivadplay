@@ -287,3 +287,6 @@ label.toggle-row{min-height:44px;align-items:center;gap:12px;cursor:pointer}labe
 /* All shared Info popovers follow the actual trigger. Chat keeps its compact variant. */
 .context-help-bubble.context-help-local{position:fixed;inset:auto;transform:none;margin:0;width:min(320px,calc(100vw - 16px));max-height:min(340px,calc(100dvh - 16px));box-sizing:border-box;overflow:auto;overscroll-behavior:contain;animation:none;z-index:12010}
 .context-help-bubble.context-help-local.context-help-anchored{width:min(225px,calc(100vw - 16px));max-height:200px}
+
+.social-chat .chat-avatar-space{visibility:hidden;height:0;margin:0}
+.social-chat .chat-message.chat-continuation{margin-block-start:-7px}

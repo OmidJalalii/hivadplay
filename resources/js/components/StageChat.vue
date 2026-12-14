@@ -20,6 +20,21 @@ const base=computed(()=>'/stages/'+props.stage.id+'/chat');
 const canReact=computed(()=>data.value?.can_react??data.value?.can_write??false);
 const reportError=ref(''),reportBusy=ref(false);
 const visible=computed(()=>messages.value.length>0);
+const chatDay=new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',year:'numeric',month:'numeric',day:'numeric'});
+function dayKey(value){
+ const date=Date.parse(value);
+ return Number.isFinite(date)?chatDay.format(date):null;
+}
+const groupedMessages=computed(()=>{
+ let previous=null;
+ return messages.value.map(message=>{
+  const day=dayKey(message.created_at);
+  const continuation=!message.hidden&&message.author_id!=null&&day!==null
+   &&previous?.authorId===message.author_id&&previous.day===day;
+  previous=message.hidden?null:{authorId:message.author_id,day};
+  return {message,continuation};
+ });
+});
 const voteLabels={waiting:'هنوز شروع نشده',unselected:'انتخاب نکرده',private:'رأی محرمانه',not_eligible:'بدون حق رأی'};
 function voteLabel(m){const p=m.vote_profile;return p?.status==='selected'?p.option:voteLabels[p?.status]||'';}
 function timeLabel(value){try{return new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tehran'}).format(new Date(value));}catch{return '—';}}
@@ -109,12 +124,12 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
    <div ref="list" class="chat-stream" aria-label="پیام‌های اتاق">
     <div class="chat-history-actions"><button v-if="historyBefore" class="text-btn chat-older" @click="load(null)">بازگشت به تازه‌ترین پیام‌ها</button><button v-if="older" class="text-btn chat-older" @click="load(messages[0]?.id)">پیام‌های قدیمی‌تر</button></div>
     <p v-if="!data&&!error" class="hp-note">در حال دریافت پیام‌ها...</p><div v-else-if="data&&!visible" class="chat-empty"><MessageCircle :size="30"/><b>هنوز گفت‌وگویی ثبت نشده است.</b><small>{{data.can_write?'اولین نفر باشید که نظرش را می‌نویسد.':'پیام‌های اعضا در اینجا نمایش داده می‌شوند.'}}</small></div>
-    <article v-for="m in messages" :key="m.id" class="chat-message" :class="{mine:m.mine,hidden:m.hidden}">
+    <article v-for="{message:m,continuation} in groupedMessages" :key="m.id" class="chat-message" :class="{mine:m.mine,hidden:m.hidden,'chat-continuation':continuation}">
      <div v-if="m.hidden" class="hp-note">پیام توسط مدیریت پنهان شده است.</div>
      <template v-else>
-      <span class="social-avatar" aria-hidden="true"><img v-if="m.avatar_url&&!failedAvatars.has(m.avatar_url)" :src="m.avatar_url" alt="" loading="lazy" decoding="async" @error="failedAvatars.add(m.avatar_url)"/><template v-else>{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</template></span>
+      <span class="social-avatar" :class="{'chat-avatar-space':continuation}" aria-hidden="true"><template v-if="!continuation"><img v-if="m.avatar_url&&!failedAvatars.has(m.avatar_url)" :src="m.avatar_url" alt="" loading="lazy" decoding="async" @error="failedAvatars.add(m.avatar_url)"/><template v-else>{{(m.mine?'ش':m.author||'ع').slice(0,1)}}</template></template></span>
       <div class="chat-bubble">
-      <small v-if="lobbyEnabled&&m.topic" class="gold-text">{{topics.find(o=>o.id===m.topic)?.title}}</small><div class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><ContextHelp v-if="m.vote_profile&&!m.staff" anchored :tip-key="'chat-vote-'+stage.id+'-'+m.id" :title="'اطلاعات رأی '+(m.mine?'شما':m.author)"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status">{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight">تأثیر {{fa(m.vote_profile.influence)}}٪</span></ContextHelp></div>
+      <small v-if="lobbyEnabled&&m.topic" class="gold-text">{{topics.find(o=>o.id===m.topic)?.title}}</small><div v-if="!continuation" class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><ContextHelp v-if="m.vote_profile&&!m.staff" anchored :tip-key="'chat-vote-'+stage.id+'-'+m.id" :title="'اطلاعات رأی '+(m.mine?'شما':m.author)"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status">{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight">تأثیر {{fa(m.vote_profile.influence)}}٪</span></ContextHelp></div>
       
       <div v-if="m.reply" class="chat-reply"><b>{{m.reply.author}}</b><small>{{m.reply.excerpt}}</small></div>
       <p class="chat-text">{{m.body}}</p>
