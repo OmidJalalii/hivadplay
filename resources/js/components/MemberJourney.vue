@@ -1,5 +1,5 @@
 <script setup>
-import {productionEstimate} from '../productionEstimate';
+import {formatDuration,productionEstimate} from '../productionEstimate';
 import Playtest from './Playtest.vue';
 import {ref,computed,onMounted,onBeforeUnmount,watch,nextTick} from 'vue';
 import {ArrowLeft,ArrowRight,Clock3,CheckCircle2,Flag,ShieldCheck,Eye,RefreshCw,Gamepad2,LockKeyhole,MessagesSquare,Minus,Plus,ChartNoAxesColumnIncreasing} from 'lucide-vue-next';
@@ -7,6 +7,7 @@ import {api,fa} from '../api';
 import {requestKey} from '../market';
 import {automaticStageEntry,takeRequestedProject,gameMission,journeySections,journeyLevels} from '../memberJourney';
 import CouncilPanel from './CouncilPanel.vue';
+import OptionMedia from './OptionMedia.vue';
 import StageOptionPresentation from './StageOptionPresentation.vue';
 import GameMission from './GameMission.vue';
 import JourneyRoadmap from './JourneyRoadmap.vue';
@@ -20,6 +21,18 @@ import ContextHelp from './ContextHelp.vue';
 import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
 const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),loading=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),tab=ref('mission'),chatRevision=ref(0),clock=ref(Date.now());let key=requestKey(),timer,seq=0;const attemptedBegin=new Set(),attemptedRelease=new Set();const reportRequest=ref(0);
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!firstFree.value);
+const entryOptionGroups=computed(()=>{
+ const options=stage.value?.options||[];
+ const questions=stage.value?.questions||[];
+ const groups=questions.map(question=>({
+  id:question.id,
+  title:question.title,
+  options:options.filter(option=>option.stage_question_id===question.id),
+ })).filter(group=>group.options.length);
+ const ungrouped=options.filter(option=>!questions.some(question=>question.id===option.stage_question_id));
+ if(ungrouped.length)groups.push({id:'legacy',title:'',options:ungrouped});
+ return groups;
+});
 const failedCover=ref(null);
 const headerCover=computed(()=>project.value?.cover_url!==failedCover.value?project.value?.cover_url:null);
 const summaryOpen=ref(false);
@@ -184,7 +197,24 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
     <div v-else-if="stage.status==='admission'" class="hint"><Eye :size="18"/> {{mission.you}} مشارکت قبلی محفوظ می‌ماند.</div>
     <p v-else-if="stage.status!=='voting'" class="hint">{{mission.you}}</p>
     <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
-    <details :open="stage.membership?.status==='active'&&mission.target==='entry'"><summary>شرایط ورود و گزینه‌های این مرحله</summary><p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p><div v-for="o in stage.options" :key="o.id" class="hp-option-brief"><b>{{o.title}}</b><p>{{o.description}}</p><small>هزینه برآوردی {{fa(o.cost)}} تومان</small><a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">ویدئو</a></div></details></section>
+    <details :open="stage.membership?.status==='active'&&mission.target==='entry'">
+     <summary>شرایط ورود و گزینه‌های این مرحله</summary>
+     <p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p>
+     <div v-for="group in entryOptionGroups" :key="group.id">
+      <h3 v-if="group.title">{{group.title}}</h3>
+      <article v-for="o in group.options" :key="o.id" class="hp-option-brief">
+       <b>{{o.title}}</b>
+       <p v-if="o.description">{{o.description}}</p>
+       <small>هزینه برآوردی {{fa(o.cost)}} تومان<span v-if="o.estimate_minutes!=null||o.estimate_days!=null"> · زمان اجرا {{formatDuration(o.estimate_minutes??o.estimate_days*1440)}}</span></small>
+       <div v-if="o.image_url" class="option-media-view">
+        <img :src="o.image_url" :alt="o.title" loading="lazy" data-image-zoom tabindex="0" role="button">
+       </div>
+       <OptionMedia v-if="o.media?.length" :option="o" :stage-id="stage.id"/>
+       <a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer" class="text-btn">ویدئوی گزینه</a>
+      </article>
+     </div>
+    </details>
+    </section>
     <div id="game-council" tabindex="-1" v-if="project.journey?.member_access&&stage.rules.decision&&['voting','awaiting_delivery','blocked'].includes(stage.status)"><CouncilPanel ref="ballot" :key="stage.id" :stage="stage" :refresh-token="project.journey?.council?.phase||stage.status" compact @updated="chatRevision++;load()" @auth-error="e=>emit('auth-error',e)"/></div>
    </template>
    </div>

@@ -449,3 +449,7 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - بازی‌های من → مأموریت من: admitted members see the first turn while the admission timer is running. They can review options and post in the existing room when the first turn permits chat. Voting and additional participation use the regular timed council permissions.
 - The local scheduler closes admission early when the qualified count and participation distribution meet the existing thresholds. At expiry it starts with the qualified entrants already admitted, even below those early-close thresholds. With zero qualified entrants, the stage remains blocked. The normal council start creates the full turn timer.
 - Verified with `npm run build`, `git diff --check`, and Node assertions for admitted members with chat on and off and for observers. PHP and browser execution were unavailable.
+
+### Complete option previews during admission
+- بازی‌های من → مأموریت من → شرکت در این مرحله: approved options appear beneath their question with saved description, estimated cost, duration, image and video. Uploaded media uses the shared viewer. Legacy options and day-based estimates remain visible.
+- Verified with `npm run build` and `git diff --check`. The member page was not exercised in a browser.
