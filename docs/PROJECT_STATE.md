@@ -455,3 +455,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Verified with `npm run build` and `git diff --check`. The member page was not exercised in a browser.
 
 - بازی‌های من → مأموریت من: approved options are visible directly during admission and pending council start. The card explains when voting opens. Entry conditions remain expandable.
+
+- Admission option previews use individual cards with a compact vote status, readable descriptions, and wrapping cost and duration labels. Verified with `npm run build` and `git diff --check`.

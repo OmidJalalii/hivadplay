@@ -191,15 +191,18 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <p v-else-if="started&&!finished&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
    <template v-if="stage">
     <section v-if="['admission','awaiting_vote'].includes(stage.status)" id="game-entry" tabindex="-1" class="panel hp-current"><h2>شرکت در این مرحله</h2>
-    <section v-if="entryOptionGroups.length" aria-labelledby="entry-options-title">
+    <section v-if="entryOptionGroups.length" class="entry-options" aria-labelledby="entry-options-title">
      <h3 id="entry-options-title">گزینه‌های این مرحله</h3>
-     <p v-if="stage.membership?.status==='active'" class="hint">رأی شما پس از باز شدن نوبتی که رأی‌گیری در آن فعال است، قابل ثبت خواهد بود.</p>
-     <div v-for="group in entryOptionGroups" :key="group.id">
+     <p v-if="stage.membership?.status==='active'" class="entry-vote-status"><LockKeyhole :size="15" aria-hidden="true"/> رأی‌گیری هنوز باز نشده است.</p>
+     <div v-for="group in entryOptionGroups" :key="group.id" class="entry-option-group">
       <h4 v-if="group.title">{{group.title}}</h4>
-      <article v-for="o in group.options" :key="o.id" class="hp-option-brief">
-       <b>{{o.title}}</b>
+      <article v-for="o in group.options" :key="o.id" class="entry-option-card">
+       <h5>{{o.title}}</h5>
        <p v-if="o.description">{{o.description}}</p>
-       <small>هزینه برآوردی {{fa(o.cost)}} تومان<span v-if="o.estimate_minutes!=null||o.estimate_days!=null"> · زمان اجرا {{formatDuration(o.estimate_minutes??o.estimate_days*1440)}}</span></small>
+       <ul class="entry-option-meta">
+        <li>هزینهٔ برآوردی <b>{{fa(o.cost)}} تومان</b></li>
+        <li v-if="o.estimate_minutes!=null||o.estimate_days!=null">زمان اجرا <b>{{formatDuration(o.estimate_minutes??o.estimate_days*1440)}}</b></li>
+       </ul>
        <div v-if="o.image_url" class="option-media-view">
         <img :src="o.image_url" :alt="o.title" loading="lazy" data-image-zoom tabindex="0" role="button">
        </div>
@@ -258,4 +261,17 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
 .journey-summary-toggle:hover,.journey-summary-toggle:focus-visible{color:#f5e0ad}
 .journey-summary-toggle:focus-visible{outline:1px solid currentColor;border-radius:4px}
 .journey-game-description summary>svg{color:#b9bec8}
+.entry-options,.entry-option-group,.entry-option-card{display:grid;gap:12px;min-width:0}
+.entry-options h3,.entry-option-group h4,.entry-option-card h5,.entry-option-card p,.entry-vote-status{margin:0}
+.entry-options h3{font-size:1rem}
+.entry-option-group h4{font-size:.95rem;line-height:1.7;color:#f5e0ad}
+.entry-vote-status{display:flex;align-items:center;gap:6px;font-size:.8rem;color:#c6bb9f}
+.entry-vote-status svg{flex:none}
+.entry-option-card{padding:12px;border:1px solid #ffffff1a;border-radius:12px;background:#ffffff05;overflow-wrap:anywhere}
+.entry-option-card h5{font-size:1rem;line-height:1.55}
+.entry-option-card p{font-size:.875rem;line-height:1.8;color:#c5c8d0}
+.entry-option-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.entry-option-meta li{display:flex;flex-wrap:wrap;gap:0 5px;padding:4px 8px;border-radius:6px;background:#ffffff0a;font-size:.75rem;color:#bfc3cc}
+.entry-option-meta b{color:#ede5d3}
+.entry-option-card :deep(.option-media){margin:0}
 </style>
