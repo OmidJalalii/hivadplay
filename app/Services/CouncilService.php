@@ -331,9 +331,15 @@ final class CouncilService {
  public function memberMission(User $u,ProjectStage $s):?array{
   $c=$this->council($s->id);if(!$c)return null;
   $phase=$this->phase($c);$round=$this->ballotRound($c,$phase);
-  $i=self::TIMED_PHASES[$phase]??null;
+  $blockedReason=null;
+  if($c->status==='blocked'){
+   $result=$this->decode($c->result);
+   $missingVotes=isset($result['voters'])&&(int)$result['voters']<7;
+   $missingVotes=$missingVotes||collect($result['questions']??[])->contains(fn($question)=>!empty($question['blocked'])&&isset($question['voters'])&&(int)$question['voters']<7);
+   $blockedReason=$missingVotes?'missing_votes':'conditions';
+  }
   $deadline=$this->phaseDeadline($c,$phase);
-  return ['flow_mode'=>$this->compact($c)?'compact':'legacy','phase'=>$phase,'flow'=>$this->flow($c),'current_step'=>$this->flowStep($c,$phase),'capital_round'=>$this->capitalRound($c,$phase),'can_chat'=>$this->canChatPhase($c,$phase),'decision_steps'=>$this->customSteps($c),'vote_public'=>$this->publicPhase($c,$phase),'can_vote_now'=>$this->canVotePhase($c,$phase),'deadline'=>$deadline?->toIso8601String(),'has_seat'=>$this->t('council_seats')->where('council_id',$c->id)->where('user_id',$u->id)->where('stake','>',0)->exists(),'voted'=>QuestionCouncil::has($s)?QuestionCouncil::answered($c,$s,$u->id,$round):$this->t('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists()];
+  return ['flow_mode'=>$this->compact($c)?'compact':'legacy','phase'=>$phase,'blocked_reason'=>$blockedReason,'flow'=>$this->flow($c),'current_step'=>$this->flowStep($c,$phase),'capital_round'=>$this->capitalRound($c,$phase),'can_chat'=>$this->canChatPhase($c,$phase),'decision_steps'=>$this->customSteps($c),'vote_public'=>$this->publicPhase($c,$phase),'can_vote_now'=>$this->canVotePhase($c,$phase),'deadline'=>$deadline?->toIso8601String(),'has_seat'=>$this->t('council_seats')->where('council_id',$c->id)->where('user_id',$u->id)->where('stake','>',0)->exists(),'voted'=>QuestionCouncil::has($s)?QuestionCouncil::answered($c,$s,$u->id,$round):$this->t('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists()];
  }
  // Only public discussion phases expose named current selections in the private game room.
  public function rosterStats(ProjectStage $s,array $ids):array{

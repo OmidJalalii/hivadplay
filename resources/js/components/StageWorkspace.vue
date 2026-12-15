@@ -232,7 +232,7 @@ onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmou
    <button class="btn primary" :disabled="busy">بازگشایی ورود اعضا</button>
   </form>
  </section>
- <CouncilPanel v-if="!production&&['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" :key="stage.id" :stage="stage" :admin="admin" :refresh-token="String(workshopRevision)" @updated="load" @auth-error="e=>emit('auth-error',e)"/><div v-if="stage.status==='blocked'&&!stage.admission_progress" class="hint">تعداد اعضای فعال یا مبلغ مشارکت آن‌ها شرایط لازم را ندارد. نتیجه‌ای ثبت نمی‌شود و مبالغ قبلی باقی می‌مانند. برای ادامه، مدیریت باید تصمیم بگیرد.</div><div v-if="stage.result?.report" class="hint justify">{{stage.result.report}}</div>
+ <CouncilPanel v-if="!production&&['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" :key="stage.id" :stage="stage" :admin="admin" :refresh-token="String(workshopRevision)" @updated="load" @auth-error="e=>emit('auth-error',e)"/><div v-if="stage.result?.report" class="hint justify">{{stage.result.report}}</div>
  </template>
  </section></template>
 </template>

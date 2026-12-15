@@ -108,6 +108,19 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
   <p class="hint" v-if="phase==='final_vote'&&c.own_vote&&canVote">رأی قبلی‌ات معتبر است و تا پایان مهلت می‌توانی آن را تغییر بدهی.</p>
   <p v-if="c.current_step?.description">{{c.current_step.description}}</p>
   <p v-if="c.current_step?.vote_open&&phase!=='final_vote'" class="hint">این نوبت پیش‌نظرسنجی است. رأی نهایی در نوبت پایانی جداگانه ثبت می‌شود.</p>
+  <section v-if="admin&&c.recovery" class="form-stack">
+   <h4>{{c.recovery.ballots.some(row=>row.voters<c.recovery.required)?'مهلت تمام شد و رأی کافی ثبت نشد':'شرایط اعلام نتیجه کامل نیست'}}</h4>
+   <p>{{fa(c.recovery.eligible)}} نفر از {{fa(c.recovery.seats)}} عضو شورا واجد شرایط‌اند. حداقل {{fa(c.recovery.required)}} رأی در هر سؤال لازم است.</p>
+   <p v-if="c.recovery.eligible<c.recovery.seats">اکنون {{fa(c.recovery.eligible)}} نفر از {{fa(c.recovery.seats)}} عضو شورا واجد شرایط‌اند. ابتدا دسترسی اعضا را بررسی کنید.</p>
+   <ul v-if="c.recovery.ballots.length">
+    <li v-for="row in c.recovery.ballots" :key="row.title">{{row.title}} · {{fa(row.voters)}} رأی از حداقل {{fa(c.recovery.required)}} رأی لازم</li>
+   </ul>
+   <form v-if="c.recovery.can_reopen" class="form-stack" @submit.prevent="reopenVote">
+    <p>مهلت جدید بدهید تا اعضا رأی همین نوبت را ثبت یا تکمیل کنند. رأی‌های قبلی این نوبت حفظ می‌شوند.</p>
+    <label>مهلت جدید رأی‌گیری (دقیقه)<input v-model.number="reopenMinutes" type="number" min="1" max="43200" required><small v-if="Number.isFinite(reopenMinutes)&&reopenMinutes>=0" class="muted">معادل {{formatDuration(reopenMinutes)}}</small></label>
+    <button class="btn primary" :disabled="busy">بازگشایی رأی‌گیری</button>
+   </form>
+  </section>
   <CouncilTimeline :council="c" :now="clock" :can-vote="canVote" :admin="admin" :first-stage="Number(stage.position)===3" :choice-title="stage.options.find(o=>o.id===c.own_vote)?.title"/>
   <details v-if="!admin&&round&&active" class="council-capital capital-quick" open><summary><Wallet :size="18"/><span>افزایش مشارکت <small>اختیاری</small></span></summary><div class="capital-head"><small>محرمانه · تا سقف این نوبت</small></div><div class="capital-metrics"><div><small>درخواست ثبت‌شده</small><b>{{fa(reserved)}} تومان</b></div><div><small>سقف باقی‌مانده</small><b>{{fa(capitalRemaining)}} تومان</b></div></div><p class="hp-note">مبلغ فعلاً رزرو می‌شود. افزایش مبلغ برد را تضمین نمی‌کند. <ContextHelp tip-key="capital-reservation" title="رزرو مبلغ چطور کار می‌کند؟">پایان نوبت، درخواست طبق ظرفیت و سقف مجاز محاسبه می‌شود. مبلغ پذیرفته‌نشده آزاد خواهد شد.</ContextHelp></p><form v-if="canCapital" class="form-stack" @submit.prevent="capital"><div class="capital-presets"><button v-for="n in [100000,300000,500000]" :key="n" type="button" class="btn subtle" :disabled="n>capitalRemaining||busy" @click="pickAmount(n)">+ {{fa(n)}}</button></div><AmountSlider v-model="amount" label="مبلغ این درخواست" :min="Math.min(100000,capitalRemaining)" :max="capitalRemaining" :step="100000" :disabled="busy" @change="key=requestKey();ack=false"/><label class="toggle-row"><input type="checkbox" v-model="ack"> رزرو این مبلغ آزمایشی را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack||remain===0||amount<1||amount>capitalRemaining">ثبت افزایش مشارکت</button></form><small v-else>سقف این نوبت تکمیل شده یا مهلت پایان یافته است.</small></details>
   <div v-if="admin&&!c.paused&&(settlement||['final_due','runoff_due'].includes(phase))" class="council-actions"><button v-if="settlement" class="btn primary" :disabled="busy" @click="action('settle')">بررسی همه درخواست‌های افزایش مبلغ</button><button v-if="['final_due','runoff_due'].includes(phase)" class="btn primary" :disabled="busy" @click="action('finalize')">محاسبه و ثبت نتیجه نهایی</button></div>
@@ -134,18 +147,6 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
    <div class="council-actions"><button type="button" class="btn subtle" @click="adminAction=null">انصراف</button><button class="btn primary" :disabled="busy||!consensusReady">تأیید و ثبت نتیجه</button></div>
   </form>
   <div v-if="c.result?.method==='consensus'" class="academy-success">نتیجه با توافق شورا ثبت شد. {{c.result.consensus_reason}}</div>
-  <section v-if="admin&&c.recovery" class="form-stack">
-   <h4>برای ادامهٔ این سطح</h4>
-   <p v-if="c.recovery.eligible<c.recovery.seats">اکنون {{fa(c.recovery.eligible)}} نفر از {{fa(c.recovery.seats)}} عضو شورا واجد شرایط‌اند. ابتدا دسترسی اعضا را بررسی کنید.</p>
-   <ul v-if="c.recovery.ballots.length">
-    <li v-for="row in c.recovery.ballots" :key="row.title">{{row.title}} · {{fa(row.voters)}} رأی از حداقل {{fa(c.recovery.required)}} رأی لازم</li>
-   </ul>
-   <form v-if="c.recovery.can_reopen" class="form-stack" @submit.prevent="reopenVote">
-    <p>برای اینکه اعضا بتوانند رأی‌های ناقص را تکمیل کنند، مهلت جدید تعیین کنید. رأی‌های قبلی باقی می‌مانند.</p>
-    <label>مهلت جدید رأی‌گیری (دقیقه)<input v-model.number="reopenMinutes" type="number" min="1" max="43200" required><small v-if="Number.isFinite(reopenMinutes)&&reopenMinutes>=0" class="muted">معادل {{formatDuration(reopenMinutes)}}</small></label>
-    <button class="btn primary" :disabled="busy">بازگشایی رأی‌گیری</button>
-   </form>
-  </section>
   <p v-if="!admin&&!c.own_stake" class="hint"><Info :size="17"/> در این شورا فقط می‌توانید وضعیت را ببینید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p>
   <section v-if="!admin&&!c.vote_public&&['final_vote','runoff'].includes(phase)" class="secret-vote-banner" :key="phase"><span class="secret-vote-icon"><LockKeyhole :size="32"/></span><div><h3>{{phase==='runoff'?'دور دوم؛ رأی محرمانه':'لحظه تصمیم نهایی'}}</h3><p>تا پایان رأی‌گیری نهایی، انتخاب دیگران مخفی است.</p></div></section><div v-else-if="admin&&!c.vote_public&&['final_vote','runoff'].includes(phase)" class="hint"><LockKeyhole :size="17"/> تا پایان رأی‌گیری نهایی، میزان رأی گزینه‌ها نمایش داده نمی‌شود.</div>
   <QuestionBallot v-if="c.questions?.length" :stage="stage" :council="c" :can-vote="canVote" :admin="admin" :busy="busy" @vote="voteQuestion" @tie="body=>action('tie',body)"/>
@@ -184,7 +185,7 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
   <section v-if="!admin&&c.result?.winner" class="council-outcome" :data-outcome="!c.own_vote?'neutral':c.own_vote===c.result.winner?'win':'continue'"><div class="outcome-emblem"><component :is="c.own_vote===c.result.winner?Trophy:Flag" :size="38"/></div><h2>{{!c.own_vote?'نتیجه این مرحله مشخص شد':c.own_vote===c.result.winner?'تبریک! انتخابت برنده شد!':'این بار انتخاب دیگری برنده شد'}}</h2><p>{{c.own_vote===c.result.winner?'تصمیم تو در مسیر ساخت بازی اثر گذاشت.':'مسیر ساخت ادامه دارد و فرصت‌های بعدی پیش رو هستند.'}}</p><b>گزینه برنده: {{stage.options.find(o=>o.id===c.result.winner)?.title}}</b><small>این نتیجه مربوط به انتخاب گزینه است، نه سود یا زیان مالی.</small></section>
   <div v-if="admin&&c.result?.winner" class="academy-success"><CheckCircle2 :size="23"/> گزینه برنده: {{stage.options.find(o=>o.id===c.result.winner)?.title}} · {{c.result.method==='consensus'?'توافق شورا':c.result.hivad_tie_break?'رفع تساوی هیواد':'نتیجه رأی اعضا'}}. تیم باید گزارش اجرای تصمیم را ثبت کند.</div>
   <details v-if="c.result?.scores" class="council-result" :open="admin?true:undefined"><summary>جزئیات نتیجه ثبت‌شده</summary><div v-for="(r,oid) in c.result.scores" :key="oid" class="activity-row"><b>{{stage.options.find(o=>o.id===Number(oid))?.title}}</b><strong>{{fa(Math.round(r.score*100)/100)}} امتیاز از ۹۵</strong></div><p v-if="c.result.tie_reason" class="justify">دلیل رفع تساوی: {{c.result.tie_reason}}</p></details>
-  <div v-if="phase==='blocked'&&!c.recovery" class="hint">نتیجه هنوز قطعی نشده است. اگر رأی‌گیری دوباره باز شود، می‌توانید رأی خود را ثبت یا تکمیل کنید.</div>
+  <div v-if="phase==='blocked'&&!c.recovery" class="hint">مهلت این نوبت تمام شده است. اگر مدیر رأی‌گیری را باز کند، اعضای واجد شرایط می‌توانند رأی بدهند.</div>
  </template>
 </section>
 </template>
