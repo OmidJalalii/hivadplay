@@ -453,3 +453,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 ### Complete option previews during admission
 - بازی‌های من → مأموریت من → شرکت در این مرحله: approved options appear beneath their question with saved description, estimated cost, duration, image and video. Uploaded media uses the shared viewer. Legacy options and day-based estimates remain visible.
 - Verified with `npm run build` and `git diff --check`. The member page was not exercised in a browser.
+
+- بازی‌های من → مأموریت من: approved options are visible directly during admission and pending council start. The card explains when voting opens. Entry conditions remain expandable.

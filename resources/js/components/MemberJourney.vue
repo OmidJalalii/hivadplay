@@ -191,17 +191,11 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <p v-else-if="started&&!finished&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
    <template v-if="stage">
     <section v-if="['admission','awaiting_vote'].includes(stage.status)" id="game-entry" tabindex="-1" class="panel hp-current"><h2>شرکت در این مرحله</h2>
-    <div v-if="stage.status==='admission'&&stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> {{firstFree?'ورود خودکار شما ثبت شد.':'ورود شما ثبت شد.'}}</div>
-    <div v-else-if="firstFree" class="hint"><Clock3 :size="18"/> {{mission.you}}</div>
-    <form v-else-if="canJoin" class="form-stack hp-entry" @submit.prevent="join"><h3>شرایط ورود</h3><strong class="hp-money">{{stage.quote.required?fa(stage.quote.required)+' تومان':'بدون مشارکت اضافه'}}</strong><details><summary>جزئیات محاسبه مبلغ</summary><p>اعتبار قبلی: {{fa(stage.quote.previous_credit)}} تومان · تعداد مرحله‌هایی که شرکت نکرده‌اید: {{fa(stage.quote.missed)}}</p></details><p class="hp-note">شرکت در این مرحله اختیاری است. اگر شرکت نکنید، می‌توانید وضعیت آن را ببینید ولی حق رأی ندارید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و آزمایشی بودن مبلغ را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack">تأیید ورود <ArrowLeft :size="18"/></button></form>
-    <div v-else-if="stage.status==='admission'" class="hint"><Eye :size="18"/> {{mission.you}} مشارکت قبلی محفوظ می‌ماند.</div>
-    <p v-else-if="stage.status!=='voting'" class="hint">{{mission.you}}</p>
-    <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
-    <details :open="stage.membership?.status==='active'&&mission.target==='entry'">
-     <summary>شرایط ورود و گزینه‌های این مرحله</summary>
-     <p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p>
+    <section v-if="entryOptionGroups.length" aria-labelledby="entry-options-title">
+     <h3 id="entry-options-title">گزینه‌های این مرحله</h3>
+     <p v-if="stage.membership?.status==='active'" class="hint">رأی شما پس از باز شدن نوبتی که رأی‌گیری در آن فعال است، قابل ثبت خواهد بود.</p>
      <div v-for="group in entryOptionGroups" :key="group.id">
-      <h3 v-if="group.title">{{group.title}}</h3>
+      <h4 v-if="group.title">{{group.title}}</h4>
       <article v-for="o in group.options" :key="o.id" class="hp-option-brief">
        <b>{{o.title}}</b>
        <p v-if="o.description">{{o.description}}</p>
@@ -213,6 +207,16 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
        <a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer" class="text-btn">ویدئوی گزینه</a>
       </article>
      </div>
+    </section>
+    <div v-if="stage.status==='admission'&&stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> {{firstFree?'ورود خودکار شما ثبت شد.':'ورود شما ثبت شد.'}}</div>
+    <div v-else-if="firstFree" class="hint"><Clock3 :size="18"/> {{mission.you}}</div>
+    <form v-else-if="canJoin" class="form-stack hp-entry" @submit.prevent="join"><h3>شرایط ورود</h3><strong class="hp-money">{{stage.quote.required?fa(stage.quote.required)+' تومان':'بدون مشارکت اضافه'}}</strong><details><summary>جزئیات محاسبه مبلغ</summary><p>اعتبار قبلی: {{fa(stage.quote.previous_credit)}} تومان · تعداد مرحله‌هایی که شرکت نکرده‌اید: {{fa(stage.quote.missed)}}</p></details><p class="hp-note">شرکت در این مرحله اختیاری است. اگر شرکت نکنید، می‌توانید وضعیت آن را ببینید ولی حق رأی ندارید. مبلغ مشارکت قبلی شما باقی می‌ماند.</p><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و آزمایشی بودن مبلغ را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack">تأیید ورود <ArrowLeft :size="18"/></button></form>
+    <div v-else-if="stage.status==='admission'" class="hint"><Eye :size="18"/> {{mission.you}} مشارکت قبلی محفوظ می‌ماند.</div>
+    <p v-else-if="stage.status!=='voting'" class="hint">{{mission.you}}</p>
+    <p v-if="stage.status==='voting'&&stage.membership?.status!=='active'" class="hint"><Eye :size="18"/> در این مرحله مشاهده‌گر هستید؛ مشارکت قبلی محفوظ است.</p>
+    <details>
+     <summary>شرایط ورود</summary>
+     <p>استراحت {{fa(stage.rules.rest_hours)}} ساعت · مهلت ورود {{fa(stage.rules.gate_hours)}} ساعت · حداقل ورود {{fa(stage.rules.entry_min)}} تومان · سقف هزینه {{fa(stage.rules.option_budget)}} تومان</p>
     </details>
     </section>
     <div id="game-council" tabindex="-1" v-if="project.journey?.member_access&&stage.rules.decision&&['voting','awaiting_delivery','blocked'].includes(stage.status)"><CouncilPanel ref="ballot" :key="stage.id" :stage="stage" :refresh-token="project.journey?.council?.phase||stage.status" compact @updated="chatRevision++;load()" @auth-error="e=>emit('auth-error',e)"/></div>
