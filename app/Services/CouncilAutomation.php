@@ -38,6 +38,12 @@ final class CouncilAutomation {
      if($s->status==='awaiting_vote'){if($s->project->code===DemoLabService::GAME)$lab->startDemoCouncil($admin,$s,$svc);else $svc->start($admin,$s->id);$count++;}
     }catch(\Throwable $e){Log::warning('Automatic stage transition deferred',['stage_id'=>$s->id,'error'=>$e->getMessage()]);}
    }
+   ProjectStage::where('status','blocked')->whereHas('project',fn($q)=>$q->where('paused',false))
+    ->whereExists(fn($q)=>$q->selectRaw('1')->from('stage_councils')->whereColumn('stage_councils.project_stage_id','project_stages.id')->where('status','blocked'))
+    ->eachById(function($stage)use($svc,$admin,&$count){
+     try{if($svc->resumeBlockedVote($admin,$stage->id))$count++;}
+     catch(\Throwable $e){Log::warning('Automatic ballot recovery deferred',['stage_id'=>$stage->id,'error'=>$e->getMessage()]);}
+    });
    foreach(ProjectStage::where('status','voting')->whereHas('project',fn($q)=>$q->where('paused',false))->pluck('id') as $id){
     try{
      for($i=0;$i<3;$i++){

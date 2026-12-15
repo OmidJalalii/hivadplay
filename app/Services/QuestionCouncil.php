@@ -87,7 +87,9 @@ final class QuestionCouncil {
   if($cut>0&&($next===null||$cut-$next>1e-9))return [array_slice($keys,0,$need),'leading_votes'];
   $clear=array_values(array_filter($keys,fn($key)=>$scores[$key]['score']>$cut+1e-9));
   $remaining=array_values(array_diff(array_intersect($defaults,$keys),$clear));
-  return [array_merge($clear,array_slice($remaining,0,$need-count($clear))),$cut>0?'default_tie':'default_no_votes'];
+  $ordered=array_values(array_unique(array_merge($remaining,array_diff($keys,$clear))));
+  $selected=array_slice($ordered,0,$need-count($clear));
+  return [array_merge($clear,$selected),count($remaining)<count($selected)?'approved_order':($cut>0?'default_tie':'default_no_votes')];
  }
  public static function results($c,ProjectStage $s,int $round,array $stakes):array{
   $rows=$round===2?self::prior($c):[];
@@ -101,14 +103,12 @@ final class QuestionCouncil {
    if($round===2)$row['round1_scores']=$prev['scores'];
    if($t['voters']<7&&count($keys)>=$need){
     $defaults=self::decode($q->default_option_ids??null);
-    if($defaults){
-     [$selected,$reason]=self::lowTurnoutWinners($scores,$need,$defaults);
-     if(count($selected)===$need){
-      $row['winner_ids']=array_merge($fixed,$selected);
-      foreach($selected as $oid)$row['winner_rounds'][$oid]=$round;
-      $row['fallback_reason']=$t['voters']>0&&$reason==='default_no_votes'?'default_unfilled':$reason;
-      $rows[$qid]=$row;continue;
-     }
+    [$selected,$reason]=self::lowTurnoutWinners($scores,$need,$defaults);
+    if(count($selected)===$need){
+     $row['winner_ids']=array_merge($fixed,$selected);
+     foreach($selected as $oid)$row['winner_rounds'][$oid]=$round;
+     $row['fallback_reason']=$t['voters']>0&&$reason==='default_no_votes'?'default_unfilled':$reason;
+     $rows[$qid]=$row;continue;
     }
    }
    if($t['voters']<7||count($keys)<$need){$row['blocked']=true;$rows[$qid]=$row;continue;}
