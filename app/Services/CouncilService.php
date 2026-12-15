@@ -305,7 +305,7 @@ final class CouncilService {
  });}
  private function completeQuestions($c,ProjectStage $s,User $u,array $result):bool{
   $result['locked_at']=now()->toIso8601String();$this->update($c,['status'=>'completed','result'=>json_encode($result,JSON_THROW_ON_ERROR)]);
-  $s->update(['status'=>'awaiting_delivery','result'=>$result]);$this->audit($u,'question_results_locked',$s,['automatic'=>$result['automatic']??false]);
+  $s->update(['status'=>'awaiting_delivery','result'=>$result]);$this->audit($u,'question_results_locked',$s,['automatic'=>$result['automatic']??false,'fallbacks'=>array_filter(array_column($result['questions'],'fallback_reason','question_id'))]);
   if(($s->position===3||$this->compact($c))&&$s->rules['decision'])app(StageService::class)->deliver($u,$s->id,'نتایج قطعی سؤال‌های اعضا ثبت شد؛ این گزارش تکمیل تولید نیست.');
   return true;
  }

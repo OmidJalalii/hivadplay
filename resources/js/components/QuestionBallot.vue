@@ -39,6 +39,13 @@ function toggle(id){
 function saveTie(){
  emit('tie',{question_id:q.value.id,option_ids:draft.value,reason:reason.value});
 }
+const fallbackReasons={
+ leading_votes:'حد نصاب کامل نشد. نتیجه با رأی‌های همین نوبت تعیین شد.',
+ default_tie:'حد نصاب کامل نشد و در امتیازها تساوی بود. گزینه‌های پیش‌فرض نتیجه را کامل کردند.',
+ default_no_votes:'رأیی ثبت نشد. گزینه‌های پیش‌فرض انتخاب شدند.',
+ default_unfilled:'رأی‌های این نوبت همهٔ جایگاه‌های برنده را پر نکردند. بقیه از گزینه‌های پیش‌فرض انتخاب شدند.',
+};
+const defaultTitles=computed(()=>props.stage.options.filter(option=>q.value?.default_option_ids?.includes(option.id)).map(option=>option.title));
 function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Number(v?.score??v??0),0);return total?Math.round(100*Number(scores.value[id]?.score??scores.value[id]??0)/total):0;}
 </script>
 <template><section v-if="q" class="question-ballot">
@@ -48,6 +55,8 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
  <small>{{fa(q.max_choices)}} انتخاب مجاز · {{fa(q.winner_count)}} برنده <template v-if="!q.vote_public&&!completed"> · <LockKeyhole :size="13"/> نتیجه فعلاً مخفی است</template></small>
  <p v-if="tieMode" class="hint">برای رفع تساوی، {{fa(limit)}} گزینه از میان گزینه‌های مساوی انتخاب کنید و دلیل را ثبت کنید.</p>
  <p v-else-if="council.phase==='runoff'&&!q.can_answer" class="hint">این سؤال به دور دوم نیاز ندارد.</p>
+ <p v-if="!completed&&defaultTitles.length" class="hint">اگر به حد نصاب نرسیم، رأی‌های همین نوبت ملاک‌اند. در صورت نبود رأی یا تساوی، گزینه‌های پیش‌فرض تعیین‌کننده‌اند. پیش‌فرض: {{defaultTitles.join('، ')}}</p>
+ <p v-if="completed&&fallbackReasons[q.result?.fallback_reason]" class="academy-success">{{fallbackReasons[q.result.fallback_reason]}}</p>
  <TransitionGroup name="question-rank" tag="div" class="question-options">
   <article v-for="o in options" :key="o.id" class="question-option" :class="{chosen:selected.includes(o.id),'council-leading-option':leadingOption===o.id,winner:completed&&q.result?.winner_ids?.includes(o.id)}">
    <div v-if="leadingOption===o.id" class="council-leader-mark" :aria-label="completed?'گزینهٔ برنده':'رتبهٔ اول'"><Crown :size="20"/></div>

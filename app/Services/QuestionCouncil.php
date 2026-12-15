@@ -20,6 +20,13 @@ final class QuestionCouncil {
     $data=array_intersect_key($data,array_flip(['title','description']));
    }
    if($id&&!self::questions($s)->where('id',$id)->exists())abort(404);
+   if(is_array($data)&&array_key_exists('default_option_ids',$data)){
+    $defaults=array_map('intval',$data['default_option_ids']);
+    if($defaults&&(!$id||count($defaults)!==(int)$data['winner_count']||array_diff($defaults,self::optionIds($s,$id)))){
+     self::fail('به تعداد برنده‌ها، از گزینه‌های تأییدشدهٔ همین سؤال پیش‌فرض تعیین کنید.');
+    }
+    $data['default_option_ids']=$defaults?json_encode($defaults,JSON_THROW_ON_ERROR):null;
+   }
    if($data===null){if($s->options()->where('stage_question_id',$id)->exists())self::fail('ابتدا گزینه‌های این سؤال را منتقل یا حذف کنید.');self::questions($s)->where('id',$id)->delete();}
    elseif($id){self::questions($s)->where('id',$id)->update($data+['updated_at'=>now()]);}
    else{if(self::questions($s)->count()>=20)self::fail('حداکثر ۲۰ سؤال مجاز است.');$id=DB::table('stage_questions')->insertGetId($data+['project_stage_id'=>$stage,'created_at'=>now(),'updated_at'=>now()]);}
@@ -47,6 +54,8 @@ final class QuestionCouncil {
   }
   if($s->options()->where('approved',true)->whereNull('stage_question_id')->exists())self::fail('تمام گزینه‌های تأییدشده باید به یک سؤال تعلق داشته باشند.');
   foreach($questions as $q){$options=$s->options()->where('stage_question_id',$q->id)->where('approved',true);$count=(clone $options)->count();
+   $defaults=self::decode($q->default_option_ids??null);
+   if($defaults&&(count($defaults)!==(int)$q->winner_count||array_diff($defaults,self::optionIds($s,(int)$q->id))))self::fail('گزینه‌های پیش‌فرض سؤال «'.$q->title.'» را دوباره تعیین کنید.');
    $required=max(2,$q->winner_count,$q->max_choices);
    if($count<$required)self::fail('سؤال «'.$q->title.'» '.$count.' گزینهٔ تأییدشده دارد و دست‌کم '.$required.' گزینه لازم است. در «سؤال‌ها و گزینه‌ها ← مدیریت گزینه‌ها» گزینه‌های همین سؤال را تأیید کنید.');
   }
@@ -72,6 +81,14 @@ final class QuestionCouncil {
   $scores=CouncilMath::multiScores($stakes,$votes->map(fn($v)=>self::decode($v))->all(),$ids);
   return ['scores'=>$scores,'voters'=>$votes->keys()->filter(fn($uid)=>isset($stakes[$uid]))->count()];
  }
+ public static function lowTurnoutWinners(array $scores,int $need,array $defaults):array{
+  $keys=array_keys($scores);$cut=$scores[$keys[$need-1]]['score'];
+  $next=$scores[$keys[$need]]['score']??null;
+  if($cut>0&&($next===null||$cut-$next>1e-9))return [array_slice($keys,0,$need),'leading_votes'];
+  $clear=array_values(array_filter($keys,fn($key)=>$scores[$key]['score']>$cut+1e-9));
+  $remaining=array_values(array_diff(array_intersect($defaults,$keys),$clear));
+  return [array_merge($clear,array_slice($remaining,0,$need-count($clear))),$cut>0?'default_tie':'default_no_votes'];
+ }
  public static function results($c,ProjectStage $s,int $round,array $stakes):array{
   $rows=$round===2?self::prior($c):[];
   foreach(self::questions($s)->get() as $q){
@@ -82,6 +99,18 @@ final class QuestionCouncil {
    $fixed=$round===2?$prev['winner_ids']:[];
    $row=['question_id'=>$qid,'title'=>$q->title,'round'=>$round,'scores'=>$scores,'voters'=>$t['voters'],'winner_ids'=>$fixed,'winner_rounds'=>$prev['winner_rounds']??[]];
    if($round===2)$row['round1_scores']=$prev['scores'];
+   if($t['voters']<7&&count($keys)>=$need){
+    $defaults=self::decode($q->default_option_ids??null);
+    if($defaults){
+     [$selected,$reason]=self::lowTurnoutWinners($scores,$need,$defaults);
+     if(count($selected)===$need){
+      $row['winner_ids']=array_merge($fixed,$selected);
+      foreach($selected as $oid)$row['winner_rounds'][$oid]=$round;
+      $row['fallback_reason']=$t['voters']>0&&$reason==='default_no_votes'?'default_unfilled':$reason;
+      $rows[$qid]=$row;continue;
+     }
+    }
+   }
    if($t['voters']<7||count($keys)<$need){$row['blocked']=true;$rows[$qid]=$row;continue;}
    $cut=$scores[$keys[$need-1]]['score'];$next=$scores[$keys[$need]]['score']??null;
    $gap=$next===null?INF:$cut-$next;
@@ -103,7 +132,7 @@ final class QuestionCouncil {
    $allowed=self::allowed($c,$s,$qid,$r);if($completed||$phase==='tie_break'||$c->status==='blocked')$allowed=self::optionIds($s,$qid);
    $visible=$public&&$q->visibility==='public';$scores=[];$rank=[];
    if($visible&&($phase!=='runoff'||!empty($row['runoff_ids'])))foreach(self::tally($c,$s,$qid,$r,$stakes)['scores'] as $oid=>$score){$rank[]=(int)$oid;$scores[$oid]=round($score['score']/5)*5;}
-   return (array)$q+['own_choices'=>self::ballot($c,$qid,$u->id,$r),'allowed_ids'=>$allowed,'public_support'=>$scores,'rank_order'=>$rank,'vote_public'=>$visible,'can_answer'=>$phase!=='runoff'||!empty($row['runoff_ids']),'result'=>in_array($c->status,['completed','blocked','tie_break'],true)?$row:null];
+   return array_replace((array)$q,['default_option_ids'=>self::decode($q->default_option_ids??null)])+['own_choices'=>self::ballot($c,$qid,$u->id,$r),'allowed_ids'=>$allowed,'public_support'=>$scores,'rank_order'=>$rank,'vote_public'=>$visible,'can_answer'=>$phase!=='runoff'||!empty($row['runoff_ids']),'result'=>in_array($c->status,['completed','blocked','tie_break'],true)?$row:null];
   })->values()->all();
  }
  public static function answered($c,ProjectStage $s,int $uid,int $round):bool{
