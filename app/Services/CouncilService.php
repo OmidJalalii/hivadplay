@@ -240,7 +240,7 @@ final class CouncilService {
   if($c)return $c->id;if($p->paused||$s->status!=='awaiting_vote'||!$s->rules['decision'])$this->fail('مرحله برای آغاز شورا آماده نیست.');
   $ids=$s->memberships()->where('status','active')->lockForUpdate()->get(['user_id'])->pluck('user_id');$stakes=$p->investments()->where('status','committed')->lockForUpdate()->get()->groupBy('user_id')->map(fn($r)=>(int)$r->sum('amount'));
   $eligible=User::whereIn('id',$ids)->orderBy('id')->lockForUpdate()->get()->filter(fn($x)=>$this->market->access($x));$weights=$stakes->only($eligible->pluck('id')->all())->filter(fn($n)=>$n>0);
-  if($weights->count()<7||$weights->max()*100>$weights->sum()*$p->max_percent)$this->fail('حد نصاب یا تمرکز سرمایهٔ اعضای شورا معتبر نیست.');
+  if($weights->isEmpty())$this->fail('هیچ عضو واجد شرایطی برای آغاز شورا وجود ندارد.');
   QuestionCouncil::validateReady($s);
   QuestionCouncil::validateProjectBudget($p);
   $steps=$s->rules['decision_steps']??[];

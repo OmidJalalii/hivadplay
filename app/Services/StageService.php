@@ -186,11 +186,11 @@ final class StageService {
    });
   },3);
  }
- public function closeReadyFreeGate(User $admin,int $id):ProjectStage {
+ public function closeReadyGate(User $admin,int $id):ProjectStage {
   abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin){
-   if(($s->rules['flow_mode']??'legacy')!=='compact'||$s->status!=='admission'||$p->paused)return $s;
-   $this->enrollFirst($admin,$p,$s);$owners=$this->owners($this->positions($p));$eligible=$this->activeOwners($owners);$active=$s->memberships()->where('status','active')->pluck('user_id');$qualified=$eligible->intersect($active);$amounts=$owners->only($qualified->all());
-   if($qualified->count()>=7&&$qualified->count()===$eligible->count()&&$amounts->max()*100<=$amounts->sum()*$p->max_percent){$s->update(['gate_close_at'=>now()]);return $this->close($admin,$s->id);}
+   if($s->status!=='admission'||$p->paused)return $s;
+   $progress=$this->admissionProgress($p,$s);
+   if($progress['qualified']>=$progress['required']&&$progress['distribution_ok'])return $this->close($admin,$s->id,true);
    return $s;
   });
  }
@@ -237,7 +237,8 @@ final class StageService {
    if($s->status!=='admission'||(!$early&&$s->gate_close_at?->isFuture())||$p->paused)$this->fail('مهلت ورود هنوز پایان نیافته یا پروژه متوقف است.');
    $this->enrollFirst($admin,$p,$s);
    $owners=$this->owners($this->positions($p));$active=$s->memberships()->where('status','active')->pluck('user_id');$qualified=$this->activeOwners($owners)->intersect($active);$amounts=$owners->only($qualified->all());
-   if($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent){if($early)$this->fail('برای بستن زودتر ورود، شرایط اعضا و سهم مشارکت باید برقرار باشد.');$s->update(['status'=>'blocked']);$this->audit($admin,'gate_blocked',$s,['active'=>$qualified->count()]);return $s;}
+   if($early&&($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent))$this->fail('برای بستن زودتر ورود، شرایط اعضا و سهم مشارکت باید برقرار باشد.');
+   if($qualified->isEmpty()){$s->update(['status'=>'blocked']);$this->audit($admin,'gate_blocked',$s,['active'=>$qualified->count()]);return $s;}
    $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']+($early?['gate_close_at'=>now()]:[]));$this->audit($admin,'gate_closed',$s,['active'=>$qualified->count(),'early'=>$early]);return $s;
   });
  }

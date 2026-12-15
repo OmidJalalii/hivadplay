@@ -444,3 +444,8 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Admins can reopen blocked admission before a council exists, with a new deadline. The stage keeps existing memberships and shows qualified count and concentration issues. Verified npm run build and git diff --check. Local PHP execution was unavailable.
 
 - Blocked admission shows the exact qualified count, largest share and required cap to admins, with a direct edit link. The demo/workshop scheduler resumes before council once admission checks pass. Members see the specific reason without amounts. Verified npm run build and git diff --check. Local scheduler execution was unavailable.
+
+### First council turn during admission
+- بازی‌های من → مأموریت من: admitted members see the first turn while the admission timer is running. They can review options and post in the existing room when the first turn permits chat. Voting and additional participation use the regular timed council permissions.
+- The local scheduler closes admission early when the qualified count and participation distribution meet the existing thresholds. At expiry it starts with the qualified entrants already admitted, even below those early-close thresholds. With zero qualified entrants, the stage remains blocked. The normal council start creates the full turn timer.
+- Verified with `npm run build`, `git diff --check`, and Node assertions for admitted members with chat on and off and for observers. PHP and browser execution were unavailable.

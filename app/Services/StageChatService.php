@@ -26,6 +26,12 @@ class StageChatService {
       ->where('stage_councils.project_stage_id',$stage->id)->where('council_seats.user_id',$u->id)->exists();
  }
  public function canWrite(User $u,ProjectStage $s):bool {
+  if(in_array($s->status,['admission','awaiting_vote'],true)){
+   $first=$s->rules['decision_steps'][0]??null;
+   $chatOpen=!empty($s->rules['flexible_flow'])?(bool)($first['chat_open']??false):($first===null||$first['kind']==='discussion');
+   return $s->rules['decision']&&$chatOpen&&!$s->project->paused&&$this->canRead($u,$s)
+    &&($u->isAdmin()||$s->memberships()->where('user_id',$u->id)->where('status','active')->exists());
+  }
   return $s->status==='voting'&&$this->canReact($u,$s)
    &&$this->council->chatIsOpen($s);
  }

@@ -58,7 +58,6 @@ export function gameMission(project,stage,now=Date.now()){
    const progress=stage.admission_progress;
    const open=stage.status==='admission'&&future(stage.gate_close_at);
    const decision=stage.rules?.decision!==false;
-   const step=decision?'شورا':'اجرای مرحله';
    const count=progress?new Intl.NumberFormat('fa-IR').format(progress.qualified):null;
    const required=progress?new Intl.NumberFormat('fa-IR').format(progress.required):null;
    const quorum=progress&&progress.qualified<progress.required
@@ -66,9 +65,17 @@ export function gameMission(project,stage,now=Date.now()){
     : progress&&!progress.distribution_ok?'شرط سهم مشارکت اعضا هنوز برقرار نیست.':'';
    const waiting=open?'فرصت ورود اعضا هنوز باز است.'+(quorum?' '+quorum:progress?' اعضای لازم برای ادامه وارد شده‌اند.':'')
     :quorum||'مهلت ورود تمام شده و سامانه در حال آماده‌کردن گام بعدی است.';
-   const next='با بسته‌شدن ورود و تکمیل شرایط، '+step+' خودکار شروع می‌شود.';
+   const next='با پایان مهلت ورود یا تکمیل حد نصاب و شرط سهم اعضا، زمان‌بندی خودکار شروع می‌شود.';
    const timer=open?{deadline:stage.gate_close_at,deadlineKind:'admission'}:{};
-   if(active)return out(open?'منتظر پایان ورود اعضا هستیم':'منتظر شروع '+step,name,waiting,'ورود شما ثبت شده است. فعلاً کاری لازم نیست.',next,{...timer,tone:'success'});
+   if(active&&decision&&j.member_access){
+    const first=stage.rules?.decision_steps?.[0];
+    const chatOpen=stage.rules?.flexible_flow?!!first?.chat_open:!first||first.kind==='discussion';
+    return out(first?.title||(chatOpen?'گفتگوی اعضا':'نوبت اول شورا'),name,
+     (first?.description?first.description+' ':'')+waiting,
+     (chatOpen?'می‌توانید از همین حالا گفتگو کنید.':'می‌توانید گزینه‌های نوبت اول را بررسی کنید.')+' تایمر نوبت هنوز شروع نشده است.',
+     next,{...timer,tone:'action',target:chatOpen?'chat':'entry',cta:chatOpen?'ورود به گفتگو':'مشاهده گزینه‌ها'});
+   }
+   if(active)return out('ورود شما ثبت شد',name,waiting,'زمان‌بندی مرحله خودکار شروع می‌شود.',next,{...timer,tone:'success'});
    if(allowed&&automaticStageEntry(stage))return out(open?'ورود شما هنوز ثبت نشده است':'مهلت ورود تمام شده است',name,
     (open?'سامانه ورود رایگان شما را خودکار بررسی می‌کند. ':'')+waiting,'نیازی به پرداخت یا تأیید دستی ندارید.',next,timer);
    if(open&&allowed&&stage.quote?.allowed)return out('ورود به مرحله باز است',name,waiting,'برای شرکت، شرایط ورود را بررسی و تأیید کنید.',next,{...timer,tone:'action',target:'entry',cta:'بررسی شرایط ورود'});
@@ -136,7 +143,7 @@ export function missionTimer(mission,now=Date.now()){
  const copy={
   market:['تا پایان مهلت ثبت مشارکت','اعضا تا این زمان فرصت دارند در بازی مشارکت کنند؛ اگر ظرفیت زودتر پر شود، مهلت زودتر تمام می‌شود.','پس از پایان مهلت دوباره وضعیت بازی را ببینید. ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود.'],
   preparation:['تا پایان زمان آماده‌سازی این مرحله','این زمان مربوط به آماده‌سازی تیم است، نه آغاز قطعی مرحله بعد.','پس از این زمان وضعیت مرحله را بررسی کنید؛ باز شدن ورود به تأیید مدیر بستگی دارد.'],
-  admission:['تا پایان مهلت ورود به این مرحله','اعضا فقط تا پایان این مهلت می‌توانند ورود خود به مرحله را ثبت کنند.','بعد از بسته‌شدن ورود، سامانه تعداد و سهم مشارکت اعضا را بررسی می‌کند. وضعیت در همین صفحه خودکار به‌روز می‌شود.'],
+  admission:['تا پایان مهلت ورود به این مرحله','اعضا فقط تا پایان این مهلت می‌توانند ورود خود به مرحله را ثبت کنند.','با پایان مهلت یا تکمیل حد نصاب و شرط سهم اعضا، زمان‌بندی شروع می‌شود. وضعیت در همین صفحه خودکار به‌روز می‌شود.'],
   discussion1:['تا پایان معارفه و انتخاب اولیه','این مهلت مربوط به نوبت فعلی شورا است، نه نتیجه نهایی بازی.','پس از پایان این نوبت وضعیت شورا را بررسی کنید.'],
   capital1:['تا پایان نوبت اول افزایش اختیاری مشارکت','در این نوبت، درخواست افزایش مبلغ اختیاری است.','پس از پایان مهلت، وضعیت درخواست‌ها و گام بعد شورا را بررسی کنید.'],
   discussion2:['تا پایان نوبت دوم گفت‌وگو و رأی','این مهلت مربوط به نوبت فعلی شورا است.','پس از پایان این نوبت وضعیت شورا را بررسی کنید.'],
