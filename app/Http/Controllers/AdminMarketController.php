@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\{MarketSeason,GameProject,GameInvestment,AuditLog,ProjectStage};
+use App\Support\MediaLink;
 use App\Services\{BuildWorkshopService,CouncilService,MarketService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB,Storage};
@@ -71,9 +72,7 @@ class AdminMarketController {
         $existing = $id ? GameProject::findOrFail($id) : null;
         $mediaRule = fn($field) => function ($attribute, $value, $fail) use ($field, $existing) {
             if (is_string($value) && $value === $existing?->$field && self::mediaName($value)) return;
-            if (!is_string($value) || !filter_var($value, FILTER_VALIDATE_URL) || parse_url($value, PHP_URL_SCHEME) !== 'https') {
-                $fail('نشانی رسانه باید HTTPS باشد.');
-            }
+            MediaLink::rule($field === 'cover_url')($attribute, $value, $fail);
         };
         $d=$r->validate(['season_id'=>'required|integer|exists:market_seasons,id','title'=>'required|string|max:150','genre'=>'required|string|max:80','description'=>'required|string|max:10000','reference_game'=>'nullable|string|max:2000',
             'cover_url'=>['nullable','string','max:500',$mediaRule('cover_url')],'video_url'=>['nullable','string','max:500',$mediaRule('video_url')],

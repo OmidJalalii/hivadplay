@@ -247,7 +247,7 @@ onMounted(async ()=>{
  </div></div>
  <div v-if="error&&editor==='seasons'" class="error-box" role="alert">{{error}}</div>
  <form class="form-stack" @submit.prevent="save(null,$event.submitter?.value==='publish')">
-  <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>لینک تصویر HTTPS<input type="url" dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
+  <div v-if="editor==='projects'&&!levelMode" class="admin-cover-edit"><CropFilePicker v-model="coverFile" cover :disabled="busy" label="آپلود و برش تصویر کاور" :max-bytes="10*1024*1024"><template #cover><GameCover :game="form"/></template></CropFilePicker><details class="admin-cover-links"><summary>تنظیمات تصویر کاور</summary><label>نشانی تصویر<input :type="form.cover_url?.startsWith('/play-art/teh-jadeh/')?'text':'url'"  dir="ltr" :value="isUploaded(form.cover_url)?'':form.cover_url" :disabled="!!coverFile||busy" @input="setMediaLink('cover_url',$event.target.value)"></label><button v-if="form.cover_url" type="button" class="btn subtle" :disabled="busy" @click="form.cover_url=null;coverFile=null">حذف کاور فعلی</button><label>طرح کاور پیش‌فرض<select v-model="form.art"><option v-for="(t,k) in artLabels" :key="k" :value="k">{{t}}</option></select></label></details></div>
   <div v-if="stageLocked" class="hint"><ShieldCheck :size="18"/> ورود این سطح باز شده است و قواعد آن برای اعضا ثبت شده‌اند.</div>
   <div v-else-if="hasParticipation" class="hint">
    <ShieldCheck :size="18"/>
@@ -281,7 +281,7 @@ onMounted(async ()=>{
    <fieldset class="form-grid">
     <legend>رسانهٔ معرفی بازی در فهرست فرصت‌ها</legend>
     <div class="form-stack">
-     <label>لینک ویدئو HTTPS<input type="url" dir="ltr" :value="isUploaded(form.video_url)?'':form.video_url" @input="setMediaLink('video_url',$event.target.value)"></label>
+     <label>نشانی ویدئو<input type="url" dir="ltr" :value="isUploaded(form.video_url)?'':form.video_url" @input="setMediaLink('video_url',$event.target.value)"></label>
      <CropFilePicker v-model="videoFile" :source="form.video_url" source-kind="video" :disabled="busy" label="آپلود ویدئو MP4 یا WebM" accept="video/mp4,video/webm"/>
      <div v-if="isUploaded(form.video_url)"><a :href="form.video_url" target="_blank" rel="noopener">ویدئوی ذخیره‌شده</a> <button type="button" class="btn subtle" @click="form.video_url=null">حذف ویدئو</button></div>
     </div>
