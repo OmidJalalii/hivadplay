@@ -13,10 +13,11 @@ import OptionVoters from './OptionVoters.vue';
 import ContextHelp from './ContextHelp.vue';
 import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
 const props=defineProps({stage:{type:Object,required:true},admin:Boolean,compact:Boolean,refreshToken:String});const emit=defineEmits(['updated','auth-error']);
-const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(500000),ack=ref(false),reason=ref('');let key=requestKey(),serial=0,timer;const pendingVote=ref(null),offset=ref(0);function setCouncil(value){const time=Date.parse(value?.server_now);offset.value=Number.isFinite(time)?time-Date.now():0;clock.value=Date.now()+offset.value;const previous=c.value;c.value=value;if(!props.admin&&value){if(previous)feedbackForChange(previous,value);else if(value.status==='completed'&&(value.result?.winner||value.result?.questions))revealResult(value);}}
+const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(100000),reason=ref('');let key=requestKey(),serial=0,timer;const pendingVote=ref(null),offset=ref(0);function setCouncil(value){const time=Date.parse(value?.server_now);offset.value=Number.isFinite(time)?time-Date.now():0;clock.value=Date.now()+offset.value;const previous=c.value;c.value=value;if(!props.admin&&value){if(previous)feedbackForChange(previous,value);else if(value.status==='completed'&&(value.result?.winner||value.result?.questions))revealResult(value);}}
 const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'رأی‌گیری متوقف شده'};
 const phase=computed(()=>c.value?.phase);const compactFlow=computed(()=>c.value?.flow_mode==='compact');const custom=computed(()=>!!c.value?.decision_steps?.length);const settlement=computed(()=>/^settle\d+$/.test(phase.value||''));const phaseTitle=computed(()=>c.value?.current_step?.title||(settlement.value?'در انتظار تسویهٔ مشارکت':null)||(custom.value&&phase.value==='discussion1'?'گفتگو':phase.value==='final_vote'&&c.value?.vote_public?'رأی نهایی شفاف':phase.value==='discussion1'&&Number(props.stage.position)!==3?'گفت‌وگو و انتخاب اولیه':labels[phase.value]));const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);
 const canVote=computed(()=>active.value&&remain.value>0&&c.value?.can_vote_now!==false&&(c.value?.flow?.length||['discussion1','capital1','discussion2','capital2','locked_discussion','final_vote','runoff'].includes(phase.value)));
+const capitalError=ref(''),capitalNotice=ref('');
 const adminAction=ref(null),adminPhase=ref(null),consensusReason=ref(''),consensusChoices=ref({}),consensusOption=ref(null);
 const approvedOptions=computed(()=>props.stage.options.filter(option=>option.approved));
 const optionGroups=computed(()=>(c.value?.questions||[]).map(question=>({
@@ -54,7 +55,6 @@ const round=computed(()=>c.value?.capital_round??(phase.value==='capital1'||comp
 const acceptedThisRound=computed(()=>round.value?(c.value?.own_requests||[]).filter(r=>r.round===round.value).reduce((n,r)=>n+Number(r.accepted??0),0):0);
 const capitalRemaining=computed(()=>Math.max(0,c.value?.capital_available??0));
 const canCapital=computed(()=>active.value&&remain.value>0&&round.value&&capitalRemaining.value>0);
-function pickAmount(n){amount.value=Math.min(n,capitalRemaining.value);key=requestKey();ack.value=false;}
 const options=computed(()=>props.stage.options.filter(o=>o.approved&&(phase.value==='runoff'?c.value.runoff_options.includes(o.id):phase.value==='tie_break'?c.value.result?.tie_options?.includes(o.id):true)));
 const deadline=computed(()=>{if(!c.value)return null;if(c.value.current_step)return c.value.current_step.end;const idx={discussion1:0,capital1:1,discussion2:2,capital2:3,locked_discussion:4,final_vote:5}[phase.value];return phase.value==='runoff'?c.value.runoff_ends_at:idx===undefined?null:c.value.windows[idx];});
 const remain=computed(()=>Math.max(0,Math.floor((new Date(deadline.value||0).getTime()-clock.value)/1000)));
@@ -90,19 +90,37 @@ function feedbackForChange(old,next){
  }
 }
 async function load(){if(busy.value)return;const id=++serial;try{const r=await api('/stages/'+props.stage.id+'/council');if(id!==serial)return;setCouncil(r.council);loaded.value=true;if(!props.admin||!choice.value)choice.value=c.value?.own_vote||null;error.value='';}catch(e){if(id===serial){error.value=e.message;emit('auth-error',e);}}}
-async function action(name,body={}){if(busy.value)return;busy.value=true;serial++;error.value='';try{const path=(props.admin?'/admin':'')+'/stages/'+props.stage.id+'/council/'+name;const r=await api(path,'POST',c.value?.flow?.length&&['vote','capital'].includes(name)?{...body,phase:phase.value}:body);setCouncil(r.council);choice.value=c.value?.own_vote||null;ack.value=false;emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+async function action(name,body={}){
+ if(busy.value)return null;
+ busy.value=true;serial++;error.value='';
+ try{
+  const path=(props.admin?'/admin':'')+'/stages/'+props.stage.id+'/council/'+name;
+  const response=await api(path,'POST',c.value?.flow?.length&&['vote','capital'].includes(name)?{...body,phase:phase.value}:body);
+  setCouncil(response.council);choice.value=c.value?.own_vote||null;emit('updated');
+  return response;
+ }catch(e){
+  if(name==='capital')capitalError.value=e.message;
+  else error.value=e.message;
+  emit('auth-error',e);
+  return null;
+ }finally{busy.value=false;}
+}
 async function voteQuestion(body){if(!canVote.value||busy.value)return;await action('vote',body);if(!error.value){const q=c.value?.questions?.find(q=>q.id===body.question_id);if(q)gameFeedback('vote',body.option_ids.length?'رأی شما ثبت شد':'انتخاب شما لغو شد','تا پایان مهلت می‌توانید انتخابتان را تغییر دهید.');}}
 async function selectOption(id){if(!canVote.value||busy.value||c.value?.own_vote===id)return;pendingVote.value=id;try{await action('vote',{option_id:id});if(c.value?.own_vote===id&&!error.value)gameFeedback('vote','رأی شما ثبت شد','تا پایان مهلت می‌توانید انتخابتان را تغییر دهید.');}finally{pendingVote.value=null;}}
 async function capital(){
+ if(!canCapital.value||busy.value)return;
+ capitalError.value='';capitalNotice.value='';
  const previousWeight=Number(c.value?.own_weight||0);
- const lastId=c.value?.own_requests.at(-1)?.id;
- await action('capital',{amount:amount.value,request_key:key,confirm:ack.value});
- const latest=c.value?.own_requests.at(-1);
- if(!latest||latest.id===lastId||error.value)return;
- key=requestKey();ack.value=false;amount.value=Math.min(100000,capitalRemaining.value);
- gameFeedback('saved','افزایش مشارکت اعمال شد',fa(latest.accepted)+' تومان ثبت شد.',{weight:Number(c.value?.own_weight||0),previousWeight});
+ const result=await action('capital',{amount:amount.value,request_key:key,confirm:true});
+ if(!result){await load();return;}
+ const receipt=result.capital_receipt;
+ if(!receipt){capitalError.value='نتیجهٔ ثبت دریافت نشد. دوباره تلاش کنید.';return;}
+ key=requestKey();amount.value=Math.min(100000,capitalRemaining.value);
+ if(receipt.accepted===null){capitalNotice.value='درخواست قبلی شما هنوز در انتظار تسویه است.';return;}
+ capitalNotice.value=fa(receipt.accepted)+' تومان به مشارکت شما اضافه شد.';
+ gameFeedback('saved','افزایش مشارکت اعمال شد',capitalNotice.value,{weight:Number(c.value?.own_weight||0),previousWeight});
 }
-watch(()=>props.stage.id,()=>{c.value=null;loaded.value=false;choice.value=null;error.value='';reason.value='';key=requestKey();load();},{immediate:true});
+watch(()=>props.stage.id,()=>{capitalError.value=capitalNotice.value='';c.value=null;loaded.value=false;choice.value=null;error.value='';reason.value='';key=requestKey();load();},{immediate:true});
 watch(()=>props.refreshToken,()=>load());
 timer=setInterval(()=>{clock.value=Date.now()+offset.value;if(!busy.value&&Math.floor(clock.value/1000)%(props.compact?5:15)===0)load();},1000);onBeforeUnmount(()=>{clearInterval(timer);serial++;});
 defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.length),busy,selectOption,remaining,error,own:computed(()=>c.value?.own_vote)});
@@ -132,7 +150,24 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
    </form>
   </section>
   <CouncilTimeline :council="c" :now="clock" :can-vote="canVote" :admin="admin" :first-stage="Number(stage.position)===3" :choice-title="stage.options.find(o=>o.id===c.own_vote)?.title"/>
-  <details v-if="!admin&&round&&active" class="council-capital capital-quick" open><summary><Wallet :size="18"/><span>افزایش مشارکت <small>اختیاری</small></span></summary><div class="capital-head"><small>محرمانه · تا سقف این نوبت</small></div><div class="capital-metrics"><div v-if="c.capital_own_share!=null"><small>درصد مشارکت شما</small><b>{{fa(c.capital_own_share)}}٪</b></div><div><small>وزن رأی شما</small><b>{{fa(Math.round(c.own_weight*100)/100)}}</b></div><div><small>افزایش ثبت‌شده در این نوبت</small><b>{{fa(acceptedThisRound)}} تومان</b></div><div><small>سقف باقی‌مانده</small><b>{{fa(capitalRemaining)}} تومان</b></div></div><p class="hp-note">مبلغ پذیرفته‌شده همان لحظه در درصد مشارکت و وزن رأی اعمال می‌شود.</p><form v-if="canCapital" class="form-stack" @submit.prevent="capital"><div class="capital-presets"><button v-for="n in [100000,300000,500000]" :key="n" type="button" class="btn subtle" :disabled="n>capitalRemaining||busy" @click="pickAmount(n)">+ {{fa(n)}}</button></div><AmountSlider v-model="amount" label="مبلغ افزایش" :min="Math.min(100000,capitalRemaining)" :max="capitalRemaining" :step="100000" :disabled="busy" @change="key=requestKey();ack=false"/><label class="toggle-row"><input type="checkbox" v-model="ack"> ثبت قطعی این افزایش آزمایشی را تأیید می‌کنم.</label><button class="btn primary" :disabled="busy||!ack||remain===0||amount<1||amount>capitalRemaining">ثبت افزایش مشارکت</button></form><small v-else>{{capitalUnavailable[c.capital_block_reason]||'مهلت افزایش مشارکت پایان یافته است.'}}</small></details>
+  <details v-if="!admin&&round&&active||capitalError||capitalNotice" class="council-capital capital-quick" open>
+   <summary><Wallet :size="18"/><span>افزایش مشارکت</span></summary>
+   <div class="capital-metrics">
+    <div v-if="c.capital_own_share!=null"><small>درصد مشارکت شما</small><b>{{fa(c.capital_own_share)}}٪</b></div>
+    <div><small>وزن رأی شما</small><b>{{fa(Math.round(c.own_weight*100)/100)}}</b></div>
+    <div v-if="acceptedThisRound"><small>افزایش ثبت‌شده در این نوبت</small><b>{{fa(acceptedThisRound)}} تومان</b></div>
+    <div v-if="round"><small>مبلغ قابل ثبت</small><b>{{fa(capitalRemaining)}} تومان</b></div>
+   </div>
+   <form v-if="canCapital" class="form-stack" @submit.prevent="capital">
+    <AmountSlider v-model="amount" label="مبلغ افزایش" :min="Math.min(100000,capitalRemaining)" :max="capitalRemaining" :step="100000" :disabled="busy" @change="key=requestKey()"/>
+    <button class="btn primary" :disabled="busy||amount<1||amount>capitalRemaining">{{busy?'در حال ثبت…':'ثبت '+fa(amount)+' تومان افزایش مشارکت'}}</button>
+   </form>
+   <p v-else-if="round" class="hint">{{capitalUnavailable[c.capital_block_reason]||'مهلت افزایش مشارکت پایان یافته است.'}}
+    <a v-if="c.capital_block_reason==='wallet'" class="text-btn" href="#/wallet">مشاهدهٔ کیف پول</a>
+   </p>
+   <p v-if="capitalError" class="error-box" role="alert">{{capitalError}}</p>
+   <p v-if="capitalNotice" class="academy-success" role="status">{{capitalNotice}}</p>
+  </details>
   <div v-if="admin&&!c.paused&&(settlement||['final_due','runoff_due'].includes(phase))" class="council-actions"><button v-if="settlement" class="btn primary" :disabled="busy" @click="action('settle')">بررسی همه درخواست‌های افزایش مبلغ</button><button v-if="['final_due','runoff_due'].includes(phase)" class="btn primary" :disabled="busy" @click="action('finalize')">محاسبه و ثبت نتیجه نهایی</button></div>
   <div v-if="admin&&(c.can_advance||c.can_record_consensus)" class="council-actions">
    <button v-if="c.can_advance" type="button" class="btn subtle" :disabled="busy" @click="openAdminAction('advance')">{{voteWindow?'پایان زودتر رأی‌گیری':'پایان نوبت و ادامه'}}</button>

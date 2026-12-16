@@ -24,6 +24,7 @@ export const capitalUnavailable={
  capacity:'ظرفیت مشارکت بازی پر شده است.',
  share:'سهم شما به سقف مجاز رسیده است.',
  round:'سقف افزایش مشارکت این نوبت تکمیل شده است.',
+ wallet:'اعتبار قابل استفادهٔ کیف پول شما کافی نیست.',
 };
 export function roadmapSteps(project,currentStage){
  if(!project)return [];

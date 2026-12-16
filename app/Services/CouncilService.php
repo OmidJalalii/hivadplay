@@ -277,7 +277,8 @@ final class CouncilService {
   if(!$this->canVotePhase($c,$phase))$this->fail('بازه رأی بسته است.');
   QuestionCouncil::cast($c,$s,$u,$qid,$ids,$this->ballotRound($c,$phase));return true;
  });}
- private function capitalLimits(GameProject $p,$c,int $uid,int $round,array $stakes,bool $lock=false):array{
+ private function capitalLimits(GameProject $p,$c,User $user,int $round,array $stakes,bool $lock=false):array{
+  $uid=$user->id;
   $query=$p->investments()->where('status','committed');
   $requests=$this->t('council_capital_requests')->where('council_id',$c->id)->where('round',$round);
   if($lock){$query->lockForUpdate();$requests->lockForUpdate();}
@@ -298,11 +299,14 @@ final class CouncilService {
    intdiv($p->capacity*$percent,100)-$own-$pending,
   );
   $capacity=$p->capacity-$total-(int)$rows->whereNull('settled_at')->sum('amount');
+  $balance=$this->market->balances($user,$lock);
+  $credit=$balance['gift_balance']<0||$balance['cash_balance']<0?0:max(0,$balance['available_balance']);
   return [
    'round'=>$roundLimit,
    'own_share'=>$total>0?round(100*$own/$total,4):0,
-   'available'=>max(0,min($roundLimit,$shareLimit,$capacity)),
-   'block_reason'=>$capacity<=0?'capacity':($shareLimit<=0?'share':($roundLimit<=0?'round':null)),
+   'available'=>max(0,min($roundLimit,$shareLimit,$capacity,$credit)),
+   'block_reason'=>$capacity<=0?'capacity':($shareLimit<=0?'share':($roundLimit<=0?'round':($credit<=0?'wallet':null))),
+   'gift_balance'=>$balance['gift_balance'],
   ];
  }
 
@@ -318,13 +322,16 @@ final class CouncilService {
    if($expectedPhase!==null&&$expectedPhase!==$phase)$this->fail('نوبت شورا تغییر کرده است. صفحه را به‌روز کنید.');
    $round=$this->capitalRound($c,$phase);
    if(!$round)$this->fail('پنجره افزایش مشارکت بسته است.');
-   $limits=$this->capitalLimits($p,$c,$u->id,$round,$this->seats($c),true);
+   $limits=$this->capitalLimits($p,$c,$u,$round,$this->seats($c),true);
    if($amount<1||$amount>$limits['round'])$this->fail('مجموع افزایش‌های این نوبت نمی‌تواند از نصف مشارکت در آغاز نوبت بیشتر شود.');
    $accepted=min($amount,$limits['available']);
-   if(!$accepted)$this->fail('ظرفیت یا سقف سهم شما برای افزایش مشارکت تکمیل شده است.');
-   $balance=$this->market->balances($u,true);
-   if($balance['gift_balance']<0||$balance['cash_balance']<0||$balance['available_balance']<$accepted)$this->fail('اعتبار کافی نیست.');
-   $gift=min($accepted,$balance['gift_balance']);
+   if(!$accepted)$this->fail(match($limits['block_reason']){
+    'wallet'=>'اعتبار قابل استفادهٔ کیف پول شما کافی نیست.',
+    'capacity'=>'ظرفیت مشارکت بازی پر شده است.',
+    'share'=>'سهم شما به سقف مجاز رسیده است.',
+    default=>'سقف افزایش مشارکت این نوبت تکمیل شده است.',
+   });
+   $gift=min($accepted,$limits['gift_balance']);
    $requestId=$this->t('council_capital_requests')->insertGetId([
     'council_id'=>$c->id,'user_id'=>$u->id,'round'=>$round,'request_key'=>$key,'amount'=>$amount,
     'gift_held'=>0,'cash_held'=>0,'accepted'=>$accepted,'settled_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
@@ -443,7 +450,7 @@ final class CouncilService {
   $stakes=$this->seats($c);
   $hasSeat=($stakes[$u->id]??0)>0;
   $capital=$hasSeat&&$capitalRound&&!$s->project->paused
-   ?$this->capitalLimits($s->project,$c,$u->id,$capitalRound,$stakes):null;
+   ?$this->capitalLimits($s->project,$c,$u,$capitalRound,$stakes):null;
   return ['flow_mode'=>$this->compact($c)?'compact':'legacy','phase'=>$phase,'blocked_reason'=>$blockedReason,'flow'=>$this->flow($c),'current_step'=>$this->flowStep($c,$phase),'capital_round'=>$capitalRound,'capital_available'=>$capital['available']??0,'capital_block_reason'=>$capital['block_reason']??null,'can_chat'=>$this->canChatPhase($c,$phase),'decision_steps'=>$this->customSteps($c),'vote_public'=>$this->publicPhase($c,$phase),'can_vote_now'=>$this->canVotePhase($c,$phase),'deadline'=>$deadline?->toIso8601String(),'has_seat'=>$hasSeat,'voted'=>QuestionCouncil::has($s)?QuestionCouncil::answered($c,$s,$u->id,$round):$this->t('council_ballots')->where('council_id',$c->id)->where('user_id',$u->id)->where('round',$round)->exists()];
  }
  // Only public discussion phases expose named current selections in the private game room.
@@ -510,7 +517,7 @@ final class CouncilService {
   }
   $capitalRound=$this->capitalRound($c,$phase);
   $capital=$own&&$capitalRound&&!$s->project->paused
-   ?$this->capitalLimits($s->project,$c,$u->id,$capitalRound,$stakes):null;
+   ?$this->capitalLimits($s->project,$c,$u,$capitalRound,$stakes):null;
   return ['council'=>['questions'=>$questions,'recovery'=>$recovery,
     'can_advance'=>$admin&&!$s->project->paused&&$this->market->demo()&&$this->phaseDeadline($c,$phase)!==null,
     'can_record_consensus'=>$admin&&!$s->project->paused&&$this->market->demo()&&$this->consensusAllowed($c,$phase),
