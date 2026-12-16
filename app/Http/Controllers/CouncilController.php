@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 use App\Services\CouncilService;
 use Illuminate\Http\Request;
 class CouncilController {
- public function show(Request $r,int $stage,CouncilService $s){return response()->json($s->view($r->user(),$stage));}
+ public function show(Request $r,int $stage,CouncilService $s){return response()->json($s->view($r->user(),$stage,$r->isMethod('GET')));}
  public function start(Request $r,int $stage,CouncilService $s){$s->start($r->user(),$stage);return $this->show($r,$stage,$s);}
  public function vote(Request $r,int $stage,CouncilService $s){$phase=$r->validate(['phase'=>'sometimes|string|max:30'])['phase']??null;if($r->has('question_id')){$d=$r->validate(['question_id'=>'required|integer|min:1','option_ids'=>'present|array|max:20','option_ids.*'=>'integer|min:1|distinct']);$s->voteQuestion($r->user(),$stage,(int)$d['question_id'],$d['option_ids'],$phase);}else{$d=$r->validate(['option_id'=>'required|integer|min:1']);$s->vote($r->user(),$stage,(int)$d['option_id'],$phase);}$result=$s->view($r->user(),$stage);if(!empty($result['council']['can_chat'])||in_array($result['council']['phase']??null,['discussion1','capital1','discussion2','capital2','locked_discussion'],true))app(\App\Services\StageChatService::class)->notify($stage);return response()->json($result);}
  public function capital(Request $r,int $stage,CouncilService $s){
@@ -19,8 +19,9 @@ class CouncilController {
  public function advance(Request $r,int $stage,CouncilService $s){
   $d=$r->validate(['phase'=>'required|string|max:30']);
   $s->advance($r->user(),$stage,$d['phase']);
+  $result=$s->view($r->user(),$stage,true);
   app(\App\Services\StageChatService::class)->notify($stage);
-  return $this->show($r,$stage,$s);
+  return response()->json($result);
  }
  public function reopen(Request $r,int $stage,CouncilService $s){
   $d=$r->validate(['minutes'=>'required|integer|min:1|max:43200']);

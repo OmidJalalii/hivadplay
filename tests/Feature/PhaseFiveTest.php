@@ -104,14 +104,37 @@ class PhaseFiveTest extends TestCase {
   foreach($users as $member)$this->postAs($member,$s,'vote',['option_id'=>$options[0]])->assertOk();
   $this->postAs($u,$s,'capital',['amount'=>200000,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertOk()->assertJsonPath('council.flow_mode','compact');
   $this->travel(24)->hours();
-  $this->actingAs($u)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonPath('council.phase','settle1');
-  $this->postAs($a,$s,'settle')->assertOk()->assertJsonPath('council.phase','final_vote');
+  $this->actingAs($u)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonPath('council.phase','final_vote');
   $this->postAs($a,$s,'settle')->assertUnprocessable();
   $this->postAs($u,$s,'capital',['amount'=>100000,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertUnprocessable();
   $this->actingAs($u)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.public_support')->assertJsonPath('council.agreeing_peers',null)->assertJsonPath('council.result',null);
   $this->travel(24)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.result.winner',$options[0]);
   $this->assertSame('completed',$s->fresh()->status);
   $this->assertSame(1,(int)DB::table('stage_councils')->where('project_stage_id',$s->id)->value('settled_rounds'));
+ }
+
+ public function test_a_delayed_flexible_capital_round_opens_voting_automatically_without_losing_time():void{
+  [$admin,$project,$stage,$users]=$this->setupCouncil(8,true);
+  $stage->update(['rules'=>array_merge($stage->rules,[
+   'flexible_flow'=>true,'decision_steps'=>[
+    ['kind'=>'capital','title'=>'افزایش مشارکت','hours'=>1,'capital_open'=>true],
+    ['kind'=>'vote','title'=>'رأی نهایی','hours'=>1,'vote_open'=>true,'visibility'=>'secret'],
+   ],
+  ])]);
+  $url='/api/v1/stages/'.$stage->id.'/council';
+  $initial=$this->actingAs($users[0])->getJson($url)->assertOk()->assertJsonPath('council.phase','step1');
+  $deadline=\Illuminate\Support\Carbon::parse($initial->json('council.flow.0.end'));
+  $duration=$deadline->diffInSeconds(\Illuminate\Support\Carbon::parse($initial->json('council.flow.1.end')));
+  $this->travelTo($deadline->copy()->addHours(30));
+  $expectedEnd=now()->addSeconds($duration)->toIso8601String();
+
+  $project->update(['paused'=>true]);
+  $this->getJson($url)->assertJsonPath('council.phase','settle1');
+  $project->update(['paused'=>false]);
+  $this->getJson($url)->assertJsonPath('council.phase','final_vote')->assertJsonPath('council.ends_at',$expectedEnd);
+  $this->getJson($url)->assertJsonPath('council.ends_at',$expectedEnd);
+  $this->assertDatabaseCount('council_capital_requests',0);
+  $this->assertSame(1,DB::table('audit_logs')->where('action','council.round_settled')->whereNull('actor_id')->count());
  }
 
  public function test_custom_discussion_then_public_vote_has_no_preliminary_vote_or_capital():void{
