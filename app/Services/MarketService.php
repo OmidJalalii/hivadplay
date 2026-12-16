@@ -71,6 +71,7 @@ final class MarketService {
             $initial=GameProject::findOrFail($projectId);
             $season=MarketSeason::whereKey($initial->season_id)->lockForUpdate()->firstOrFail();
             $p=GameProject::whereKey($projectId)->lockForUpdate()->firstOrFail();
+            abort_if(!$workshop&&str_starts_with($p->code,BuildWorkshopService::RUN_PREFIX),403);
             if($p->season_id!==$season->id)$this->fail('فصل پروژه تغییر کرده است؛ دوباره بررسی کنید.');
             $positions=$p->investments()->where('status','committed')->lockForUpdate()->get(['user_id','amount']);
             $funded=(int)$positions->sum('amount');

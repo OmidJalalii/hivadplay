@@ -9,7 +9,7 @@ class MarketController {
         $u=$r->user();abort_unless($u->role==='member',403);
         $canParticipate=$s->access($u);
         $d=$r->validate(['season_id'=>'nullable|integer|min:1']);
-        $q=GameProject::where('published',true)->whereHas('season',fn($q)=>$q->where('published',true))->with('season')
+        $q=GameProject::where('code','not like',\App\Services\BuildWorkshopService::RUN_PREFIX.'%')->where('published',true)->whereHas('season',fn($q)=>$q->where('published',true))->with('season')
             ->withSum(['investments as funded_total'=>fn($q)=>$q->where('status','committed')],'amount')->latest('opens_at');
         if(!empty($d['season_id']))$q->where('season_id',$d['season_id']);
         return response()->json(['market_access'=>$canParticipate,'demo'=>$s->demo(),'server_time'=>now()->toIso8601String(),'balances'=>$canParticipate?$s->balances($u):null,

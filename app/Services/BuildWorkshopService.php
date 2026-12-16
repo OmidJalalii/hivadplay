@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\{AcademyAttempt, AuditLog, GameProject, MembershipOrder, MembershipPackage, User};
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{DB,Storage};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -26,6 +26,85 @@ final class BuildWorkshopService
         return app()->environment(['local', 'testing']) && config('database.default') === 'mysql'
             && $db['database'] === $name && in_array($db['host'], ['127.0.0.1', 'localhost'], true)
             && empty($db['url']) && empty($db['unix_socket']) && empty($db['prefix']);
+    }
+
+    public const RUN_PREFIX = 'workshop-run-';
+
+    public function state(User $admin, int $sourceId): array
+    {
+        abort_unless(self::enabled() && $admin->active && $admin->isAdmin(), 403);
+        $run = GameProject::where('code','like',self::RUN_PREFIX.$sourceId.'-%')->latest('id')->first();
+        if (!$run) return ['run'=>null];
+        $levels = $run->stages()->orderBy('position')->get(['id','position','title','status']);
+        $stage = $levels->first(fn($level)=>!in_array($level->status,['draft','scheduled','completed'],true));
+        $council = $stage ? DB::table('stage_councils')->where('project_stage_id',$stage->id)->first() : null;
+        return ['run'=>[
+            'id'=>$run->id,'levels'=>$levels,'current'=>$stage,
+            'phase'=>$council?$this->council->phase($council):null,
+            'release_preview'=>(bool)$run->released_at,
+            'complete'=>$levels->isNotEmpty()&&$levels->every(fn($level)=>$level->status==='completed'),
+        ]];
+    }
+
+    public function startClean(User $admin, int $sourceId): void
+    {
+        abort_unless(self::enabled() && $admin->active && $admin->isAdmin(), 403);
+        $paths=[];
+        try {
+            DB::transaction(function () use ($admin,$sourceId,&$paths) {
+                $source=GameProject::whereKey($sourceId)->lockForUpdate()->firstOrFail();
+                abort_if(str_starts_with($source->code,self::RUN_PREFIX),422,'بازی اصلی را برای آزمایش انتخاب کنید.');
+                if (!$source->roadmap) $this->fail('ابتدا سطوح بازی را تعریف کنید.');
+                if (!$source->season?->published) $this->fail('برای اجرای کارگاه، بازی باید به یک فصل منتشرشده متصل باشد.');
+                $copy=$source->replicate(['code','title','paused','published','release_draft','release_profile','released_at','public_released_at']);
+                $copy->forceFill([
+                    'code'=>self::RUN_PREFIX.$sourceId.'-'.Str::lower(Str::random(12)),
+                    'title'=>Str::limit($source->title,120,'').' · آزمایش',
+                    'paused'=>false,'published'=>true,
+                    'opens_at'=>now()->subDays(2),'closes_at'=>now()->subDay(),
+                ])->save();
+                $this->stages->syncDrafts($copy);
+                $drafts=$copy->stages()->get()->keyBy('position');
+                foreach ($source->stages()->orderBy('position')->get() as $level) {
+                    $draft=$drafts->get($level->position);
+                    if (!$draft) continue;
+                    $questions=[];
+                    $options=[];
+                    $sourceQuestions=QuestionCouncil::questions($level)->get();
+                    foreach ($sourceQuestions as $question) {
+                        $fields=(array)$question;
+                        unset($fields['id']);
+                        $questions[$question->id]=DB::table('stage_questions')->insertGetId(array_replace($fields,[
+                            'project_stage_id'=>$draft->id,'default_option_ids'=>null,
+                        ]));
+                    }
+                    foreach ($level->options()->get() as $option) {
+                        $new=$option->replicate();
+                        $new->forceFill(['project_stage_id'=>$draft->id,'stage_question_id'=>$questions[$option->stage_question_id]??null])->save();
+                        $options[$option->id]=$new->id;
+                        foreach (DB::table('stage_option_media')->where('stage_option_id',$option->id)->get() as $media) {
+                            $path='workshop-media/'.$copy->id.'/'.Str::uuid().'.'.pathinfo($media->path,PATHINFO_EXTENSION);
+                            if (!Storage::disk('local')->copy($media->path,$path)) $this->fail('کپی فایل گزینهٔ «'.$option->title.'» انجام نشد.');
+                            $paths[]=$path;
+                            $fields=(array)$media;
+                            unset($fields['id']);
+                            DB::table('stage_option_media')->insert(array_replace($fields,['path'=>$path,'stage_option_id'=>$new->id]));
+                        }
+                    }
+                    foreach ($sourceQuestions as $question) {
+                        $defaultIds=QuestionCouncil::decode($question->default_option_ids??null);
+                        $defaults=array_values(array_filter(array_map(fn($id)=>$options[$id]??null,$defaultIds)));
+                        if ($defaults) DB::table('stage_questions')->where('id',$questions[$question->id])->update([
+                            'default_option_ids'=>json_encode($defaults,JSON_THROW_ON_ERROR),
+                        ]);
+                    }
+                }
+                AuditLog::create(['actor_id'=>$admin->id,'action'=>'workshop.clean_copy','metadata'=>['source_id'=>$sourceId,'project_id'=>$copy->id]]);
+            });
+        } catch (\Throwable $error) {
+            if ($paths) Storage::disk('local')->delete($paths);
+            throw $error;
+        }
     }
 
     private function fail(string $message): never
@@ -63,6 +142,12 @@ final class BuildWorkshopService
                     'blocked' => $this->fail('سطح متوقف است. جزئیات را در «وضعیت اجرا» بررسی و در صورت امکان رأی‌گیری را بازگشایی کنید.'),
                     default => $this->fail('این وضعیت برای تست مرحله پشتیبانی نمی‌شود.'),
                 };
+            } elseif (str_starts_with($game->code,self::RUN_PREFIX)&&$levels->every(fn($level)=>$level->status==='completed')) {
+                if (!$game->released_at) {
+                    $profile=['title'=>$game->title,'description'=>'پیش‌نمایش شبیه‌سازی‌شدهٔ پایان ساخت.','version'=>'آزمایشی','links'=>[],'media'=>[]];
+                    $game->update(['release_profile'=>$profile,'released_at'=>now()]);
+                }
+                $message='پیش‌نمایش انتشار آزمایشی آماده است.';
             } else {
                 $this->fail('سطح‌ها کامل شده‌اند. برای تکمیل تست، نسخه و لینک بازی را در بخش «گزارش تولید و انتشار» ثبت کنید.');
             }
@@ -161,7 +246,7 @@ final class BuildWorkshopService
             $this->credit($bot, $quote['required']);
             $this->stages->join($bot, $stage->id, $quote['required'], (string)Str::uuid());
         }
-        $this->stages->close($admin, $stage->id, true);
+        $this->stages->close($admin, $stage->id, true, str_starts_with($stage->project->code,self::RUN_PREFIX));
         return 'اعضای آزمایشی وارد شدند و مهلت ورود بسته شد.';
     }
 
@@ -183,6 +268,15 @@ final class BuildWorkshopService
         } elseif ($phase==='tie_break') {
             return 'آرا برابر است. گزینهٔ برنده را از بخش «وضعیت اجرا» تعیین کنید.';
         } else {
+            if (str_starts_with($stage->project->code,self::RUN_PREFIX)&&$this->council->capitalRound($c,$phase)) {
+                $seat=DB::table('council_seats')->where('council_id',$c->id)->orderBy('user_id')->first();
+                $bot=$bots->firstWhere('id',$seat?->user_id);
+                $amount=intdiv((int)($seat->stake??0),10);
+                if ($bot&&$amount>0) {
+                    $this->credit($bot,$amount);
+                    $this->council->request($bot,$stage->id,$amount,(string)Str::uuid(),$phase);
+                }
+            }
             if ($this->council->canVotePhase($c,$phase)) $this->vote($stage,$c,$bots,$this->council->ballotRound($c,$phase));
             $this->council->advance($admin,$stage->id,$phase);
         }
@@ -211,6 +305,18 @@ final class BuildWorkshopService
     private function deliver(User $admin, $stage): string
     {
         $this->stages->deliver($admin,$stage->id,'خروجی شبیه‌سازی‌شده برای تست گردش کار کارگاه.');
+        $game=$stage->project;
+        if (str_starts_with($game->code,self::RUN_PREFIX)) {
+            $reports=app(ProductionReportService::class);
+            $levels=$game->stages()->get(['status']);
+            $report=$reports->save($admin,$game->id,null,[
+                'is_update'=>true,'week_start'=>now()->startOfWeek(\Illuminate\Support\Carbon::SATURDAY)->toDateString(),
+                'progress'=>(int)round(100*$levels->where('status','completed')->count()/$levels->count()),
+                'completed_work'=>'خروجی آزمایشی سطح «'.$stage->title.'» ثبت شد.','blockers'=>'ندارد',
+                'next_plan'=>'بررسی وضعیت سطح بعدی.','downloads'=>0,'sales_units'=>0,'metrics_source'=>'شبیه‌سازی کارگاه',
+            ]);
+            $reports->publish($admin,$game->id,$report);
+        }
         return 'خروجی آزمایشی ثبت شد. وضعیت سطح بعدی را بررسی کنید.';
     }
 }

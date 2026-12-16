@@ -9,6 +9,7 @@ import CropFilePicker from './CropFilePicker.vue';
 import GameCover from './GameCover.vue';
 import GameBuildRoadmap from './GameBuildRoadmap.vue';
 import DecisionFlowEditor from './DecisionFlowEditor.vue';
+const WorkshopPanel=defineAsyncComponent(()=>import('./WorkshopPanel.vue'));
 const StageWorkspace=defineAsyncComponent(()=>import('./StageWorkspace.vue'));
 const AdminChat=defineAsyncComponent(()=>import('./AdminChat.vue'));
 const AdminFinance=defineAsyncComponent(()=>import('./AdminFinance.vue'));
@@ -38,6 +39,7 @@ const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspace
 const workspaceSeason=computed(()=>data.value?.seasons.find(season=>season.id===workspace.value?.season_id));
 const workspaceTabs=[
  {id:'roadmap',label:'مسیر ساخت بازی'},
+ {id:'workshop',label:'پنل آزمایش'},
  {id:'details',label:'مشخصات، مبالغ و رسانه'},
  {id:'stages',label:'سطح‌سازی و مراحل'},
  {id:'chat',label:'گفتگوها'},
@@ -230,6 +232,8 @@ onMounted(async ()=>{
  <template v-if="workspace">
   <GameBuildRoadmap v-if="workspaceSection==='roadmap'" :key="workspace.id" :project-id="workspace.id" admin
    @navigate="openRoadmapStep" @auth-error="emit('auth-error',$event)"/>
+  <WorkshopPanel v-if="workspaceSection==='workshop'" :key="workspace.id" :project-id="workspace.id"
+   :enabled="!!data?.workshop&&!workspace.code?.startsWith('workshop-run-')" @auth-error="emit('auth-error',$event)"/>
   <StageWorkspace v-if="workspaceSection==='stages'&&!newLevel" v-show="!levelMode||activeLevelTab!=='settings'" :level-section="levelMode?activeLevelTab:undefined" :key="workspace.id+':'+(levelParam||'list')+':'+levelRevision" admin :project-scope="workspace.id" :level-page="levelMode" :level-position="levelMode?levelPosition:undefined" :plan-lock-reason="planLockReason" @open-level="openLevel" @edit-plan="showRoadmap" @auth-error="emit('auth-error',$event)"/>
   <AdminChat v-if="['chat','reports'].includes(workspaceSection)" :key="workspace.id+workspaceSection"
    :project-id="workspace.id" :reports-only="workspaceSection==='reports'" @auth-error="emit('auth-error',$event)"/>

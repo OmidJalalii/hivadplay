@@ -46,6 +46,11 @@ class AdminStageController {
   ]);
  }
 
+ public function workshopRun(Request $r,int $project,BuildWorkshopService $workshop){
+  if($r->isMethod('POST'))$workshop->startClean($r->user(),$project);
+  return response()->json($workshop->state($r->user(),$project));
+ }
+
  public function testStep(Request $r,int $project,BuildWorkshopService $workshop){
   $d=$r->validate(['position'=>'sometimes|integer|min:3|max:32']);
   return response()->json(['message'=>$workshop->advance($r->user(),$project,isset($d['position'])?(int)$d['position']:null)]);

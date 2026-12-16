@@ -65,7 +65,7 @@ final class CouncilService {
   if(in_array($phase,['runoff','runoff_due','tie_break'],true))return 2;
   return $this->flexibleSteps($c)&&preg_match('/^step(\\d+)$/D',$phase,$match)?(int)$match[1]+2:1;
  }
- private function capitalRound($c,string $phase):int{
+ public function capitalRound($c,string $phase):int{
   if($this->flexibleSteps($c))return $this->flowStep($c,$phase)['capital_round']??0;
   if($phase==='capital2')return 2;
   return $phase==='capital1'||($this->compact($c)&&!$this->customSteps($c)&&$phase==='discussion1')?1:0;
