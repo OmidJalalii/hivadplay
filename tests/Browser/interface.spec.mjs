@@ -379,10 +379,15 @@ test('council timeflow respects real window lengths and settlement barriers',asy
  const c={starts_at:new Date(start).toISOString(),windows:[24,36,48,60,84,96].map(h=>new Date(start+h*3600000).toISOString()),phase:'discussion1'};
  const at=h=>start+h*3600000;
  expect(councilTimeline(c,at(12)).percent).toBe(12.5);
+ expect(councilTimeline(c,at(-1)).turnPercent).toBe(0);
+ expect(councilTimeline(c,at(12)).turnPercent).toBe(50);
  expect(councilTimeline(c,at(40)).percent).toBe(25);
+ expect(councilTimeline(c,at(40)).turnPercent).toBe(100);
+ expect(councilTimeline(c,at(40)).steps[1].state).toBe('future');
  c.phase='settle1';expect(councilTimeline(c,at(80)).percent).toBe(37.5);
  expect(councilTimeline(c,at(80)).steps[2].state).toBe('future');
  c.phase='discussion2';expect(councilTimeline(c,at(42)).percent).toBe(43.75);
+ expect(councilTimeline(c,at(42)).turnPercent).toBe(50);
  c.phase='final_due';expect(councilTimeline(c,at(100)).percent).toBe(100);
  c.phase='blocked';expect(councilTimeline(c,at(100)).percent).toBeNull();
  expect(councilTimeline({...c,starts_at:null},at(100))).toBeNull();

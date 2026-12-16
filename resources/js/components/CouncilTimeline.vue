@@ -28,8 +28,11 @@ const currentLabel=computed(()=>{
    <span v-if="!admin&&canVote" class="ct-permission" data-open="true"><Check :size="13" aria-hidden="true"/> می‌توانید رأی دهید</span>
    <span v-else-if="!admin&&!council.own_stake" class="ct-permission">مشاهده‌گر</span>
   </div>
-  <ol v-if="model" class="council-turns">
+  <ol v-if="model" class="council-turns" dir="rtl">
    <li v-for="(step,i) in model.steps" :key="step.key" :data-state="step.state" :aria-current="step.state==='current'?'step':undefined">
+    <span class="council-turn-light" aria-hidden="true"></span>
+    <span v-if="i<model.steps.length-1" class="council-turn-track" aria-hidden="true"
+     :style="{'--turn-fill': (step.state==='done'?100:step.state==='current'?model.turnPercent:0)+'%'}"></span>
     <div class="council-turn-heading">
      <span class="council-turn-number">{{fa(i+1)}}</span>
      <b>{{step.label}}</b>
@@ -58,9 +61,16 @@ const currentLabel=computed(()=>{
 
 <style scoped>
 .council-turns,.council-turn-activities,.council-turn-dates{list-style:none;margin:0;padding:0}
-.council-turns{display:grid;gap:6px}
-.council-turns>li{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:8px;border:1px solid #ffffff1a;border-radius:9px}
+.council-turns{--turn-gap:6px;--turn-light-offset:18px;display:grid;gap:var(--turn-gap);padding-inline-start:19px}
+.council-turns>li{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:8px;border:1px solid #ffffff1a;border-radius:9px}
 .council-turns>li[data-state=current]{border-color:#e7c67299;background:#e7c67212}
+.council-turn-light,.council-turn-track{position:absolute;inset-inline-start:-11px;inset-block-start:var(--turn-light-offset);pointer-events:none}
+.council-turn-light{z-index:1;inline-size:9px;block-size:9px;transform:translate(50%,-50%);border:1px solid #696c77;border-radius:50%;background:#292c34}
+.council-turn-track{inline-size:2px;block-size:calc(100% + var(--turn-gap) + 2px);transform:translateX(50%);background:#ffffff29}
+.council-turn-track::after{content:'';display:block;block-size:var(--turn-fill);background:#dfbe6c;transition:block-size 1s linear}
+[data-state=done]>.council-turn-light{background:#ad924d;border-color:#dfbe6c}
+[data-state=current]>.council-turn-light{background:#ffe195;border-color:#fff0ba;box-shadow:0 0 0 3px #dfbe6c30,0 0 9px #dfbe6c85}
+@media (prefers-reduced-motion:reduce){.council-turn-track::after{transition:none}}
 .council-turn-heading,.council-turn-activities,.council-turn-activities li{display:flex;align-items:center;gap:6px}
 .council-turn-heading,.council-turn-activities{flex-wrap:wrap}
 .council-turn-heading{font-size:.83rem}

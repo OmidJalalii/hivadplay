@@ -499,3 +499,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - پنل آزمایش → ورود اعضای آزمایشی: one workshop step admits members, closes the gate, and starts the first council turn in the same transaction. A production-only level proceeds to its output form. An already-closed run can still use the separate council start action. Verified with `npm run build` and `git diff --check`; live PHP/MySQL was unavailable.
 
 - Public option cards group support percentage and the voter-count button beside each other. The shared support meter stays visible when details are expanded or collapsed. Published question results show their aggregate meter. Verified with `npm run build` and `git diff --check`; browser rendering was not exercised.
+
+- مسیر تصمیم‌گیری: a right-side vertical timeline highlights the current turn and fills the segment toward the next turn over the current window. The next light waits for the server-confirmed phase. Verified with `npm run build`, `git diff --check`, and two Playwright-run timing tests (`test -g 'council timeflow'`). Browser rendering was not exercised.
