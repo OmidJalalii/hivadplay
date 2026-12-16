@@ -20,6 +20,11 @@ export function stageAction(s){
 /** The first two levels describe membership; the production roadmap starts at 3.
  * Do not compare missing stage IDs: uninitialized roadmap items are future items.
  */
+export const capitalUnavailable={
+ capacity:'ظرفیت مشارکت بازی پر شده است.',
+ share:'سهم شما به سقف مجاز رسیده است.',
+ round:'سقف افزایش مشارکت این نوبت تکمیل شده است.',
+};
 export function roadmapSteps(project,currentStage){
  if(!project)return [];
  const actual=project.stages||[],planned=project.roadmap||[];
@@ -102,11 +107,12 @@ export function gameMission(project,stage,now=Date.now()){
    if(c.decision_steps?.length&&['discussion1','capital1'].includes(c.phase)){const chat=c.phase==='discussion1';return out(labels[c.phase],name,chat?'در این نوبت فقط گفتگو انجام می‌شود.':'افزایش مشارکت اختیاری است.',allowed&&c.has_seat?(chat?'گزینه‌ها را بررسی کنید و نظر خود را در گفتگو بنویسید.':'در صورت تمایل میزان مشارکت را افزایش دهید.'):'در حال مشاهده این نوبت هستید.','پس از پایان مهلت، نوبت بعدی آغاز می‌شود.',{deadline:c.deadline,deadlineKind:c.phase,tone:'action',...(allowed&&c.has_seat?{target:chat?'chat':'council',cta:chat?'ورود به گفتگو':'مشاهده شرایط مشارکت'}:{})});}
    if(c.current_step){
     const step=c.current_step;
-    const target=step.vote_open||step.capital_open?'council':step.chat_open?'chat':null;
+    const canIncrease=step.capital_open&&c.capital_available!==0;
+    const target=step.vote_open||canIncrease?'council':step.chat_open?'chat':null;
     const canAct=allowed&&c.has_seat&&target;
-    const cta=step.vote_open?'مشاهده گزینه‌های رأی':step.capital_open?'افزایش مشارکت':'ورود به گفتگو';
+    const cta=step.vote_open?'مشاهده گزینه‌های رأی':canIncrease?'افزایش مشارکت':'ورود به گفتگو';
     return out(step.title,name,step.description,
-     canAct?'':!c.has_seat?'در حال مشاهدهٔ نوبت هستید.':'در این نوبت اقدامی لازم نیست.',
+     canAct?'':!c.has_seat?'در حال مشاهدهٔ نوبت هستید.':capitalUnavailable[c.capital_block_reason]||'در این نوبت اقدامی لازم نیست.',
      '',{deadline:c.deadline,deadlineKind:c.phase,tone:canAct?'action':'waiting',...(canAct?{target,cta}:{})});
    }
    const can=allowed&&c.has_seat&&c.can_vote_now!==false;

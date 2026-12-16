@@ -141,7 +141,11 @@ class AdminMarketController {
             $seasonIds=array_values(array_unique(array_filter([$initial?->season_id,$d['season_id']])));
             $seasons=MarketSeason::whereIn('id',$seasonIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $season=$seasons->get($d['season_id']);if(!$season)$this->fail('فصل معتبر نیست.');
-            if(Carbon::parse($d['opens_at'])->lt($season->opens_at)||Carbon::parse($d['closes_at'])->gt($season->closes_at))$this->fail('زمان فرصت باید داخل بازه فصل باشد.');
+            $open=Carbon::parse($d['opens_at']);$close=Carbon::parse($d['closes_at']);
+            $unchangedWorkshopDates=BuildWorkshopService::enabled()&&$initial
+                &&str_starts_with($initial->code,BuildWorkshopService::RUN_PREFIX)
+                &&$initial->season_id===$season->id&&$initial->opens_at->eq($open)&&$initial->closes_at->eq($close);
+            if(!$unchangedWorkshopDates&&($open->lt($season->opens_at)||$close->gt($season->closes_at)))$this->fail('زمان فرصت باید داخل بازه فصل باشد.');
             if($d['published']&&!$season->published)$this->fail('ابتدا فصل را منتشر کنید.');
             $p=$id?GameProject::whereKey($id)->lockForUpdate()->firstOrFail():new GameProject(['code'=>'game-'.Str::random(12)]);
             if($initial&&$p->season_id!==$initial->season_id)$this->fail('فصل پروژه هم‌زمان تغییر کرده است؛ دوباره تلاش کنید.');

@@ -187,6 +187,11 @@ final class BuildWorkshopService
 
         if ($existing->isEmpty()) {
             $count = max(8, (int)ceil(100 / $game->max_percent));
+            if (str_starts_with($game->code,self::RUN_PREFIX) && $count*$game->max_percent===100) {
+                $candidateCount=$count+1;
+                $candidateAmount=max($game->minimum,(int)ceil($game->funding_floor/$candidateCount));
+                if ($candidateCount*$candidateAmount<$game->capacity) $count=$candidateCount;
+            }
             $amount = max($game->minimum, (int)ceil($game->funding_floor / $count));
             if ($count * $amount > $game->capacity || $amount > intdiv($game->capacity * $game->max_percent, 100)) {
                 $this->fail('حداقل مشارکت، کف و ظرفیت بازی برای تأمین با اعضای هم‌سهم سازگار نیستند. مقادیر را در شناسنامه بررسی کنید.');
