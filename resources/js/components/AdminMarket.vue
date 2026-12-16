@@ -31,7 +31,7 @@ const levelTabs=computed(()=>[
  ...(decisionLevel.value?[{id:'content',label:'سؤال‌ها و گزینه‌ها'}]:[]),
  {id:'execution',label:'وضعیت اجرا'},
 ]);
-const activeLevelTab=computed(()=>levelTab.value??(decisionLevel.value?'content':'execution'));
+const activeLevelTab=computed(()=>levelTab.value??'execution');
 const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||'');
 const canChangePlan=computed(()=>!planLockReason.value);
 const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspaceId.value));
@@ -79,7 +79,7 @@ function openRoadmapStep(step){
 function openLevelList(){location.hash=levelsUrl();}
 function levelsUrl(){return '#/admin-game?project='+workspaceId.value+'&tool=stages';}
 function openSavedLevel(position){location.hash=levelsUrl()+'&level='+position;}
-function openLevel(position){if(busy.value)return;location.hash=levelsUrl()+'&level='+position;}
+function openLevel(position,section='execution'){if(busy.value)return;location.hash=levelsUrl()+'&level='+position+(position==='new'?'':'&section='+section);}
 async function showRoadmap(){await selectWorkspace('stages');}
 async function removeLevel(){if(!levelRow.value||!canChangePlan.value||locked.value||newLevel.value||form.value.roadmap.length<=1||busy.value)return;const snapshot=clone(form.value.roadmap);form.value.roadmap.splice(levelIndex.value,1);await save(levelPosition.value);if(error.value)form.value.roadmap=snapshot;removePending.value=false;}
 function closeWorkspace(){workspaceId.value=null;editor.value=null;}

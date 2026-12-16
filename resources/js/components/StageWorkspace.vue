@@ -26,8 +26,27 @@ let timer,key=requestKey();let initialSelection=true;
 const project=computed(()=>projects.value.find(p=>p.id===projectId.value));
 const stage=computed(()=>project.value?.stages.find(s=>s.id===stageId.value));
 const levelRows=computed(()=>{const p=project.value;if(!p)return [];const actual=new Map(p.stages.map(s=>[Number(s.position),s]));const positions=new Set([...(p.roadmap||[]).map((_,i)=>i+3),...actual.keys()]);return [...positions].sort((a,b)=>a-b).map(position=>{const current=actual.get(position),plan=p.roadmap?.[position-3];return {position,title:current?.title||plan?.title,status:current?.status,hours:plan?(plan.hours??Number(plan.days)*24):null,options:current?.options?.length,stage:current};});});
+const currentLevel=computed(()=>levelRows.value.find(row=>['preparation','admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(row.status)));
+const nextLevel=computed(()=>levelRows.value.find(row=>row.position>Number(stage.value?.position)&&row.status!=='completed'));
+const completedLevels=computed(()=>levelRows.value.filter(row=>row.status==='completed').length);
+const executionPage=computed(()=>props.admin&&props.levelPage&&props.levelSection==='execution');
+const executionGuide={
+ draft:['هنوز شروع نشده','از مسیر ساخت بازی، شرایط شروع را بررسی کنید.'],
+ scheduled:['در صف اجرا','این سطح بعد از اتمام سطح قبلی وارد آماده‌سازی می‌شود.'],
+ preparation:['آماده‌سازی سطح','با پایان آماده‌سازی، ورود اعضا در صورت آماده بودن سطح باز می‌شود.'],
+ admission:['ورود اعضا باز است','با پایان مهلت یا تکمیل شرایط ورود، سطح خودکار ادامه پیدا می‌کند.'],
+ awaiting_vote:['در حال شروع شورا','پس از بررسی گزینه‌ها و اعضا، نوبت اول آغاز می‌شود.'],
+ voting:['شورا در جریان است','نوبت جاری و زمان باقی‌مانده را در شورای تصمیم‌گیری ببینید.'],
+ awaiting_delivery:['منتظر گزارش تیم','گزارش خروجی را ثبت کنید تا سطح بعدی وارد آماده‌سازی شود.'],
+ blocked:['نیاز به اقدام مدیر','دلیل توقف و راه ادامه را در همین صفحه ببینید.'],
+ completed:['سطح تکمیل شد','نتیجه و گزارش این سطح در همین صفحه در دسترس است.'],
+};
+watch(()=>stage.value?.status,(status,previous)=>{
+ if(!executionPage.value||!previous||previous==='completed'||status!=='completed'||!nextLevel.value)return;
+ emit('open-level',nextLevel.value.position);
+});
 const addLevelBlocked=computed(()=>props.planLockReason||(project.value?.stages?.some(stage=>stage.status!=='draft')?'مراحل اجرایی ایجاد شده‌اند؛ تغییر ساختار نیازمند گردش کار جداگانه است.':'')||((project.value?.roadmap||[]).length>=30?'حداکثر ۳۰ سطح قابل تعریف است.':''));
-const labels={draft:'پیش‌نویس',scheduled:'در آینده',preparation:'استراحت و تدوین گزینه‌ها',admission:'دروازه ورود',awaiting_vote:'آماده موتور رأی‌گیری',awaiting_delivery:'در انتظار گزارش تولید',blocked:'متوقف · نیاز به بررسی',completed:'نتیجه تثبیت‌شده',voting:'شورای تصمیم‌گیری'};
+const labels={draft:'پیش‌نویس',scheduled:'در آینده',preparation:'استراحت و تدوین گزینه‌ها',admission:'دروازه ورود',awaiting_vote:'در انتظار شروع شورا',awaiting_delivery:'در انتظار گزارش تولید',blocked:'متوقف · نیاز به بررسی',completed:'تکمیل‌شده',voting:'شورای تصمیم‌گیری'};
 const defaults=()=>({title:'',description:'',image_url:'',video_url:'',cost:0,approved:false});
 function pick(p){projectId.value=p.id;stageId.value=p.stages.find(s=>s.position===props.levelPosition)?.id||p.stages.find(s=>!['scheduled','completed'].includes(s.status))?.id||p.stages[0]?.id||null;editing.value=false;confirmRemoval.value=null;ack.value=false;report.value='';key=requestKey();}
 function select(s){stageId.value=s.id;editing.value=false;confirmRemoval.value=null;ack.value=false;report.value='';key=requestKey();}
@@ -121,9 +140,15 @@ let nextStatusCheck=0;
 async function refreshTimedStage(){
  clock.value=Date.now();
  if(busy.value||editing.value||(props.levelPage&&props.levelSection!=='execution'))return;
+ if(project.value?.paused||clock.value<nextStatusCheck)return;
+ if(props.admin&&props.projectScope&&!props.levelPage&&currentLevel.value){
+  nextStatusCheck=clock.value+5000;
+  await load();
+  return;
+ }
  const previous=stage.value;
- if(!previous||project.value?.paused||clock.value<nextStatusCheck)return;
- if(!(previous.status==='preparation'&&restDone.value)&&!(previous.status==='admission'&&gateDone.value)&&previous.status!=='awaiting_vote'&&!(previous.status==='blocked'&&previous.can_reopen_admission))return;
+ if(!previous||previous.status==='completed'||previous.status==='draft')return;
+ if(!executionPage.value&&!(previous.status==='preparation'&&restDone.value)&&!(previous.status==='admission'&&gateDone.value)&&previous.status!=='awaiting_vote'&&!(previous.status==='blocked'&&previous.can_reopen_admission))return;
  nextStatusCheck=clock.value+5000;
  await load();
  if(stage.value?.id===previous.id&&stage.value.status!==previous.status){
@@ -137,7 +162,7 @@ onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmou
  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success"><CheckCircle2 :size="18"/>{{notice}}</div>
  <section v-if="!projectScope" class="panel"><div class="panel-head"><div><h3>انتخاب پروژه</h3><p>هر بازی مسیر اختصاصی دارد.</p></div><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="19"/></button></div><div class="stage-projects"><button v-for="p in projects" :key="p.id" class="btn subtle" :class="{'stage-selected':p.id===projectId}" @click="pick(p)"><Gamepad2 :size="18"/>{{p.title}}</button></div><div v-if="!projects.length" class="empty-state">{{loaded?'هنوز پروژه‌ای در دسترس نیست.':'در حال دریافت پروژه‌ها...'}}</div></section>
  <p v-if="projectScope&&!project&&!error" class="panel empty-state" role="status">{{loaded?'مراحل این بازی در دسترس نیست.':'در حال دریافت مراحل…'}}</p>
- <template v-if="project"><section v-if="admin&&projectScope&&!levelPage" class="panel admin-level-list"><div class="panel-head"><div><h3>سطوح بازی</h3><p>برای مدیریت تنظیمات و گزینه‌ها، سطح موردنظر را باز کنید.</p></div><div class="admin-level-header-actions"><button type="button" class="btn primary" :disabled="!!addLevelBlocked||busy" @click="emit('open-level','new')"><Plus :size="18"/> افزودن سطح</button><button type="button" class="icon-btn" @click="load" aria-label="به‌روزرسانی سطوح"><RefreshCw :size="19"/></button></div></div><p v-if="addLevelBlocked" class="admin-level-lock-note"><LockKeyhole :size="17"/> {{addLevelBlocked}}</p><div class="admin-level-rows"><button v-for="row in levelRows" :key="row.position" type="button" class="admin-level-row" @click="emit('open-level',row.position)"><span class="stage-number">{{fa(row.position)}}</span><span class="admin-level-name"><b>{{row.title}}</b><small>{{labels[row.status]||'تعریف اولیه'}}<template v-if="row.hours"> · {{fa(row.hours)}} ساعت</template><template v-if="row.options!=null"> · {{fa(row.options)}} گزینه</template></small></span><span class="admin-level-action">مدیریت سطح <ArrowLeft :size="17"/></span></button></div><p v-if="!levelRows.length" class="empty-state">سطحی تعریف نشده است.</p><div v-if="!started&&levelRows.length" class="hint"><LockKeyhole :size="18"/> سطح‌ها و گزینه‌ها را همین حالا آماده کنید. اجرای بازی پس از احراز شرایط مشارکت شروع می‌شود.<button class="btn subtle" :disabled="busy" @click="init">شروع اجرای بازی</button></div></section><section v-else-if="!admin||!projectScope" class="panel"><div class="panel-head"><div><h3>{{project.title}} · نقشه راه</h3><p>برای دیدن جزئیات و گزینه‌ها، یک مرحله را انتخاب کنید.</p></div><button v-if="admin&&projectScope" type="button" class="btn subtle" @click="emit('edit-plan')">ویرایش نقشه راه</button></div><div class="stage-rail"><button v-for="(s,i) in (project.stages.length?project.stages:project.roadmap)" :key="s.id||i" class="stage-node" :class="{'stage-selected':s.id===stageId}" :disabled="!s.id" :aria-pressed="s.id===stageId" @click="select(s)"><span class="stage-number">{{fa(i+3)}}</span><b>{{s.title}}</b><small>{{labels[s.status]||'مسیر اعلام‌شده'}}</small></button></div>
+ <template v-if="project"><section v-if="admin&&projectScope&&!levelPage" class="panel admin-level-list"><div class="panel-head"><div><h3>سطوح بازی</h3><p>{{fa(completedLevels)}} از {{fa(levelRows.length)}} سطح تکمیل شده</p></div><div class="admin-level-header-actions"><button type="button" class="btn primary" :disabled="!!addLevelBlocked||busy" @click="emit('open-level','new')"><Plus :size="18"/> افزودن سطح</button><button type="button" class="icon-btn" @click="load" aria-label="به‌روزرسانی سطوح"><RefreshCw :size="19"/></button></div></div><p v-if="addLevelBlocked" class="admin-level-lock-note"><LockKeyhole :size="17"/> {{addLevelBlocked}}</p><button v-if="currentLevel" type="button" class="btn primary" @click="emit('open-level',currentLevel.position)">ادامهٔ اجرا · {{currentLevel.title}} <ArrowLeft :size="17"/></button><div class="admin-level-rows"><button v-for="row in levelRows" :key="row.position" type="button" class="admin-level-row" @click="emit('open-level',row.position)"><span class="stage-number">{{fa(row.position)}}</span><span class="admin-level-name"><b>{{row.title}}</b><small>{{labels[row.status]||'تعریف اولیه'}}<template v-if="row.hours"> · {{fa(row.hours)}} ساعت</template><template v-if="row.options!=null"> · {{fa(row.options)}} گزینه</template></small></span><span class="admin-level-action">مدیریت سطح <ArrowLeft :size="17"/></span></button></div><p v-if="!levelRows.length" class="empty-state">سطحی تعریف نشده است.</p><div v-if="!started&&levelRows.length" class="hint"><LockKeyhole :size="18"/> سطح‌ها و گزینه‌ها را همین حالا آماده کنید. اجرای بازی پس از احراز شرایط مشارکت شروع می‌شود.<button class="btn subtle" :disabled="busy" @click="init">شروع اجرای بازی</button></div></section><section v-else-if="!admin||!projectScope" class="panel"><div class="panel-head"><div><h3>{{project.title}} · نقشه راه</h3><p>برای دیدن جزئیات و گزینه‌ها، یک مرحله را انتخاب کنید.</p></div><button v-if="admin&&projectScope" type="button" class="btn subtle" @click="emit('edit-plan')">ویرایش نقشه راه</button></div><div class="stage-rail"><button v-for="(s,i) in (project.stages.length?project.stages:project.roadmap)" :key="s.id||i" class="stage-node" :class="{'stage-selected':s.id===stageId}" :disabled="!s.id" :aria-pressed="s.id===stageId" @click="select(s)"><span class="stage-number">{{fa(i+3)}}</span><b>{{s.title}}</b><small>{{labels[s.status]||'مسیر اعلام‌شده'}}</small></button></div>
  <div v-if="!project.stages.length" class="hint"><LockKeyhole :size="18"/> برای شروع ساخت، مهلت مشارکت باید تمام شود یا ظرفیت پر شود؛ حداقل بودجه و هفت عضو تأییدشده لازم است و مبلغ هر عضو نباید از سقف مجاز بیشتر باشد.<button v-if="admin" class="btn primary" :disabled="busy" @click="init">ایجاد مراحل و شروع آماده‌سازی</button></div></section>
  <section v-if="admin&&projectScope&&levelPage&&project&&!stage&&levelRows.some(row=>row.position===levelPosition)" class="panel">
   <h3>سؤال‌ها و گزینه‌ها</h3>
@@ -147,6 +172,19 @@ onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmou
  <section v-if="stage&&(!admin||!projectScope||levelPage)" class="panel stage-detail">
  <div class="panel-head"><div><h3>{{levelPage?(levelSection==='execution'?'وضعیت اجرای سطح':'محتوای رأی‌گیری'):'سطح '+fa(stage.position)+' · '+stage.title}}</h3><p v-if="!levelPage||levelSection==='content'">{{stage.description}}</p></div><span class="status-tag gold">{{labels[stage.status]}}</span></div>
  <template v-if="!levelPage||levelSection==='execution'">
+ <div v-if="executionPage" class="execution-summary">
+  <div class="execution-summary-head">
+   <div><small>{{fa(completedLevels)}} از {{fa(levelRows.length)}} سطح تکمیل شده</small><h4>{{executionGuide[stage.status]?.[0]}}</h4></div>
+   <button type="button" class="icon-btn" :disabled="busy" aria-label="به‌روزرسانی وضعیت سطح" @click="load"><RefreshCw :size="18"/></button>
+  </div>
+  <p>{{project.paused?'بازی در حالت توقف موقت است.':executionGuide[stage.status]?.[1]}}</p>
+  <small v-if="nextLevel&&stage.status!=='completed'">سطح بعدی · {{nextLevel.title}}</small>
+  <div class="inline-actions">
+   <button v-if="stage.status==='preparation'&&stage.rules.decision" type="button" class="btn subtle" @click="emit('open-level',stage.position,'content')">بررسی سؤال‌ها و گزینه‌ها</button>
+   <button v-if="stage.status==='completed'&&nextLevel" type="button" class="btn primary" @click="emit('open-level',nextLevel.position)">رفتن به {{nextLevel.title}} <ArrowLeft :size="17"/></button>
+   <button v-else-if="stage.status==='scheduled'&&currentLevel" type="button" class="btn subtle" @click="emit('open-level',currentLevel.position)">مشاهدهٔ سطح جاری <ArrowLeft :size="17"/></button>
+  </div>
+ </div>
  <section v-if="levelPage&&stage.status==='draft'" class="hint">
   <div>
    <strong>اجرای بازی را شروع کنید</strong>
@@ -157,7 +195,9 @@ onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmou
  <WorkshopStepButton v-if="workshopDraftStart||(admin&&project.workshop&&['preparation','admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(stage.status))"
   :project-id="project.id" :season-id="project.season_id" :position="workshopDraftStart?undefined:stage.position" :disabled="busy||project.paused"
   @updated="workshopRevision++;load()" @auth-error="e=>emit('auth-error',e)"/>
+ <details class="execution-details" :open="!executionPage"><summary>زمان‌بندی و شرایط سطح</summary>
  <div class="academy-metrics"><div><small>استراحت</small><strong>{{fa(stage.rules.rest_hours)}} ساعت</strong></div><div><small>دروازه ورود</small><strong>{{fa(stage.rules.gate_hours)}} ساعت</strong></div><div v-if="stage.rules.decision"><small>زمان شورا</small><strong>{{councilDuration}}</strong></div><div v-if="project.production_estimate?.levels?.[stage.position]"><small>برآورد اجرای سطح</small><strong>{{productionEstimate(project.production_estimate.levels[stage.position])}}</strong></div><div><small>حداقل ورود</small><strong>{{fa(stage.rules.entry_min)}} تومان</strong></div><div><small>سقف هزینهٔ گزینه‌های برنده</small><strong>{{fa(stage.rules.option_budget)}} تومان</strong></div></div>
+ </details>
  <div v-if="stage.status==='preparation'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده استراحت</b><small>{{restDone?'استراحت تمام شد. ورود با تکمیل پیش‌نیازهای سطح باز می‌شود.':remaining(stage.rest_until)}}</small></div></div>
  <div v-if="stage.status==='admission'" class="stage-clock"><Clock3 :size="22"/><div><b>زمان باقی‌مانده دروازه</b><small>{{gateDone?'مهلت ورود تمام شد. شرایط شروع مرحلهٔ بعد در حال بررسی است.':remaining(stage.gate_close_at)}}</small></div></div>
  <div v-if="admin&&stage.status!=='draft'" class="academy-metrics"><div><small>فعال</small><strong>{{fa(stage.active_count)}}</strong></div><div><small>مشاهده‌گر</small><strong>{{fa(stage.observer_count)}}</strong></div></div>
@@ -238,6 +278,13 @@ onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmou
 </template>
 
 <style scoped>
+.execution-summary{display:grid;gap:8px;padding:14px;border:1px solid #d8b75b40;border-radius:12px;background:#d8b75b0b}
+.execution-summary-head{display:flex;align-items:start;justify-content:space-between;gap:12px}
+.execution-summary small{color:#d0c3a3}
+.execution-summary h4,.execution-summary p{margin:0}
+.execution-summary h4{color:#f3d98d}
+.execution-summary .inline-actions:empty{display:none}
+.execution-details>summary{cursor:pointer}
 .level-option-title{display:flex;align-items:flex-start;gap:12px;min-width:0;overflow-wrap:anywhere}.level-option-title img{width:88px;aspect-ratio:4/3;object-fit:cover;border-radius:8px}.stage-options .status-tag{justify-self:start}.stage-options .module-card{min-width:0}.stage-options .inline-actions{flex-wrap:wrap}.level-option-title img{height:auto;flex-shrink:0}
 </style>
 
