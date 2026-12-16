@@ -28,7 +28,7 @@ class RoadWorkshopSeeder extends Seeder
             'genre' => 'رانندگی آرکید', 'art' => 'racing', 'cover_url' => self::ART.'cover.webp',
             'description' => 'با نیسان آبی در جاده‌های ایران رانندگی می‌کنید. اعضا ابتدا سناریو و سپس سبک گرافیک نسخهٔ موبایل را انتخاب می‌کنند.',
             'minimum' => 1000000, 'capacity' => 100000000,
-            'funding_floor' => 10000000, 'max_percent' => 10, 'duration_days' => 0,
+            'funding_floor' => 10000000, 'max_percent' => 10, 'duration_days' => 73,
             'risk' => 'medium', 'risk_notes' => 'زمان ساخت به سناریو و سبک گرافیک منتخب بستگی دارد. مبالغ این کارگاه آزمایشی‌اند.',
             'opens_at' => now()->subDay(), 'closes_at' => now()->addDays(7),
             'published' => true, 'paused' => false, 'roadmap' => [
@@ -55,7 +55,11 @@ class RoadWorkshopSeeder extends Seeder
 
     private function level(string $title, string $description, int $days, bool $decision): array
     {
-        $rules = ['decision'=>$decision,'flow_mode'=>'compact','rest_hours'=>1,'gate_hours'=>12,'entry_min'=>0];
+        $rules = [
+            'decision'=>$decision,'flow_mode'=>'compact','rest_hours'=>1,'gate_hours'=>12,
+            'council_hours'=>1,'entry_min'=>0,'credit_previous'=>true,
+            'late_return'=>false,'late_fee_per_stage'=>0,'option_budget'=>0,
+        ];
         if ($decision) {
             $rules['flexible_flow'] = true;
             $rules['decision_steps'] = [
