@@ -483,3 +483,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - Workshop Teh-e Jadeh now seeds all roadmap fields required by the game editor and a positive build duration. An additive migration fills missing fields in the previously seeded game and its runs, preserving their decisions and progress. Verified with `git diff --check`. PHP/MySQL were unavailable to run the migration.
 
 - مدیریت بازی → پنل آزمایش: the single-game admin response now reports workshop availability, so opening the dedicated management page enables the panel inside the local workshop. A copied run links back to its source panel, and the normal demo shows the workshop launch command. Verified with `npm run build` and `git diff --check`. The live PHP response was not exercised.
+
+- پنل آزمایش: once simulated funding creates participants, the guarded admin response shows an actual workshop member and a link to that run's member journey. A private window preserves the separate admin session. Member OTP login retains the numeric game destination. Verified with `npm run build` and `git diff --check`. The two-session flow was not exercised against PHP/MySQL.

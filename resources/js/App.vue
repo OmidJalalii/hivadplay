@@ -89,16 +89,20 @@ async function handleAuthError(e){
  try{const r=await api('/me');user.value=r.user;syncPage();}
  catch{user.value=null;page.value='login';step.value=1;dialog.value=false;error.value='نشست یا دسترسی حساب پایان یافته است.';window.history.replaceState(null,'','#/login');try{demo.value=(await api('/config')).demo;}catch{}}
 }
+function requestedMemberJourney(){
+ const hash=window.location.hash;
+ return /^#\/stages\?project=\d+$/.test(hash)?hash:null;
+}
 async function initialize(){
  try{demo.value=(await api('/config')).demo;}catch(e){error.value=e.message;}
  try{user.value=(await api('/me')).user;}catch(e){if(![401,403].includes(e.status))error.value=e.message;}
- booting.value=false;syncPage();if(!user.value)window.history.replaceState(null,'','#/login');
+ booting.value=false;syncPage();if(!user.value&&!requestedMemberJourney())window.history.replaceState(null,'','#/login');
 }
 async function sendCode(){if(busy.value)return;busy.value=true;error.value='';
  try{const r=await api('/auth/request','POST',{mobile:mobile.value});mobile.value=r.mobile;step.value=2;code.value='';resend.value=r.resend_in;expiry.value=r.expires_in;demo.value=r.demo;}
  catch(e){error.value=e.message;if(e.status===419){try{await api('/config');}catch{}}}finally{busy.value=false;}}
 async function verify(){if(busy.value)return;busy.value=true;error.value='';
- try{const r=await api('/auth/verify','POST',{code:String(code.value)});user.value=r.user;step.value=1;code.value='';dash.value=null;go('dashboard');toast('به هیواد پلی خوش آمدید.');}catch(e){error.value=e.message;}finally{busy.value=false;}}
+ try{const r=await api('/auth/verify','POST',{code:String(code.value)});user.value=r.user;step.value=1;code.value='';dash.value=null;if(user.value.role==='member'&&requestedMemberJourney())syncPage();else go('dashboard');toast('به هیواد پلی خوش آمدید.');}catch(e){error.value=e.message;}finally{busy.value=false;}}
 async function logout(){try{await api('/auth/logout','POST',{});}catch(e){if(![401,403,419].includes(e.status)){toast(e.message);return;}}
  user.value=null;dash.value=null;users.value=[];step.value=1;code.value='';mobile.value='';page.value='login';mobileMenu.value=false;dialog.value=false;
  window.history.replaceState(null,'','#/login');error.value='';try{demo.value=(await api('/config')).demo;}catch{}}

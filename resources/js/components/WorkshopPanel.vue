@@ -69,6 +69,14 @@ onMounted(()=>perform('load'));
     <a :href="levelLink" class="btn subtle">{{run.current?'مشاهدهٔ وضعیت سطح جاری':'مشاهدهٔ سطوح آزمایش'}} <ArrowLeft :size="16"/></a>
     <button type="button" class="btn subtle" :disabled="busy" @click="perform('load')">به‌روزرسانی</button>
    </div>
+   <div v-if="run.viewer" class="workshop-member">
+    <div><h4>نمای کاربر آزمایشی</h4>
+     <p>لینک را در پنجرهٔ خصوصی مرورگر باز کنید تا نشست مدیر جدا بماند.</p>
+     <p>شمارهٔ ورود <bdi dir="ltr">{{run.viewer.mobile}}</bdi> · کد آزمایشی <bdi dir="ltr">{{run.viewer.demo_code}}</bdi></p>
+    </div>
+    <a class="btn subtle" :href="'/login#/stages?project='+run.id" target="_blank" rel="noopener noreferrer">لینک نمای کاربر <ArrowLeft :size="16"/></a>
+   </div>
+   <p v-else-if="!run.current&&!run.complete" class="hint">پس از شبیه‌سازی مشارکت، حساب و لینک نمای کاربر همین‌جا نمایش داده می‌شوند.</p>
    <p v-if="run.release_preview" class="academy-success">پیش‌نمایش انتشار آزمایشی آماده است.</p>
    <p v-else-if="run.complete" class="academy-success">همهٔ سطوح اجرای آزمایشی تکمیل شدند.</p>
    <p v-else-if="run.phase==='tie_break'||run.current?.status==='blocked'" class="hint">برای ادامه، تصمیم لازم را در وضعیت سطح جاری ثبت کنید.</p>
@@ -83,6 +91,8 @@ onMounted(()=>perform('load'));
 
 <style scoped>
 .panel-head h3 svg{vertical-align:middle;margin-inline-end:5px}
+.workshop-member{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid #ffffff24;border-radius:8px}
+.workshop-member h4,.workshop-member p{margin:0 0 4px}
 .workshop-levels{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .workshop-levels li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid #ffffff24;border-radius:8px}
 .workshop-levels li[aria-current=step]{border-color:#e6c477;color:#f2d793}

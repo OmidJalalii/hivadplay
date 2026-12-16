@@ -38,8 +38,13 @@ final class BuildWorkshopService
         $levels = $run->stages()->orderBy('position')->get(['id','position','title','status']);
         $stage = $levels->first(fn($level)=>!in_array($level->status,['draft','scheduled','completed'],true));
         $council = $stage ? DB::table('stage_councils')->where('project_stage_id',$stage->id)->first() : null;
+        $participantIds = $run->investments()->where('status','committed')->where('amount','>',0)->select('user_id');
+        $viewer = app(OtpSender::class)->demo()
+            ? User::whereIn('id',$participantIds)->where('active',true)->where('role','member')->orderBy('id')->get()->first(fn(User $user)=>$this->isBot($user))
+            : null;
         return ['run'=>[
             'id'=>$run->id,'levels'=>$levels,'current'=>$stage,
+            'viewer'=>$viewer?['mobile'=>$viewer->mobile,'demo_code'=>'12345']:null,
             'phase'=>$council?$this->council->phase($council):null,
             'release_preview'=>(bool)$run->released_at,
             'complete'=>$levels->isNotEmpty()&&$levels->every(fn($level)=>$level->status==='completed'),
