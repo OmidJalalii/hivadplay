@@ -114,13 +114,6 @@ final class CouncilService {
    if($c->status!=='running'&&$expectedPhase!=='runoff')$this->fail('شورا در نوبت زمان‌دار نیست.');
    $position=$flow?array_search($expectedPhase,array_column($flow,'key'),true):self::TIMED_PHASES[$expectedPhase]??null;
    if($position===false)$position=null;
-   if(in_array($expectedPhase,['final_vote','runoff'],true)){
-    $round=$expectedPhase==='runoff'?2:1;
-    $status=$this->votingAttendance($c,$stage,$round);
-    if($status['eligible']<$status['seats']||$status['eligible']<7||collect($status['ballots'])->contains(fn($row)=>$row['voters']<7)){
-     $this->fail('برای پایان زودتر رأی‌گیری، شرایط اعضا و حداقل ۷ رأی در هر سؤال لازم است. مهلت رأی‌گیری همچنان باز است.');
-    }
-   }
    if($position===null&&$expectedPhase!=='runoff')$this->fail('این نوبت مهلت قابل پایان ندارد.');
    $now=now()->startOfSecond();
    if($expectedPhase==='runoff'){
@@ -137,6 +130,9 @@ final class CouncilService {
    }
    $stage->update(['council_close_at'=>$end]);
    $this->audit($admin,'phase_ended_early',$stage,['phase'=>$expectedPhase]);
+   if(in_array($expectedPhase,['final_vote','runoff'],true)){
+    $this->resolveExpiredBallot($admin,$project,$stage,$c,$expectedPhase==='runoff'?2:1,false);
+   }
   });
  }
 

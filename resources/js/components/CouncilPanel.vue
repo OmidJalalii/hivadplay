@@ -129,7 +129,7 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
    <button v-if="c.can_record_consensus" type="button" class="btn subtle" :disabled="busy" @click="openAdminAction('consensus')">ثبت نتیجهٔ توافق</button>
   </div>
   <form v-if="adminAction==='advance'&&c.can_advance" class="form-stack" @submit.prevent="submitAdminAction">
-   <p>{{voteWindow?'با پایان مهلت، نتیجه از رأی‌های ثبت‌شده و طبق حد نصاب محاسبه می‌شود.':'مهلت این نوبت پایان می‌یابد و اگر درخواست افزایش مشارکت ثبت شده باشد، تسویه طبق روال انجام می‌شود.'}}</p>
+   <p>{{voteWindow?'با تأیید، فرصت رأی دادن همین حالا تمام می‌شود. سامانه نتیجه را با رأی‌های ثبت‌شده محاسبه می‌کند و اگر رأی کافی نباشد، قواعد انتخاب پیش‌فرض را اعمال می‌کند.':'مهلت این نوبت پایان می‌یابد و اگر درخواست افزایش مشارکت ثبت شده باشد، تسویه طبق روال انجام می‌شود.'}}</p>
    <div class="council-actions"><button type="button" class="btn subtle" @click="adminAction=null">انصراف</button><button class="btn primary" :disabled="busy">تأیید پایان نوبت</button></div>
   </form>
   <form v-if="adminAction==='consensus'&&c.can_record_consensus" class="form-stack" @submit.prevent="submitAdminAction">
