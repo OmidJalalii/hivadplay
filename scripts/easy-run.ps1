@@ -126,7 +126,10 @@ try {
     }
     Invoke-Checked $php @('scripts/prepare-db.php')
   } elseif ($LASTEXITCODE -ne 0) {throw 'Demo database configuration was rejected.'}
-  Invoke-Checked $php @('artisan','migrate','--force')
+  $databaseMode=if ($Workshop) {'workshop'} else {'demo'}
+  Write-Host "Applying pending migrations to the local $databaseMode database..." -ForegroundColor Yellow
+  try {Invoke-Checked $php @('artisan','migrate','--force')}
+  catch {throw "Local $databaseMode migration failed. Resolve the error above and rerun the same launcher. $($_.Exception.Message)"}
   Invoke-Checked $php @('artisan','db:seed','--class=Database\Seeders\DemoSeeder','--force')
   $needsBuild=$ForceBuild -or $npmChanged
   if (!$needsBuild) {
