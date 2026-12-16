@@ -276,7 +276,8 @@ final class BuildWorkshopService
             if (str_starts_with($stage->project->code,self::RUN_PREFIX)&&$this->council->capitalRound($c,$phase)) {
                 $seat=DB::table('council_seats')->where('council_id',$c->id)->orderBy('user_id')->first();
                 $bot=$bots->firstWhere('id',$seat?->user_id);
-                $amount=intdiv((int)($seat->stake??0),10);
+                $available=$bot?($this->council->view($bot,$stage->id)['council']['capital_available']??0):0;
+                $amount=min($available,intdiv((int)($seat->stake??0),10));
                 if ($bot&&$amount>0) {
                     $this->credit($bot,$amount);
                     $this->council->request($bot,$stage->id,$amount,(string)Str::uuid(),$phase);
