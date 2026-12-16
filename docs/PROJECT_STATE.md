@@ -497,3 +497,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - افزایش مشارکت now quotes the amount permitted by the game, round and available wallet credit. The amount button is the explicit confirmation, and the server receipt or an error remains visible beside the control after submission or refresh. Members with insufficient credit get a wallet shortcut. Verified with `npm run build` and `git diff --check`; the PHP receipt assertion could not run without PHP/MySQL.
 
 - پنل آزمایش → ورود اعضای آزمایشی: one workshop step admits members, closes the gate, and starts the first council turn in the same transaction. A production-only level proceeds to its output form. An already-closed run can still use the separate council start action. Verified with `npm run build` and `git diff --check`; live PHP/MySQL was unavailable.
+
+- Public option cards group support percentage and the voter-count button beside each other. The shared support meter stays visible when details are expanded or collapsed. Published question results show their aggregate meter. Verified with `npm run build` and `git diff --check`; browser rendering was not exercised.
