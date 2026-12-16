@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { ArrowLeft, FlaskConical } from 'lucide-vue-next';
 import { api, fa } from '../api';
+import { workshopMemberUrl } from '../memberJourney';
 
 const props=defineProps({projectId:Number,enabled:Boolean,sourceId:Number});
 const emit=defineEmits(['auth-error']);
@@ -30,6 +31,10 @@ const levelLink=computed(()=>{
  const base='#/admin-game?project='+run.value?.id+'&tool=stages';
  return run.value?.current?base+'&level='+run.value.current.position+'&section=execution':base;
 });
+const memberLink=computed(()=>workshopMemberUrl(window.location.origin,run.value?.id));
+const privateLink=computed(()=>workshopMemberUrl(window.location.origin,run.value?.id,false));
+const isolatedHost=computed(()=>new URL(memberLink.value).hostname!==window.location.hostname);
+const showPrivateLink=ref(false);
 async function perform(action){
  if(busy.value||!props.enabled)return;
  busy.value=true;
@@ -71,10 +76,16 @@ onMounted(()=>perform('load'));
    </div>
    <div v-if="run.viewer" class="workshop-member">
     <div><h4>نمای کاربر آزمایشی</h4>
-     <p>لینک را در پنجرهٔ خصوصی مرورگر باز کنید تا نشست مدیر جدا بماند.</p>
+     <p v-if="isolatedHost">نمای کاربر روی نشانی محلی جدا باز می‌شود.</p>
      <p>شمارهٔ ورود <bdi dir="ltr">{{run.viewer.mobile}}</bdi> · کد آزمایشی <bdi dir="ltr">{{run.viewer.demo_code}}</bdi></p>
     </div>
-    <a class="btn subtle" :href="'/login#/stages?project='+run.id" target="_blank" rel="noopener noreferrer">لینک نمای کاربر <ArrowLeft :size="16"/></a>
+    <div class="inline-actions">
+     <a v-if="isolatedHost" class="btn subtle" :href="memberLink" target="_blank" rel="noopener noreferrer">باز کردن نمای کاربر <ArrowLeft :size="16"/></a>
+     <button class="btn subtle" type="button" :aria-expanded="showPrivateLink" @click="showPrivateLink=!showPrivateLink">لینک برای پنجرهٔ خصوصی</button>
+    </div>
+    <label v-if="showPrivateLink" class="workshop-private-link">این نشانی را در پنجرهٔ خصوصی مرورگر باز کنید.
+     <input :value="privateLink" dir="ltr" readonly @focus="$event.target.select()">
+    </label>
    </div>
    <p v-else-if="!run.current&&!run.complete" class="hint">پس از شبیه‌سازی مشارکت، حساب و لینک نمای کاربر همین‌جا نمایش داده می‌شوند.</p>
    <p v-if="run.release_preview" class="academy-success">پیش‌نمایش انتشار آزمایشی آماده است.</p>
@@ -92,6 +103,7 @@ onMounted(()=>perform('load'));
 <style scoped>
 .panel-head h3 svg{vertical-align:middle;margin-inline-end:5px}
 .workshop-member{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid #ffffff24;border-radius:8px}
+.workshop-private-link{flex-basis:100%}
 .workshop-member h4,.workshop-member p{margin:0 0 4px}
 .workshop-levels{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .workshop-levels li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid #ffffff24;border-radius:8px}
