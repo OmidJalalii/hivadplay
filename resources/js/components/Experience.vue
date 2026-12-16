@@ -49,8 +49,9 @@ onMounted(()=>sync());
  <div v-if="reveal" class="xp-up" role="status">درجه‌ات بالا رفت! نشان {{names[info.grade-1]}} باز شد.</div>
  <div class="xp-head">
   <component :is="editableAvatar?'button':'div'" class="xp-ring" :class="{'xp-ring-editable':editableAvatar}" :type="editableAvatar?'button':undefined" :aria-label="editableAvatar?'ویرایش تصویر قاب پروفایل':undefined" @click="editableAvatar&&emit('edit-avatar')"><img v-if="avatarUrl" class="xp-photo" :src="avatarUrl" alt=""/><b v-else-if="initials">{{initials}}</b><span v-else class="hp-prize" :data-prize="art[info.frame-1]"></span></component>
-  <div class="xp-bar"><b>{{names[info.grade-1]}} · {{fa(info.total)}} XP</b>
-   <progress aria-label="پیشرفت درجه" :value="info.total-info.thresholds[info.grade-1]+(next?0:1)" :max="next?next-info.thresholds[info.grade-1]:1"/>
+  <div class="xp-bar">
+   <div class="xp-bar-heading"><b>{{names[info.grade-1]}}</b><bdi class="xp-points" dir="ltr">{{fa(info.total)}} XP</bdi></div>
+   <progress aria-label="پیشرفت درجه" :value="next?info.total-info.thresholds[info.grade-1]:1" :max="next?next-info.thresholds[info.grade-1]:1"/>
    <small>{{next?fa(next-info.total)+' امتیاز تا '+names[info.grade]:'بالاترین درجهٔ باشگاه'}}</small>
   </div>
   <a v-if="compact" class="text-btn" href="#/club">قاب‌ها ←</a>
@@ -83,9 +84,15 @@ onMounted(()=>sync());
 <style scoped>
 .xp-card{margin:14px 0;background:radial-gradient(ellipse at right,#73511c55,transparent 55%),#141721;padding:18px}
 .xp-head,.xp-goal{display:flex;align-items:center;gap:14px;justify-content:space-between}
-.xp-bar{flex:1;min-width:0}
-.xp-bar progress{display:block;accent-color:var(--ring);width:100%;height:11px;margin:5px 0}
-.xp-ring{display:grid;place-items:center;border:2px solid var(--ring);width:64px;height:64px;border-radius:50%;box-shadow:0 0 12px color-mix(in srgb,var(--ring),transparent 66%),inset 0 0 20px #0008;color:var(--ring);background:#181821;font-size:22px}
+.xp-bar{display:grid;gap:7px;flex:1;min-width:0}
+.xp-bar-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}
+.xp-points{padding:2px 8px;border:1px solid #e7c47235;border-radius:6px;background:#e7c47212;color:#f2d892;font-size:.78rem;font-weight:700;white-space:nowrap}
+.xp-bar small{color:#c6c8d1}
+.xp-bar progress{appearance:none;-webkit-appearance:none;display:block;inline-size:100%;block-size:8px;margin:0;overflow:hidden;border:0;border-radius:999px;background:#ffffff1c;color:#e7bc60;accent-color:#e7bc60}
+.xp-bar progress::-webkit-progress-bar{background:#ffffff1c;border-radius:999px}
+.xp-bar progress::-webkit-progress-value{background:linear-gradient(to left,#ffe4a3,#c99236);border-radius:999px}
+.xp-bar progress::-moz-progress-bar{background:linear-gradient(to left,#ffe4a3,#c99236);border-radius:999px}
+.xp-ring{display:grid;place-items:center;border:2px solid var(--ring);width:64px;height:64px;flex:none;border-radius:50%;box-shadow:0 0 12px color-mix(in srgb,var(--ring),transparent 66%),inset 0 0 20px #0008;color:var(--ring);background:#181821;font-size:22px}
 .xp-ring-editable{cursor:pointer;padding:0;font:inherit}.xp-ring-editable:focus-visible{outline:2px solid var(--ring);outline-offset:3px}.xp-photo{width:100%;height:100%;object-fit:cover;border-radius:50%;min-width:0;min-height:0}.xp-card .hp-prize{--size:52px}
 .xp-card h3,.xp-card details{margin:20px 0 12px}
 .xp-goal{border-bottom:1px solid #ffffff16;padding:12px 0;color:white;font-size:14px}
