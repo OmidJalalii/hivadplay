@@ -256,8 +256,13 @@ final class BuildWorkshopService
             $this->credit($bot, $quote['required']);
             $this->stages->join($bot, $stage->id, $quote['required'], (string)Str::uuid());
         }
-        $this->stages->close($admin, $stage->id, true, str_starts_with($stage->project->code,self::RUN_PREFIX));
-        return 'اعضای آزمایشی وارد شدند و مهلت ورود بسته شد.';
+        $closed = $this->stages->close($admin, $stage->id, true, str_starts_with($stage->project->code,self::RUN_PREFIX));
+        if ($closed->status === 'awaiting_vote') {
+            $this->council->start($admin, $closed->id);
+            return 'اعضای آزمایشی وارد شدند و نوبت اول شورا شروع شد.';
+        }
+
+        return 'اعضای آزمایشی وارد شدند و مرحله برای ثبت خروجی آماده است.';
     }
 
     private function startCouncil(User $admin, $stage): string

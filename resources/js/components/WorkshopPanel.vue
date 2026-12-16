@@ -23,7 +23,7 @@ const stepLabel=computed(()=>{
   return 'اجرای فعالیت‌های نوبت و ادامه';
  }
  return ({
-  preparation:'باز کردن ورود',admission:'ورود اعضای آزمایشی و ادامه',awaiting_vote:'شروع شورا',
+  preparation:'باز کردن ورود',admission:'ورود اعضای آزمایشی و شروع مرحله',awaiting_vote:'شروع شورا',
   awaiting_delivery:'ثبت خروجی آزمایشی و ادامه',
  })[stage.status]||'اجرای گام بعد';
 });
