@@ -7,6 +7,13 @@ Artisan::command('hivad:reset-demo',function(){
     return $this->call('migrate:fresh',['--seed'=>true,'--force'=>true]);
 });
 
+Artisan::command('hivad:reset-road-workshop {--confirm-reset}',function(){
+    if(!$this->option('confirm-reset')){$this->error('Pass --confirm-reset to replace all workshop data.');return 1;}
+    app(\App\Services\DemoResetService::class)->resetRoadWorkshop();
+    $this->info('Workshop reset. Season 1 and Teh-e Jadeh are ready.');
+    return 0;
+});
+
 Artisan::command('hivad:release-check',function(){
     $checks=app(\App\Services\ReleaseReadiness::class)->checks();
     foreach($checks as $name=>$passed)$this->line(($passed?'PASS ':'FAIL ').$name);

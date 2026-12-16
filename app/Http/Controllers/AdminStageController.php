@@ -62,7 +62,10 @@ class AdminStageController {
  }
  public function initialize(Request $r,int $project,StageService $s){return response()->json(['stage'=>$s->initialize($r->user(),$project)]);}
  public function option(Request $r,int $stage,StageService $s,?int $option=null){$d=$r->validate(['stage_question_id'=>'nullable|integer|min:1','advantages'=>'nullable|string|max:600','drawbacks'=>'nullable|string|max:600',
-  'difficulty'=>'nullable|in:low,medium,high','estimate_days'=>'nullable|integer|min:1|max:3650','estimate_minutes'=>'nullable|integer|min:1|max:5256000','title'=>'required|string|max:150','description'=>'required|string|max:5000','image_url'=>'nullable|url:https|max:500','video_url'=>'nullable|url:https|max:500','cost'=>'required|integer|min:0|max:100000000000','approved'=>'required|boolean']);return response()->json(['option'=>$s->saveOption($r->user(),$stage,$option,$d,$r->boolean('confirm_live_edit'))]);}
+  'difficulty'=>'nullable|in:low,medium,high','estimate_days'=>'nullable|integer|min:1|max:3650','estimate_minutes'=>'nullable|integer|min:1|max:5256000','title'=>'required|string|max:150','description'=>'required|string|max:5000','image_url'=>['nullable','string','max:500',function($attribute,$value,$fail){
+   if(preg_match('~^/play-art/teh-jadeh/(fruit-delivery|night-drive|race|realistic|cartoon|tehran-1360)\.webp$~D',$value))return;
+   if(!filter_var($value,FILTER_VALIDATE_URL)||parse_url($value,PHP_URL_SCHEME)!=='https')$fail('نشانی تصویر باید HTTPS باشد.');
+  }],'video_url'=>'nullable|url:https|max:500','cost'=>'required|integer|min:0|max:100000000000','approved'=>'required|boolean']);return response()->json(['option'=>$s->saveOption($r->user(),$stage,$option,$d,$r->boolean('confirm_live_edit'))]);}
  public function question(Request $r,int $stage,?int $question=null){
   $data=$r->isMethod('DELETE')?null:$r->validate(['title'=>'required|string|max:150','description'=>'nullable|string|max:2000','max_choices'=>'required|integer|min:1|max:20','winner_count'=>'required|integer|min:1|max:20','position'=>'required|integer|min:1|max:100','visibility'=>'required|in:public,secret','default_option_ids'=>'sometimes|array|max:20','default_option_ids.*'=>'integer|min:1|distinct']);
   \App\Services\QuestionCouncil::save($r->user(),$stage,$question,$data,$r->boolean('confirm_live_edit'));return response()->json(['ok'=>true]);

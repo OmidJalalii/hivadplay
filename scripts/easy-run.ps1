@@ -1,5 +1,6 @@
-param([switch]$Update,[switch]$OnlineDependencies,[switch]$ForceBuild,[switch]$Workshop)
+param([switch]$Update,[switch]$OnlineDependencies,[switch]$ForceBuild,[switch]$Workshop,[switch]$ResetRoadWorkshop)
 $ErrorActionPreference='Stop'
+if ($ResetRoadWorkshop) {$Workshop=$true}
 $root=Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $runtime=Join-Path $root '.runtime'
@@ -130,7 +131,11 @@ try {
   Write-Host "Applying pending migrations to the local $databaseMode database..." -ForegroundColor Yellow
   try {Invoke-Checked $php @('artisan','migrate','--force')}
   catch {throw "Local $databaseMode migration failed. Resolve the error above and rerun the same launcher. $($_.Exception.Message)"}
-  Invoke-Checked $php @('artisan','db:seed','--class=Database\Seeders\DemoSeeder','--force')
+  if ($ResetRoadWorkshop) {
+    Invoke-Checked $php @('artisan','hivad:reset-road-workshop','--confirm-reset')
+  } else {
+    Invoke-Checked $php @('artisan','db:seed','--class=Database\Seeders\DemoSeeder','--force')
+  }
   $needsBuild=$ForceBuild -or $npmChanged
   if (!$needsBuild) {
     & $node 'scripts/local-state.mjs' 'build'
@@ -165,7 +170,8 @@ try {
   $health=Invoke-WebRequest -Uri 'http://127.0.0.1:8010/up' -UseBasicParsing -TimeoutSec 10
   if ($health.StatusCode -ne 200) {throw 'Health check failed.'}
   Write-Host 'Ready: http://127.0.0.1:8010' -ForegroundColor Green
-  if ($Workshop) {Write-Host 'Blank workshop: create a season, then a game. Existing demo data is untouched.'}
+  if ($ResetRoadWorkshop) {Write-Host 'Workshop: Season 1 and Teh-e Jadeh are ready.'}
+  elseif ($Workshop) {Write-Host 'Workshop: existing workshop games are preserved.'}
   Write-Host 'Demo administrator: 09120000001 / OTP 12345'
   Start-Process 'http://127.0.0.1:8010'
 } catch {

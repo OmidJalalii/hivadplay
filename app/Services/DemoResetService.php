@@ -10,18 +10,34 @@ final class DemoResetService {
  public function reset(User $actor):void{
   abort_unless($actor->active&&$actor->isAdmin()&&$actor->mobile==='09120000001',403);
   DemoLabService::assertDatabase(); // local hivadplay_v2_demo, never CI or production
-  $lock=DB::selectOne("SELECT GET_LOCK('hivadplay_v2_demo_reset', 2) AS acquired");
+  $this->replaceData('hivadplay_v2_demo_reset');
+ }
+ public function resetRoadWorkshop():void{
+  $db=config('database.connections.mysql');
+  abort_unless(app()->environment('local')&&BuildWorkshopService::enabled()&&DB::connection()->getDriverName()==='mysql'
+   &&DB::selectOne('SELECT DATABASE() AS name')->name==='hivadplay_v2_workshop'
+   &&empty($db['read'])&&empty($db['write']),403);
+  foreach (['cover','fruit-delivery','night-drive','race','realistic','cartoon','tehran-1360'] as $asset) {
+   if (!is_readable(public_path('play-art/teh-jadeh/'.$asset.'.webp'))) {
+    throw new \RuntimeException('A required workshop image is missing: '.$asset);
+   }
+  }
+  $this->replaceData('hivadplay_v2_workshop_reset',true);
+ }
+ private function replaceData(string $lockName,bool $road=false):void{
+  $lock=DB::selectOne('SELECT GET_LOCK(?, 2) AS acquired',[$lockName]);
   abort_unless((int)$lock->acquired===1,409,'بازنشانی دیگری در حال اجراست.');
   try{
    $tables=collect(DB::select("SELECT TABLE_NAME AS name, ENGINE AS engine FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"));
    $expected=collect([...self::DATA,'migrations','cache','cache_locks'])->sort()->values()->all();
    abort_unless($tables->pluck('name')->sort()->values()->all()===$expected&&$tables->every(fn($t)=>strtolower($t->engine??'')==='innodb'),409,'ساختار پایگاه با نسخه آزمایشی یکسان نیست؛ هیچ داده‌ای حذف نشد.');
-   DB::transaction(function(){
+   DB::transaction(function()use($road){
     DB::statement('SET FOREIGN_KEY_CHECKS=0');
     try{foreach(self::DATA as $table)DB::table($table)->delete();}
     finally{DB::statement('SET FOREIGN_KEY_CHECKS=1');}
     app(DemoSeeder::class)->run();
+    if($road)app(\Database\Seeders\RoadWorkshopSeeder::class)->run();
    },1);
-  }finally{DB::selectOne("SELECT RELEASE_LOCK('hivadplay_v2_demo_reset')");}
+  }finally{DB::selectOne('SELECT RELEASE_LOCK(?)',[$lockName]);}
  }
 }
