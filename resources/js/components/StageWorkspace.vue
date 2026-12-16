@@ -61,7 +61,7 @@ function reopenAdmission(){
 function action(name,early=false){
  const path='/admin/stages/'+stage.value.id+'/'+name;
  earlyAction.value=null;
- return perform(()=>api(path,'POST',name==='deliver'?{report:report.value}:{early}),'وضعیت مرحله ذخیره شد.');
+ return perform(()=>api(path,'POST',name==='deliver'?{report:report.value}:{early,...(name==='close'&&early?{confirm_current_members:true}:{})}),'وضعیت مرحله ذخیره شد.');
 }
 const councilDuration=computed(()=>{
  const rules=stage.value?.rules;
@@ -252,10 +252,17 @@ onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmou
  </template>
  </QuestionEditor></div>
  <template v-if="!levelPage||levelSection==='execution'">
- <template v-if="admin"><button v-if="stage.status==='preparation'" class="btn primary" :disabled="busy||project.paused" @click="restDone?action('open'):earlyAction='open'">{{restDone?'باز کردن ورود اعضا':'پایان استراحت و باز کردن ورود'}}</button><button v-if="stage.status==='admission'" class="btn primary" :disabled="busy||project.paused" @click="gateDone?action('close'):earlyAction='close'">{{gateDone?'بستن ورود و بررسی اعضا':'بستن زودتر ورود اعضا'}}</button><div v-if="earlyAction&&['preparation','admission'].includes(stage.status)" class="hint">
-  <p>{{earlyAction==='open'?'استراحت پایان یابد و ورود اعضا باز شود؟':'اگر حد نصاب و سقف سهم برقرار باشد، مهلت ورود همین حالا بسته می‌شود.'}}</p>
-  <button type="button" class="btn subtle" @click="earlyAction=null">انصراف</button>
-  <button type="button" class="btn primary" :disabled="busy" @click="action(earlyAction,true)">تأیید و ادامه</button>
+ <section v-if="admin&&stage.status==='admission'&&stage.admission_progress" class="execution-summary">
+  <h4>شرایط بستن ورود</h4>
+  <p>{{fa(stage.admission_progress.qualified)}} نفر از {{fa(stage.admission_progress.required)}} عضو لازم برای بستن خودکار وارد شده‌اند.</p>
+  <p v-if="stage.admission_progress.largest_percent!=null&&!stage.admission_progress.distribution_ok">بیشترین سهم بین اعضای واردشده {{fa(stage.admission_progress.largest_percent)}}٪ است. سقف برای بستن خودکار {{fa(stage.admission_progress.configured_cap)}}٪ است.</p>
+  <p v-if="!stage.admission_progress.qualified">فرصت ورود را باز بگذارید تا دست‌کم یک عضو واجد شرایط وارد شود.</p>
+  <p v-else-if="!gateDone&&(stage.admission_progress.qualified<stage.admission_progress.required||!stage.admission_progress.distribution_ok)">می‌توانید فرصت ورود را باز بگذارید یا همین حالا با اعضای فعلی ادامه دهید.</p>
+ </section>
+ <template v-if="admin"><button v-if="stage.status==='preparation'" class="btn primary" :disabled="busy||project.paused" @click="restDone?action('open'):earlyAction='open'">{{restDone?'باز کردن ورود اعضا':'پایان استراحت و باز کردن ورود'}}</button><button v-if="stage.status==='admission'" class="btn primary" :disabled="busy||project.paused||(!gateDone&&stage.admission_progress?.qualified===0)" @click="gateDone?action('close'):earlyAction='close'">{{gateDone?'بستن ورود و بررسی اعضا':'بستن زودتر ورود اعضا'}}</button><div v-if="earlyAction&&['preparation','admission'].includes(stage.status)" class="hint">
+  <p>{{earlyAction==='open'?'استراحت پایان یابد و ورود اعضا باز شود؟':'مهلت ورود همین حالا بسته می‌شود و سطح با اعضایی که تا این لحظه وارد شده‌اند ادامه پیدا می‌کند.'}}</p>
+  <button type="button" class="btn subtle" @click="earlyAction=null">{{earlyAction==='close'?'باز ماندن فرصت ورود':'انصراف'}}</button>
+  <button type="button" class="btn primary" :disabled="busy" @click="action(earlyAction,true)">{{earlyAction==='close'?'بستن ورود و ادامه با اعضای فعلی':'تأیید و ادامه'}}</button>
  </div><form v-if="stage.status==='awaiting_delivery'" class="form-stack" @submit.prevent="action('deliver')"><label>گزارش خروجی مرحله<textarea required v-model="report" rows="4"></textarea></label><button class="btn primary" :disabled="busy">ثبت خروجی و شروع مرحله بعد</button></form></template>
  <template v-else-if="!production"><div v-if="stage.membership?.status==='active'" class="academy-success"><CheckCircle2 :size="18"/> شما عضو فعال این مرحله هستید.</div><div v-else-if="stage.quote&&stage.status==='admission'&&!gateDone" class="stage-form"><div class="academy-metrics"><div><small>اعتبار افزایش مرحله قبل</small><strong>{{fa(stage.quote.previous_credit)}} تومان</strong></div><div><small>مراحل غیبت</small><strong>{{fa(stage.quote.missed)}}</strong></div><div><small>مشارکت لازم برای ورود</small><strong>{{fa(stage.quote.required)}} تومان</strong></div></div><p v-if="!stage.quote.allowed" class="hint">ورود دیرهنگام در این مرحله مجاز نیست.</p><template v-else><label class="toggle-row"><input type="checkbox" v-model="ack"> شرایط ورود و ثبت مشارکت آزمایشی را تأیید می‌کنم.</label><button class="btn primary" :disabled="!ack||busy" @click="join">ورود به مرحله <ArrowLeft :size="17"/></button></template></div><div v-else-if="stage.membership" class="hint"><Eye :size="18"/> مشاهده‌گر؛ مشارکت مالی قبلی شما محفوظ است.</div></template>
  <section v-if="admin&&stage.status==='blocked'&&stage.admission_progress" class="panel form-stack">

@@ -63,7 +63,10 @@ class AdminStageController {
   \App\Services\QuestionCouncil::save($r->user(),$stage,$question,$data,$r->boolean('confirm_live_edit'));return response()->json(['ok'=>true]);
  }
  public function open(Request $r,int $stage,StageService $s){$d=$r->validate(['early'=>'sometimes|boolean']);return response()->json(['stage'=>$s->open($r->user(),$stage,(bool)($d['early']??false))]);}
- public function close(Request $r,int $stage,StageService $s){$d=$r->validate(['early'=>'sometimes|boolean']);return response()->json(['stage'=>$s->close($r->user(),$stage,(bool)($d['early']??false))]);}
+ public function close(Request $r,int $stage,StageService $s){
+  $d=$r->validate(['early'=>'sometimes|boolean','confirm_current_members'=>'sometimes|boolean']);
+  return response()->json(['stage'=>$s->close($r->user(),$stage,(bool)($d['early']??false),(bool)($d['confirm_current_members']??false))]);
+ }
  public function reopenAdmission(Request $r,int $stage,StageService $s){
   $d=$r->validate(['minutes'=>'required|integer|min:1|max:43200']);
   return response()->json(['stage'=>$s->reopenAdmission($r->user(),$stage,(int)$d['minutes'])]);

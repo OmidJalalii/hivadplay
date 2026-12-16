@@ -232,14 +232,15 @@ final class StageService {
    return $s;
   });
  }
- public function close(User $admin,int $id,bool $early=false):ProjectStage {
-  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$early){
+ public function close(User $admin,int $id,bool $early=false,bool $confirmCurrentMembers=false):ProjectStage {
+  abort_unless($admin->isAdmin()&&$this->market->demo(),403);return $this->withStage($id,function($p,$s)use($admin,$early,$confirmCurrentMembers){
    if($s->status!=='admission'||(!$early&&$s->gate_close_at?->isFuture())||$p->paused)$this->fail('مهلت ورود هنوز پایان نیافته یا پروژه متوقف است.');
    $this->enrollFirst($admin,$p,$s);
    $owners=$this->owners($this->positions($p));$active=$s->memberships()->where('status','active')->pluck('user_id');$qualified=$this->activeOwners($owners)->intersect($active);$amounts=$owners->only($qualified->all());
-   if($early&&($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent))$this->fail('برای بستن زودتر ورود، شرایط اعضا و سهم مشارکت باید برقرار باشد.');
+   if($early&&$qualified->isEmpty())$this->fail('هنوز هیچ عضو واجد شرایطی وارد نشده است. فرصت ورود را باز بگذارید تا دست‌کم یک عضو وارد شود.');
+   if($early&&!$confirmCurrentMembers&&($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent))$this->fail('شرایط بستن خودکار کامل نیست. می‌توانید منتظر بمانید یا ادامه با اعضای فعلی را تأیید کنید.');
    if($qualified->isEmpty()){$s->update(['status'=>'blocked']);$this->audit($admin,'gate_blocked',$s,['active'=>$qualified->count()]);return $s;}
-   $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']+($early?['gate_close_at'=>now()]:[]));$this->audit($admin,'gate_closed',$s,['active'=>$qualified->count(),'early'=>$early]);return $s;
+   $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']+($early?['gate_close_at'=>now()]:[]));$this->audit($admin,'gate_closed',$s,['active'=>$qualified->count(),'early'=>$early,'confirmed_current_members'=>$early&&$confirmCurrentMembers]);return $s;
   });
  }
  // Only a later verified voting service may complete a decision stage; no admin override.
@@ -260,7 +261,7 @@ final class StageService {
   else{$out['membership']=$m;$out['quote']=$m&&$s->status==='admission'?$this->entryQuote($s,$u):null;}
   $gateBlocked=$s->status==='blocked'&&!DB::table('stage_councils')->where('project_stage_id',$s->id)->exists();
   if($admin&&$gateBlocked)$out['can_reopen_admission']=!$s->project->paused&&$this->market->demo();
-  if($gateBlocked||(!$admin&&in_array($s->status,['admission','awaiting_vote'],true))){
+  if($gateBlocked||$s->status==='admission'||(!$admin&&$s->status==='awaiting_vote')){
    $progress=$this->admissionProgress($s->project,$s);
    $out['admission_progress']=$admin?$progress:array_intersect_key($progress,array_flip(['qualified','required','distribution_ok']));
   }
