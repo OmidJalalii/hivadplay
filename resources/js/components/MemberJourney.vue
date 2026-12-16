@@ -11,6 +11,7 @@ import OptionMedia from './OptionMedia.vue';
 import StageOptionPresentation from './StageOptionPresentation.vue';
 import GameMission from './GameMission.vue';
 import JourneyRoadmap from './JourneyRoadmap.vue';
+import StageDecisionHistory from './StageDecisionHistory.vue';
 import StageChat from './StageChat.vue';
 import ProjectFinance from './ProjectFinance.vue';
 import ProductionReports from './ProductionReports.vue';
@@ -18,7 +19,7 @@ import ReleasedGame from './ReleasedGame.vue';
 import ProjectClub from './ProjectClub.vue';
 import GameSoundToggle from './GameSoundToggle.vue';
 import ContextHelp from './ContextHelp.vue';
-import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
+import {decisionFeedbackRows,gameFeedback,gameFeedbackOnce} from '../gameFeedback';
 const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),loading=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),tab=ref('mission'),chatRevision=ref(0),clock=ref(Date.now());let key=requestKey(),timer,seq=0;const attemptedBegin=new Set(),attemptedRelease=new Set();const reportRequest=ref(0);
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!firstFree.value);
 const entryOptionGroups=computed(()=>{
@@ -128,12 +129,40 @@ async function beginDemoIfNeeded(force=false){
  catch(e){notice.value='';error.value=e.message;emit('auth-error',e);}
  finally{busy.value=false;}
 }
-async function join(){if(!canJoin.value||!ack.value||busy.value)return;busy.value=true;error.value='';try{await api('/stages/'+stage.value.id+'/join','POST',{amount:stage.value.quote.required,request_key:key,confirm:true});notice.value='ورود شما به این مرحله ثبت شد.';ack.value=false;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+async function join(){
+ if(!canJoin.value||!ack.value||busy.value)return;
+ const target=stage.value;
+ const request=key;
+ busy.value=true;error.value='';
+ try{
+  const {membership}=await api('/stages/'+target.id+'/join','POST',{amount:target.quote.required,request_key:request,confirm:true});
+  const paid=Number(membership?.entry_amount??0);
+  notice.value='ورود شما به این مرحله ثبت شد.';
+  ack.value=false;
+  await load();
+  if(paid>0)gameFeedbackOnce('admission:'+target.id+':'+request,'participation','وارد مرحله شدید',
+   fa(paid)+' تومان مشارکت برای «'+target.title+'» ثبت شد.');
+ }catch(e){error.value=e.message;emit('auth-error',e);}
+ finally{busy.value=false;}
+}
 async function advanceDemo(){if(busy.value)return;if(project.value?.journey?.solo_demo&&!project.value.stages.length)return beginDemoIfNeeded(true);busy.value=true;error.value='';notice.value='';try{const r=await api('/demo-lab/advance','POST',{});notice.value=r.message;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 watch(()=>stage.value?.id,()=>{ack.value=false;key=requestKey();});
 const phaseKey=computed(()=>project.value&&stage.value?[project.value.id,stage.value.id,stage.value.status,project.value.journey?.council?.phase||''].join(':'):null);
 watch(phaseKey,(value,old)=>{if(!value||!old||value.split(':')[0]!==old.split(':')[0]||project.value?.journey?.paused)return;const s=stage.value,p=project.value,m=mission.value,phase=p.journey?.council?.phase;if(s.status==='awaiting_delivery'&&s.rules?.decision===false&&!p.stages.some(x=>x.position<s.position&&x.rules?.decision===false&&x.status==='completed')){gameFeedbackOnce('production:'+p.id+':'+s.id,'production','تبریک! وارد ساخت بازی شدیم','نتیجه انتخاب‌ها و سهم اثرگذاری خود را ببینید.',{projectId:p.id,action:'reports',decisions:p.journey?.decisions||[]});return;}if(['final_vote','runoff','completed'].includes(phase))return;gameFeedbackOnce('guide:'+value,'stage',m.title,m.you+' '+m.next);});
-watch(()=>[project.value?.id,project.value?.journey?.decisions],([id,decisions],[oldId,oldDecisions])=>{if(!id||id!==oldId||!decisions?.length)return;const known=new Set((oldDecisions||[]).map(d=>d.stage_id+':'+d.locked_at));for(const d of decisions){if(known.has(d.stage_id+':'+d.locked_at))continue;gameFeedbackOnce('result:'+d.stage_id+':'+(d.locked_at||d.winner_id),d.own_choice&&d.own_choice===d.winner?'win':'continue','نتیجه انتخاب این مرحله',d.winner,{decisions:[d]});}},{flush:'sync'});
+watch(()=>[project.value?.id,project.value?.journey?.decisions],([id,decisions],[oldId,oldDecisions])=>{
+ if(!id||id!==oldId||!decisions?.length)return;
+ const known=new Set((oldDecisions||[]).map(d=>d.stage_id+':'+d.locked_at));
+ for(const d of decisions){
+  const key=d.stage_id+':'+d.locked_at;
+  if(known.has(key))continue;
+  const finishedStage=project.value.stages.find(s=>s.id===d.stage_id);
+  const ownOption=finishedStage?.options?.find(option=>option.title===d.own_choice);
+  const rows=finishedStage?.result?decisionFeedbackRows(finishedStage,finishedStage.result,d.questions,ownOption?.id,d.own_weight):[];
+  const won=rows.length?rows.some(row=>row.own_won):d.own_choice&&d.own_choice===d.winner;
+  gameFeedbackOnce('result:'+d.stage_id+':'+(d.locked_at||d.winner_id),won?'win':'continue',
+   won?'انتخاب شما برنده شد':'نتیجه سطح مشخص شد','',{decisions:rows.length?rows:[d]});
+ }
+},{flush:'sync'});
 watch(()=>[project.value?.id,project.value?.journey?.released_at],([id,date],[oldId,oldDate])=>{if(id&&id===oldId&&date&&!oldDate)tab.value='mission';});
 let nextJourneyRefresh=0;
 function refreshJourneyClock(){
@@ -229,6 +258,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    </div>
    <div v-if="!finished||tab==='progress'" v-show="!started||tab==='progress'" class="game-view-content">
    <div v-if="finished" class="release-history-header"><button type="button" class="btn subtle" @click="tab='mission'"><ArrowRight :size="18"/> بازگشت به صفحه بازی</button><h2>سوابق و گزارش‌های مالی</h2></div>
+   <StageDecisionHistory v-if="finished" :stages="project.stages"/>
    <Playtest v-if="project.journey?.member_access&&started" :key="project.id" :project="project.id"/>
    <ProductionReports v-if="sections.reports" id="production-report-section" :force-open="reportRequest" :key="'reports-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('reports:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectClub v-if="!finished&&sections.club" :key="'club-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('club:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>

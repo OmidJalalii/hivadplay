@@ -253,6 +253,43 @@ test('active game has a focused mission and opens chat directly without council 
  await expect(page.locator('.stage-chat-body')).toHaveCount(0);await fit(page);expect(err).toEqual([]);
 });
 
+test('final stage decisions show winners and other options in the journey and finished game history',async({page})=>{
+ await mock(page,{verified:true});
+ await page.setViewportSize({width:390,height:844});
+ const stage={id:300,position:3,title:'انتخاب داستان',status:'voting',rules:{decision:true},
+  options:[{id:1,stage_question_id:9,title:'مسیر کوهستان'},{id:2,stage_question_id:9,title:'مسیر ساحلی'},
+   {id:3,stage_question_id:10,title:'بار میوه'},{id:4,stage_question_id:10,title:'بار چوب'}],
+  result:{locked_at:'2026-01-01T00:00:00Z',questions:[
+   {question_id:9,title:'مسیر بازی',winner_ids:[1]},
+   {question_id:10,title:'بار وانت',winner_ids:[3]},
+  ]}};
+ const project={id:102,title:'بازی نمونه دوم',roadmap:[],stages:[stage],journey:{member_access:true,demo:true}};
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[project]}}));
+ await page.route('**/api/v1/stages/300/council',route=>route.fulfill({json:{council:null}}));
+ await page.route('**/api/v1/stages/300/chat',route=>route.fulfill({json:{messages:[],can_write:false}}));
+ const history=page.getByRole('region',{name:'نتیجهٔ مراحل'});
+ await page.goto('/login#/stages?project=102');
+ await expect(page.locator('.journey-roadmap')).toBeVisible();
+ await expect(history).toHaveCount(0);
+
+ stage.status='awaiting_delivery';
+ await page.reload();
+ const questions=history.locator('.history-question');
+ for(const [index,winner,other] of [[0,'مسیر کوهستان','مسیر ساحلی'],[1,'بار میوه','بار چوب']]){
+  const question=questions.nth(index);
+  await expect(question.locator('.history-option')).toContainText(winner);
+  await expect(question.locator('.history-option .history-result-label')).toHaveText('برنده');
+  await expect(question.locator('.history-other-options')).toContainText(other);
+  await expect(question.locator('.history-other-options .history-result-label')).toHaveText('انتخاب نشد');
+ }
+ await fit(page);
+
+ stage.status='completed';
+ await page.reload();
+ await page.getByRole('button',{name:'سوابق و مالی',exact:true}).click();
+ await expect(history.getByText('بار چوب',{exact:true})).toBeVisible();
+});
+
 test('member vote is saved with one click and public support is not shown during sealed voting',async({page})=>{
  await mock(page,{verified:true});const err=errors(page);
  const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0,peers=2,finished=false;
@@ -411,6 +448,7 @@ test('participation uses slider, then skippable welcome before automatic solo se
  await slider.press('Home');await expect(slider).toHaveAttribute('aria-valuetext','۲٬۰۰۰٬۰۰۰ تومان');
  await page.locator('.invest-form input[type=checkbox]').check();await page.getByRole('button',{name:'تأیید مشارکت آزمایشی'}).click();
  const welcome=page.getByRole('dialog',{name:'مسیر خلق بازی'});await expect(welcome).toBeVisible();expect(begins).toBe(0);expect(amount).toBe(2000000);
+ await expect(welcome).toContainText('۲٬۰۰۰٬۰۰۰ تومان مشارکت ثبت‌شده');
  await welcome.getByRole('button',{name:'ادامه',exact:true}).click();await expect(welcome).toContainText('انتخاب داستان');
  await welcome.getByRole('button',{name:'رد کردن مرور مسیر'}).click();
  await expect(page).toHaveURL(/#\/stages\?project=101/);

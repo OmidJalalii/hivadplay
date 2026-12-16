@@ -11,7 +11,7 @@ import QuestionBallot from './QuestionBallot.vue';
 import {capitalUnavailable} from '../memberJourney';
 import OptionSupport from './OptionSupport.vue';
 import ContextHelp from './ContextHelp.vue';
-import {gameFeedback,gameFeedbackOnce} from '../gameFeedback';
+import {decisionFeedbackRows,gameFeedback,gameFeedbackOnce} from '../gameFeedback';
 const props=defineProps({stage:{type:Object,required:true},admin:Boolean,compact:Boolean,refreshToken:String});const emit=defineEmits(['updated','auth-error']);
 const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(100000),reason=ref('');let key=requestKey(),serial=0,timer;const pendingVote=ref(null),offset=ref(0);function setCouncil(value){const time=Date.parse(value?.server_now);offset.value=Number.isFinite(time)?time-Date.now():0;clock.value=Date.now()+offset.value;const previous=c.value;c.value=value;if(!props.admin&&value){if(previous)feedbackForChange(previous,value);else if(value.status==='completed'&&(value.result?.winner||value.result?.questions))revealResult(value);}}
 const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'رأی‌گیری متوقف شده'};
@@ -69,7 +69,13 @@ const rankedOptions=computed(()=>{
 const leadingOption=computed(()=>supportOpen.value&&supportTotal.value?rankedOptions.value[0]?.id:null);
 function supportPercent(id){return supportTotal.value>0?Math.round(100*Number(c.value?.public_support?.[id]||0)/supportTotal.value):0;}
 const publicPhases=['discussion1','capital1','discussion2','capital2','locked_discussion'];
-function revealResult(next){if(next.result.questions){const title=id=>props.stage.options.find(o=>Number(o.id)===Number(id))?.title||'—';const decisions=(next.questions||[]).map(q=>({stage_id:props.stage.id,title:q.title,winner:(q.result?.winner_ids||[]).map(title).join('، '),own_choice:(q.own_choices||[]).map(title).join('، ')||null,own_weight:q.own_choices?.length?Number(next.own_weight):null,scores:Object.entries(q.result?.scores||{}).map(([id,r])=>({title:title(id),score:Math.round(Number(r.score)*100)/100,votes:r.equal}))}));gameFeedbackOnce('result:'+props.stage.id+':'+next.result.locked_at,'continue','نتیجه سؤال‌های سطح مشخص شد','انتخاب‌های نهایی را ببینید.',{decisions});return;}const won=next.own_vote&&Number(next.own_vote)===Number(next.result.winner);const label=props.stage.options.find(o=>Number(o.id)===Number(next.result.winner))?.title||'نتیجه ثبت شد';const title=id=>props.stage.options.find(o=>Number(o.id)===Number(id))?.title||'—';gameFeedbackOnce('result:'+props.stage.id+':'+(next.result.locked_at||next.result.winner),won?'win':'continue',won?'تبریک! انتخاب شما برنده شد!':next.own_vote?'این بار گزینه دیگری انتخاب شد':'نتیجه مرحله مشخص شد',label,{decisions:[{stage_id:props.stage.id,title:props.stage.title,winner:label,own_choice:next.own_vote?title(next.own_vote):null,own_weight:next.own_vote?Number(next.own_weight):null,scores:Object.entries(next.result.scores||{}).map(([id,r])=>({title:title(id),score:Math.round(Number(r.score)*100)/100,votes:r.equal}))}]});}
+function revealResult(next){
+ const decisions=decisionFeedbackRows(props.stage,next.result,next.questions,next.own_vote,next.own_weight);
+ if(!decisions.length)return;
+ const won=decisions.some(decision=>decision.own_won);
+ gameFeedbackOnce('result:'+props.stage.id+':'+(next.result.locked_at||next.result.winner),won?'win':'continue',
+  won?'انتخاب شما برنده شد':'نتیجه سطح مشخص شد','',{decisions});
+}
 function feedbackForChange(old,next){
  if(next.paused)return;
  if((next.result?.winner||next.result?.questions)&&next.status==='completed'&&old.status!=='completed'){
@@ -110,15 +116,19 @@ async function selectOption(id){if(!canVote.value||busy.value||c.value?.own_vote
 async function capital(){
  if(!canCapital.value||busy.value)return;
  capitalError.value='';capitalNotice.value='';
- const previousWeight=Number(c.value?.own_weight||0);
+ const previousWeight=Number(c.value?.own_weight||0),previousRank=c.value?.own_influence_rank;
+ const receiptKey=key;
  const result=await action('capital',{amount:amount.value,request_key:key,confirm:true});
  if(!result){await load();return;}
  const receipt=result.capital_receipt;
  if(!receipt){capitalError.value='نتیجهٔ ثبت دریافت نشد. دوباره تلاش کنید.';return;}
  key=requestKey();amount.value=Math.min(100000,capitalRemaining.value);
  if(receipt.accepted===null){capitalNotice.value='درخواست قبلی شما هنوز در انتظار تسویه است.';return;}
+ if(!(receipt.accepted>0)){capitalNotice.value='افزایش مشارکتی ثبت نشد.';return;}
  capitalNotice.value=fa(receipt.accepted)+' تومان به مشارکت شما اضافه شد.';
- gameFeedback('saved','افزایش مشارکت اعمال شد',capitalNotice.value,{weight:Number(c.value?.own_weight||0),previousWeight});
+ gameFeedbackOnce('participation:'+props.stage.id+':'+receiptKey,'participation','مشارکت شما بیشتر شد',capitalNotice.value,{
+  weight:Number(c.value?.own_weight||0),previousWeight,rank:c.value?.own_influence_rank,previousRank,seatCount:c.value?.seat_count,
+ });
 }
 watch(()=>props.stage.id,()=>{capitalError.value=capitalNotice.value='';c.value=null;loaded.value=false;choice.value=null;error.value='';reason.value='';key=requestKey();load();},{immediate:true});
 watch(()=>props.refreshToken,()=>load());
@@ -150,6 +160,11 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
    </form>
   </section>
   <CouncilTimeline :council="c" :now="clock" :can-vote="canVote" :admin="admin" :first-stage="Number(stage.position)===3" :choice-title="stage.options.find(o=>o.id===c.own_vote)?.title"/>
+  <div v-if="!admin&&c.own_influence_rank" class="council-influence">
+   <Trophy :size="17" aria-hidden="true"/>
+   <span>رتبهٔ اثرگذاری در شورا <strong>{{fa(c.own_influence_rank)}} از {{fa(c.seat_count)}}</strong></span>
+   <small>وزن رأی {{fa(Math.round(c.own_weight*100)/100)}} از ۱۰۰</small>
+  </div>
   <details v-if="!admin&&round&&active||capitalError||capitalNotice" class="council-capital capital-quick" open>
    <summary><Wallet :size="18"/><span>افزایش مشارکت</span></summary>
    <div class="capital-metrics">

@@ -292,3 +292,8 @@ label.toggle-row{min-height:44px;align-items:center;gap:12px;cursor:pointer}labe
 .social-chat .chat-message.chat-continuation{margin-block-start:-7px}
 
 .social-chat button.social-avatar{padding:0;cursor:pointer}.social-chat button.social-avatar:hover,.social-chat button.social-avatar:focus-visible{outline:2px solid #efd28b;outline-offset:2px}
+.gf-result-row .gf-winner{color:#b9e8c7;font-weight:700}
+.pw-slide>strong{display:block;margin-top:10px;color:#f2d38a;font-size:clamp(16px,4vw,24px)}
+.council-influence{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 11px;border:1px solid #e8c46f38;border-radius:10px;background:#e8c46f0d;color:#efd28a;font-size:.83rem}
+.council-influence strong{margin-inline-start:4px}
+.council-influence small{margin-inline-start:auto;color:#d1d3dd}

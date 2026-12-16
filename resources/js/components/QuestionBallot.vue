@@ -72,7 +72,7 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
   <article v-for="o in options" :key="o.id" class="question-option" :class="{chosen:selected.includes(o.id),'council-leading-option':leadingOption===o.id,winner:completed&&q.result?.winner_ids?.includes(o.id)}">
    <div v-if="leadingOption===o.id" class="council-leader-mark" :aria-label="completed?'گزینهٔ برنده':'رتبهٔ اول'"><Crown :size="20"/></div>
    <details>
-    <summary class="question-option-heading"><b>{{o.title}}</b><small v-if="completed&&q.result?.winner_ids?.includes(o.id)"><Trophy :size="16"/> برنده</small><ChevronDown :size="16" aria-hidden="true"/></summary>
+    <summary class="question-option-heading"><b>{{o.title}}</b><small v-if="completed&&q.result?.winner_ids?.length"><template v-if="q.result.winner_ids.includes(o.id)"><Trophy :size="16"/> برنده</template><template v-else>انتخاب نشد</template></small><ChevronDown :size="16" aria-hidden="true"/></summary>
     <div class="question-option-details">
      <img data-image-zoom tabindex="0" role="button" v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy">
      <OptionMedia :option="o" :stage-id="stage.id"/>

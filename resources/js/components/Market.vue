@@ -53,7 +53,7 @@ function tick(){
   load();
  }
 }
-async function invest(){if(busy.value||!validAmount.value||!confirm.value)return;busy.value=true;error.value='';const p=game.value;try{await api('/market/projects/'+p.id+'/invest','POST',{amount:amount.value,request_key:attemptKey,terms_version:p.terms_version,confirm:true});confirm.value=false;welcome.value={id:p.id,title:p.title,roadmap:p.roadmap||[],solo:!!p.solo_demo};}catch(e){error.value=e.message;await load();emit('auth-error',e);}finally{busy.value=false;}}
+async function invest(){if(busy.value||!validAmount.value||!confirm.value)return;busy.value=true;error.value='';const p=game.value;try{const receipt=await api('/market/projects/'+p.id+'/invest','POST',{amount:amount.value,request_key:attemptKey,terms_version:p.terms_version,confirm:true});confirm.value=false;welcome.value={id:p.id,title:p.title,amount:receipt.investment?.amount,roadmap:p.roadmap||[],solo:!!p.solo_demo};}catch(e){error.value=e.message;await load();emit('auth-error',e);}finally{busy.value=false;}}
 function finishWelcome(){const id=welcome.value?.id;if(!id)return;welcome.value=null;window.location.hash='#/stages?project='+id;}
 onMounted(()=>{load();timer=setInterval(tick,1000);window.addEventListener('focus',tick);});
 onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('focus',tick);loadId++;});
