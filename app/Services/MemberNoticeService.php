@@ -40,8 +40,8 @@ class MemberNoticeService {
    if($end->gt(now())&&$end->lte(now()->addHours(12)))$rows[]=$this->notice($uid,$key,'reminder','مهلت رأی‌گیری نزدیک است',$c->game.'؛ هنوز در این دور رأی نداده‌اید. افزایش سرمایه لازم نیست.',$link,now(),$end);
   }
   if($p['reports']){
-   $reports=DB::table('project_weekly_reports as r')->joinSub(clone $positions,'own',fn($j)=>$j->on('own.game_project_id','=','r.game_project_id'))->join('game_projects as g','g.id','=','r.game_project_id')->where('r.state','published')->where('r.published_at','>=',$cutoff)->whereColumn('r.published_at','>=','own.joined_at')->orderByDesc('r.published_at')->limit(50)->get(['r.id','r.game_project_id','r.published_at','r.revision','g.title as game']);
-   foreach($reports as $r)$rows[]=$this->notice($uid,'report:'.$r->id,'report',$r->revision>1?'گزارش اصلاحی منتشر شد':'گزارش هفتگی منتشر شد',$r->game.'؛ دفترچه ساخت بازی به‌روز شد.','#/stages?project='.$r->game_project_id,$r->published_at);
+   $reports=DB::table('project_weekly_reports as r')->joinSub(clone $positions,'own',fn($j)=>$j->on('own.game_project_id','=','r.game_project_id'))->join('game_projects as g','g.id','=','r.game_project_id')->where('r.state','published')->where('r.published_at','>=',$cutoff)->whereColumn('r.published_at','>=','own.joined_at')->orderByDesc('r.published_at')->limit(50)->get(['r.id','r.game_project_id','r.published_at','r.revision','r.is_update','g.title as game']);
+   foreach($reports as $r)$rows[]=$this->notice($uid,'report:'.$r->id,'report',$r->is_update?'گزارش ساخت منتشر شد':($r->revision>1?'گزارش اصلاحی منتشر شد':'گزارش هفتگی منتشر شد'),$r->game.'؛ دفترچه ساخت بازی به‌روز شد.','#/stages?project='.$r->game_project_id,$r->published_at);
   }
   return $rows?DB::table('member_notices')->insertOrIgnore($rows):0;
  }

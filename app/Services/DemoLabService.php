@@ -51,7 +51,7 @@ final class DemoLabService {
    $id=$finance->draft($admin,$p->id,['kind'=>'expense','category'=>'production','amount'=>250000,'occurred_on'=>$week,'reference'=>'solo-stage-'.$s->position,'description'=>'هزینه ساخت فرضی برای تست سطح '.$s->position,'request_key'=>(string)Str::uuid()]);
    $finance->review($admin,$p->id,$id,'post','ثبت آزمایشی');
   }
-  $latest=DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('week_start',$week)->orderByDesc('revision')->first();
+  $latest=DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('week_start',$week)->where('is_update',false)->orderByDesc('revision')->first();
   if($latest&&$latest->state==='draft')return;
   $id=$reports->save($admin,$p->id,null,['week_start'=>$week,'progress'=>(int)min(100,20*($s->position-2)),'completed_work'=>'گزارش فرضی: مرحله '.$s->title.' تکمیل شد.','blockers'=>'این گزارش فقط برای آزمایش است.','next_plan'=>'پیگیری مرحله بعد در نقشه راه.','downloads'=>0,'sales_units'=>0,'metrics_source'=>'داده شبیه‌سازی‌شده','revision_reason'=>$latest?'نمایش نتیجه مرحله جدید':null]);
   $reports->publish($admin,$p->id,$id);
@@ -66,7 +66,7 @@ final class DemoLabService {
   $reports=app(ProductionReportService::class);$finance=app(ProjectFinanceService::class);$last=$reports->lastCompleteWeek();
   foreach([[2,340,280,24,1200000],[1,780,650,51,2550000],[0,1260,1080,84,4200000]] as [$offset,$downloads,$installs,$sales,$revenue]){
    $week=$last->copy()->subWeeks($offset)->toDateString();
-   $latest=DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('week_start',$week)->orderByDesc('revision')->first();
+   $latest=DB::table('project_weekly_reports')->where('game_project_id',$p->id)->where('week_start',$week)->where('is_update',false)->orderByDesc('revision')->first();
    // Never revise manually entered reports or pending drafts.
    if($latest&&($latest->state!=='published'||$latest->metrics_source!=='داده شبیه‌سازی‌شده'))continue;
    $ref='solo-release-revenue-'.$week;

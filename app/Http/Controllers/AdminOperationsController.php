@@ -16,7 +16,7 @@ class AdminOperationsController {
   $pending=DB::table('academy_attempts as a')->join('users as u','u.id','=','a.user_id')->where('a.status','pending')->where('u.active',true)->where('u.role','member');
   $financial=DB::table('project_finance_entries as e')->join('game_projects as p','p.id','=','e.game_project_id')->where('e.state','draft');
   $exits=DB::table('project_exit_requests as e')->join('game_projects as p','p.id','=','e.game_project_id')->whereIn('e.state',['submitted','under_review']);
-  $reports=DB::table('project_weekly_reports as e')->join('game_projects as p','p.id','=','e.game_project_id')->where('e.state','draft')->where('e.week_end','<',now()->toDateString());
+  $reports=DB::table('project_weekly_reports as e')->join('game_projects as p','p.id','=','e.game_project_id')->where('e.state','draft')->where(fn($q)=>$q->where('e.is_update',true)->orWhere('e.week_end','<',now()->toDateString()));
   $chat=DB::table('stage_message_reports')->whereNull('resolved_at');
   $stageTasks=[];$stageCount=0;$blockedCount=0;$blocked=[];
   $stages=DB::table('project_stages as s')->join('game_projects as p','p.id','=','s.game_project_id')->leftJoin('stage_councils as c','c.project_stage_id','=','s.id')->whereIn('s.status',['admission','awaiting_vote','voting','awaiting_delivery','blocked'])->select('s.id','s.game_project_id','s.title','s.status as stage_status','s.gate_close_at','p.title as project_title','p.paused','c.id as council_id','c.project_stage_id','c.flow_mode','c.status','c.starts_at','c.ends_at','c.runoff_ends_at','c.settled_rounds','c.window_overrides')->orderBy('s.id')->cursor();
@@ -42,7 +42,7 @@ class AdminOperationsController {
    $this->task('stages','اقدامات مرحله و شورا',$stageCount,'admin-stages','موعد رسیده یا آماده تصمیم مدیر؛ اجرای خودکار ندارد.',$stageTasks),
    $this->task('blocked','مراحل مسدود',$blockedCount,'admin-stages','نیازمند بررسی علت؛ بدون دور زدن حد نصاب.',$blocked),
    $this->task('finance','اسناد مالی در انتظار',(clone $financial)->count(),'finance','پیش‌نویس‌های قطعی‌نشده',$preview($financial)),
-   $this->task('reports','گزارش آماده بررسی',(clone $reports)->count(),'production','پیش‌نویس هفته‌های پایان‌یافته',$preview($reports)),
+   $this->task('reports','گزارش آماده بررسی',(clone $reports)->count(),'production','پیش‌نویس‌های ساخت و گزارش هفته‌های پایان‌یافته',$preview($reports)),
    $this->task('missing','هفته‌های بدون گزارش',$missing,'production','تعداد هفته-بازی، نه تعداد پروژه. ممکن است پیش‌نویس همان هفته موجود باشد.',$missingItems),
    $this->task('exits','درخواست خروج باز',(clone $exits)->count(),'finance','صرفاً بررسی؛ پرداخت و بازخرید فعال نیست.',$preview($exits)),
    $this->task('chat','گزارش تخلف باز',$chat->count(),'admin-chat','تعداد گزارش‌ها، نه تعداد پیام‌های گزارش‌شده.')

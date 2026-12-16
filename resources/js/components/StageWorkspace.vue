@@ -180,6 +180,7 @@ onMounted(()=>{load();timer=setInterval(refreshTimedStage,1000);});onBeforeUnmou
   <p>{{project.paused?'بازی در حالت توقف موقت است.':executionGuide[stage.status]?.[1]}}</p>
   <small v-if="nextLevel&&stage.status!=='completed'">سطح بعدی · {{nextLevel.title}}</small>
   <div class="inline-actions">
+   <a class="btn subtle" :href="'#/admin-game?project='+project.id+'&tool=production'">گزارش‌های ساخت و انتشار</a>
    <button v-if="stage.status==='preparation'&&stage.rules.decision" type="button" class="btn subtle" @click="emit('open-level',stage.position,'content')">بررسی سؤال‌ها و گزینه‌ها</button>
    <button v-if="stage.status==='completed'&&nextLevel" type="button" class="btn primary" @click="emit('open-level',nextLevel.position)">رفتن به {{nextLevel.title}} <ArrowLeft :size="17"/></button>
    <button v-else-if="stage.status==='scheduled'&&currentLevel" type="button" class="btn subtle" @click="emit('open-level',currentLevel.position)">مشاهدهٔ سطح جاری <ArrowLeft :size="17"/></button>

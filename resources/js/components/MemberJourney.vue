@@ -233,7 +233,7 @@ onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=
    <ProductionReports v-if="sections.reports" id="production-report-section" :force-open="reportRequest" :key="'reports-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('reports:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectClub v-if="!finished&&sections.club" :key="'club-'+project.id" :project="project" :auto-open="(!started||tab==='progress')&&sections.auto?.startsWith('club:')?sections.auto:null" @auth-error="e=>emit('auth-error',e)"/>
    <ProjectFinance :key="'finance-'+project.id" :project="project" @auth-error="e=>emit('auth-error',e)"/>
-   <section v-if="!finished&&(!sections.reports||!sections.club)" class="jr-unlocks" aria-label="بخش‌هایی که بعداً باز می‌شوند"><span v-if="!sections.reports"><LockKeyhole :size="15"/> دفترچه ساخت بازی پس از انتشار اولین گزارش یا رسیدن موعد گزارش هفتگی باز می‌شود.</span><span v-if="!sections.club"><LockKeyhole :size="15"/> دستاوردهای این بازی پس از پایان اولین مرحله ساخت باز می‌شوند.</span></section>
+   <section v-if="!finished&&(!sections.reports||!sections.club)" class="jr-unlocks" aria-label="بخش‌هایی که بعداً باز می‌شوند"><span v-if="!sections.reports"><LockKeyhole :size="15"/> دفترچه ساخت بازی پس از انتشار اولین گزارش در دسترس است.</span><span v-if="!sections.club"><LockKeyhole :size="15"/> دستاوردهای این بازی پس از پایان اولین مرحله ساخت باز می‌شوند.</span></section>
    </div>
    <StageOptionPresentation v-if="presentation" :key="presentation.key" :stage="presentation.stage" :options="presentation.options" :game-title="presentation.gameTitle" @finish="closePresentation"/>
   </template>

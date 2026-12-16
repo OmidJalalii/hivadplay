@@ -9,7 +9,7 @@
 </head>
 <body class="landing">
 <a class="lp-skip" href="#main">رفتن به محتوا</a>
-<header class="lp-header"><div class="lp-container lp-nav"><a href="/" class="lp-brand"><img src="/hivad-mark.png" alt="" width="42" height="42"><div><b dir="ltr">HIVAD<span> PLAY</span></b><small>جامعه سازندگان بازی</small></div></a><nav aria-label="منوی معرفی"><a href="#journey">مزیت‌های مشارکت</a><a href="#worlds">دنیای بازی‌ها</a><a href="#interest">مشاوره رایگان</a></nav><a href="/login" class="lp-button lp-outline">ورود اعضا <span aria-hidden="true">↖</span></a></div></header>
+<header class="lp-header"><div class="lp-container lp-nav"><a href="/" class="lp-brand"><img src="/hivad-mark.png" alt="" width="42" height="42"><div><b dir="ltr">HIVAD<span> PLAY</span></b><small>جامعه سازندگان بازی</small></div></a><nav aria-label="منوی معرفی"><a href="#journey">مزیت‌های مشارکت</a><a href="{{ route('games.index') }}">بازی‌های منتشرشده</a><a href="#worlds">دنیای بازی‌ها</a><a href="#interest">مشاوره رایگان</a></nav><a href="/login" class="lp-button lp-outline">ورود اعضا <span aria-hidden="true">↖</span></a></div></header>
 <main id="main">
 <section class="lp-container lp-hero">
 <div class="lp-hero-copy">

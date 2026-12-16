@@ -22,6 +22,9 @@ use App\Http\Controllers\InterestLeadController;
 use App\Http\Controllers\DemoLabController;
 use Illuminate\Support\Facades\Route;
 Route::view('/','landing');Route::view('/login','app');
+Route::get('/games',[GameReleaseController::class,'publicIndex'])->name('games.index');
+Route::get('/games/{project}',[GameReleaseController::class,'publicPage'])->whereNumber('project')->name('games.release');
+Route::get('/games/{project}/media/{media}',[GameReleaseController::class,'publicMedia'])->whereNumber('project')->whereUuid('media')->name('games.release.media');
 Route::prefix('api/v1')->group(function(){
     Route::post('/public/interest',[InterestLeadController::class,'submit'])->middleware('throttle:6,1');
     Route::get('/config',fn(OtpSender $s)=>response()->json(['demo'=>$s->demo(),'csrf_token'=>csrf_token()]));

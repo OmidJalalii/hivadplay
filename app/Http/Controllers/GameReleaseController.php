@@ -45,7 +45,7 @@ class GameReleaseController {
  private function writable(Request $r,ProductionReportService $reports,MarketService $market):void{$reports->requireStaff($r->user());abort_unless($market->demo(),403);}
  public function staff(Request $r,int $project,ProductionReportService $reports,MarketService $market){
   $reports->requireStaff($r->user());$p=GameProject::findOrFail($project);
-  return response()->json(['draft'=>$this->data($p,$p->release_draft??$p->release_profile),'released_at'=>$p->released_at?->toIso8601String(),'ready'=>$this->ready($p),'can_publish'=>$r->user()->isAdmin(),'demo'=>$market->demo()]);
+  return response()->json(['draft'=>$this->data($p,$p->release_draft??$p->release_profile),'released_at'=>$p->released_at?->toIso8601String(),'public_url'=>$p->public_released_at?route('games.release',$p):null,'ready'=>$this->ready($p),'can_publish'=>$r->user()->isAdmin(),'demo'=>$market->demo()]);
  }
  public function save(Request $r,int $project,ProductionReportService $reports,MarketService $market,ProjectFinanceService $finance){
   $this->writable($r,$reports,$market);
@@ -100,7 +100,7 @@ class GameReleaseController {
  }
  public function publish(Request $r,int $project,ProductionReportService $reports,MarketService $market,ProjectFinanceService $finance){
   $this->writable($r,$reports,$market);abort_unless($r->user()->isAdmin(),403);
-  $obsolete=$finance->locked($project,function($p)use($r){if(!$this->ready($p))$this->fail('همه مراحل باید تکمیل شده باشند.');$draft=$p->release_draft;if(!$draft||empty($draft['links'])||empty($draft['title']))$this->fail('مشخصات و لینک بازی لازم است.');$old=collect($p->release_profile['media']??[]);$ids=collect($draft['media']??[])->pluck('id');$p->update(['release_profile'=>$draft,'released_at'=>$p->released_at??now()]);$this->audit($r,$p,'published');return $old->reject(fn($m)=>$ids->contains($m['id']))->pluck('path')->filter()->all();});
+  $obsolete=$finance->locked($project,function($p)use($r){if(!$this->ready($p))$this->fail('همه مراحل باید تکمیل شده باشند.');$draft=$p->release_draft;if(!$draft||empty($draft['links'])||empty($draft['title']))$this->fail('مشخصات و لینک بازی لازم است.');$old=collect($p->release_profile['media']??[]);$ids=collect($draft['media']??[])->pluck('id');$p->update(['release_profile'=>$draft,'released_at'=>$p->released_at??now(),'public_released_at'=>$p->public_released_at??now()]);$this->audit($r,$p,'published');return $old->reject(fn($m)=>$ids->contains($m['id']))->pluck('path')->filter()->all();});
   if($obsolete)Storage::disk('local')->delete($obsolete);return response()->json(['ok'=>true]);
  }
  public function media(Request $r,int $project,string $media,ProductionReportService $reports,ProjectFinanceService $finance){
@@ -111,12 +111,32 @@ class GameReleaseController {
   $file=Storage::disk('local')->path($m['path']);
   return response()->file($file,['Content-Type'=>$m['mime'],'Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff']);
  }
+ public function publicIndex(){
+  $games=GameProject::query()->whereNotNull('public_released_at')->whereNotNull('release_profile')
+   ->orderByDesc('public_released_at')->orderByDesc('id')->paginate(24);
+  return view('released-game',['games'=>$games]);
+ }
+ public function publicPage(int $project){
+  $p=$this->publicRelease($project);
+  return view('released-game',['profile'=>$p->release_profile,'project'=>$p]);
+ }
+ public function publicMedia(int $project,string $media){
+  $p=$this->publicRelease($project);
+  $item=collect($p->release_profile['media']??[])->firstWhere('id',$media);
+  abort_unless(!empty($item['path'])&&Storage::disk('local')->exists($item['path']),404);
+  return response()->file(Storage::disk('local')->path($item['path']),['Content-Type'=>$item['mime'],'Cache-Control'=>'no-store','X-Content-Type-Options'=>'nosniff']);
+ }
+ private function publicRelease(int $project):GameProject{
+  $p=GameProject::query()->whereNotNull('public_released_at')->findOrFail($project);
+  abort_unless($p->release_profile,404);
+  return $p;
+ }
  public function member(Request $r,int $project,ProjectFinanceService $finance,ProductionReportService $reports){
   $p=GameProject::findOrFail($project);$finance->requireOwner($r->user(),$p);
   $released=$p->released_at&&$p->release_profile;
   if(!$released)return response()->json(['released'=>false,'ready'=>$this->ready($p)]);
   $start=$p->released_at->copy()->startOfWeek(Carbon::SATURDAY)->toDateString();
-  $q=DB::table('project_weekly_reports as r')->where('r.game_project_id',$p->id)->where('r.state','published')->where('r.week_start','>=',$start)->whereNotExists(fn($sub)=>$sub->selectRaw('1')->from('project_weekly_reports as newer')->whereColumn('newer.game_project_id','r.game_project_id')->whereColumn('newer.week_start','r.week_start')->where('newer.state','published')->whereColumn('newer.revision','>','r.revision'));
+  $q=DB::table('project_weekly_reports as r')->where('r.game_project_id',$p->id)->where('r.state','published')->where('r.is_update',false)->where('r.week_start','>=',$start)->whereNotExists(fn($sub)=>$sub->selectRaw('1')->from('project_weekly_reports as newer')->whereColumn('newer.game_project_id','r.game_project_id')->whereColumn('newer.week_start','r.week_start')->where('newer.state','published')->where('newer.is_update',false)->whereColumn('newer.revision','>','r.revision'));
   $rows=$q->orderBy('r.week_start')->get(['r.week_start','r.week_end','r.downloads','r.installs','r.sales_units','r.metrics_source','r.snapshot']);
   $series=$rows->map(function($row){$s=json_decode($row->snapshot??'{}',true)?:[];return ['week'=>$row->week_start,'week_end'=>$row->week_end,'downloads'=>(int)$row->downloads,'installs'=>$row->installs===null?null:(int)$row->installs,'sales'=>(int)$row->sales_units,'source'=>$row->metrics_source,'revenue'=>$s['revenue']??null,'expense'=>$s['expense']??null];});
   $f=$finance->ownerSummary($r->user(),$p);$known=$series->whereNotNull('installs')->count();

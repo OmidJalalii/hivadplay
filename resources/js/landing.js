@@ -44,15 +44,15 @@ for (const world of worlds) {
 }
 const art = document.querySelector('.lp-hero-art');
 const motion = matchMedia('(prefers-reduced-motion: no-preference) and (pointer:fine)');
-art.onpointermove = e => {
+if(art)art.onpointermove = e => {
  if (!motion.matches) return;
  const box = art.getBoundingClientRect();
  art.style.setProperty('--drift', ((e.clientX-box.left)/box.width-.5)*18+'px');
 };
-art.onpointerleave = () => art.style.removeProperty('--drift');
+if(art)art.onpointerleave = () => art.style.removeProperty('--drift');
 
 const islands = [...document.querySelectorAll('.islands button')];
-const chapters = document.querySelector('#checkpoint [aria-live]').children;
+const chapters = document.querySelector('#checkpoint [aria-live]')?.children;
 const advance = document.querySelector('#checkpoint button');
 let currentIsland = 0;
 function visit(index) {
@@ -64,7 +64,7 @@ function visit(index) {
  advance.textContent = index === islands.length-1 ? 'انتخاب مسیر ←' : 'گام بعدی ←';
 }
 islands.forEach((button, i) => button.onclick = () => visit(i));
-advance.onclick = () => {
+if(advance)advance.onclick = () => {
  if (currentIsland < islands.length-1) visit(currentIsland+1);
  else location.hash = 'membership';
 };
