@@ -25,6 +25,11 @@ const tieOptions=computed(()=>q.value?.result?.tie_ids?.join(',')||'');
 watch([()=>q.value?.id,tieMode,tieOptions],()=>{draft.value=[];reason.value='';});
 const editable=computed(()=>tieMode.value||(!props.admin&&props.canVote&&q.value?.can_answer));
 const selected=computed(()=>tieMode.value?draft.value:q.value?.own_choices||[]);
+const previousTitles=computed(()=>{
+ if(props.admin||completed.value||selected.value.length)return [];
+ const titles=new Map(props.stage.options.map(option=>[option.id,option.title]));
+ return (q.value?.previous_choices||[]).map(id=>titles.get(id)).filter(Boolean);
+});
 function toggle(id){
  if(!editable.value||props.busy)return;
  const current=selected.value;
@@ -56,6 +61,10 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
  <small>{{fa(q.max_choices)}} انتخاب مجاز · {{fa(q.winner_count)}} برنده <template v-if="!q.vote_public&&!completed"> · <LockKeyhole :size="13"/> نتیجه فعلاً مخفی است</template></small>
  <p v-if="tieMode" class="hint">برای رفع تساوی، {{fa(limit)}} گزینه از میان گزینه‌های مساوی انتخاب کنید و دلیل را ثبت کنید.</p>
  <p v-else-if="council.phase==='runoff'&&!q.can_answer" class="hint">این سؤال به دور دوم نیاز ندارد.</p>
+ <p v-if="previousTitles.length" class="hint">
+  <strong>انتخاب نوبت قبلی شما</strong> {{previousTitles.join('، ')}}
+  <template v-if="editable"> · برای این نوبت می‌توانید همان گزینه یا گزینهٔ دیگری را انتخاب کنید.</template>
+ </p>
  <p v-if="!completed" class="hint">اگر رأی کافی ثبت نشود، نتیجه با رأی‌های همین نوبت تعیین می‌شود. جای خالی با پیش‌فرض‌ها و سپس به ترتیب ثبت گزینه‌های تأییدشده پر می‌شود.<template v-if="defaultTitles.length"> پیش‌فرض: {{defaultTitles.join('، ')}}</template></p>
  <p v-if="completed&&fallbackReasons[q.result?.fallback_reason]" class="academy-success">{{fallbackReasons[q.result.fallback_reason]}}</p>
  <TransitionGroup name="question-rank" tag="div" class="question-options">

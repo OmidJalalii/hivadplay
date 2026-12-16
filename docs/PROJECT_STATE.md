@@ -457,3 +457,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - بازی‌های من → مأموریت من: approved options are visible directly during admission and pending council start. The card explains when voting opens. Entry conditions remain expandable.
 
 - Admission option previews use individual cards with a compact vote status, readable descriptions, and wrapping cost and duration labels. Verified with `npm run build` and `git diff --check`.
+
+- بازی‌های من → مأموریت من → رأی‌گیری: vote confirmation uses a checkmark and tells members they can edit before the deadline. The question ballot shows the member's latest earlier choice when there is no vote in the current round. Each round retains its own tally and visibility. Verified with `npm run build` and `git diff --check`. PHP and browser execution were unavailable.

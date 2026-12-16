@@ -126,13 +126,21 @@ final class QuestionCouncil {
  }
  public static function view($c,ProjectStage $s,User $u,string $phase,bool $public,array $stakes,int $round):array{
   $prior=self::prior($c);$completed=$c->status==='completed';
-  return self::questions($s)->get()->map(function($q)use($c,$s,$u,$phase,$public,$stakes,$round,$prior,$completed){
+  // Custom turns use rounds 3 and up, followed by the final (1) and runoff (2).
+  $order=fn(int $number):int=>match($number){1=>PHP_INT_MAX-1,2=>PHP_INT_MAX,default=>$number};
+  $ownBallots=DB::table('question_ballots')->where('council_id',$c->id)->where('user_id',$u->id)
+   ->get(['stage_question_id','round','option_ids'])->groupBy('stage_question_id');
+  return self::questions($s)->get()->map(function($q)use($c,$s,$phase,$public,$stakes,$round,$prior,$completed,$ownBallots,$order){
    $qid=(int)$q->id;$row=$prior[$qid]??[];$r=$completed||$phase==='tie_break'||$c->status==='blocked'?(int)($row['round']??1):$round;
    if($round===2&&in_array($phase,['runoff','runoff_due'],true)&&empty($row['runoff_ids']))$r=1;
    $allowed=self::allowed($c,$s,$qid,$r);if($completed||$phase==='tie_break'||$c->status==='blocked')$allowed=self::optionIds($s,$qid);
    $visible=$public&&$q->visibility==='public';$scores=[];$rank=[];
    if($visible&&($phase!=='runoff'||!empty($row['runoff_ids'])))foreach(self::tally($c,$s,$qid,$r,$stakes)['scores'] as $oid=>$score){$rank[]=(int)$oid;$scores[$oid]=round($score['score']/5)*5;}
-   return array_replace((array)$q,['default_option_ids'=>self::decode($q->default_option_ids??null)])+['own_choices'=>self::ballot($c,$qid,$u->id,$r),'allowed_ids'=>$allowed,'public_support'=>$scores,'rank_order'=>$rank,'vote_public'=>$visible,'can_answer'=>$phase!=='runoff'||!empty($row['runoff_ids']),'result'=>in_array($c->status,['completed','blocked','tie_break'],true)?$row:null];
+   $ballots=$ownBallots->get($qid,collect());
+   $own=self::decode($ballots->firstWhere('round',$r)?->option_ids);
+   $previous=$completed?null:$ballots->filter(fn($ballot)=>$order((int)$ballot->round)<$order($r))
+    ->sortByDesc(fn($ballot)=>$order((int)$ballot->round))->first();
+   return array_replace((array)$q,['default_option_ids'=>self::decode($q->default_option_ids??null)])+['own_choices'=>$own,'previous_choices'=>self::decode($previous?->option_ids),'allowed_ids'=>$allowed,'public_support'=>$scores,'rank_order'=>$rank,'vote_public'=>$visible,'can_answer'=>$phase!=='runoff'||!empty($row['runoff_ids']),'result'=>in_array($c->status,['completed','blocked','tie_break'],true)?$row:null];
   })->values()->all();
  }
  public static function answered($c,ProjectStage $s,int $uid,int $round):bool{
