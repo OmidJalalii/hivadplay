@@ -62,6 +62,31 @@ class PhaseFiveTest extends TestCase {
   $this->actingAs($u)->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2600000);
  }
 
+ public function test_named_public_support_remains_visible_in_discussion_but_not_secret_voting():void{
+  [$admin,$project,$stage,$users,$options]=$this->setupCouncil();
+  $stage->update(['rules'=>array_merge($stage->rules,[
+   'flexible_flow'=>true,'decision_steps'=>[
+    ['kind'=>'vote','title'=>'رأی اولیه','hours'=>1,'vote_open'=>true,'visibility'=>'public'],
+    ['kind'=>'discussion','title'=>'گفتگو','hours'=>1,'chat_open'=>true,'vote_open'=>false],
+    ['kind'=>'vote','title'=>'رأی نهایی','hours'=>1,'vote_open'=>true,'visibility'=>'secret'],
+   ],
+  ])]);
+  $path='/api/v1/stages/'.$stage->id.'/council';
+  $voter=$users[0];
+  $this->postAs($voter,$stage,'vote',['option_id'=>$options[0],'phase'=>'step1'])->assertOk()
+   ->assertJsonPath('council.public_voters.'.$options[0].'.0.name',$voter->name);
+  $this->postAs($admin,$stage,'advance',['phase'=>'step1'])->assertOk();
+  $this->actingAs($users[1])->getJson($path)->assertOk()->assertJsonPath('council.phase','step2')
+   ->assertJsonPath('council.support_from_previous',true)
+   ->assertJsonPath('council.public_voters.'.$options[0].'.0.name',$voter->name);
+  $this->postAs($admin,$stage,'advance',['phase'=>'step2'])->assertOk();
+  $this->postAs($voter,$stage,'vote',['option_id'=>$options[1],'phase'=>'final_vote'])->assertOk();
+  foreach([$admin,$users[1]] as $viewer){
+   $this->actingAs($viewer)->getJson($path)->assertOk()
+    ->assertJsonCount(0,'council.public_support')->assertJsonCount(0,'council.public_voters');
+  }
+ }
+
  public function test_public_peer_count_does_not_expose_sealed_votes():void{
   [$a,$p,$s,$users,$options]=$this->setupCouncil();$u=$users[0];
   $this->postAs($u,$s,'vote',['option_id'=>$options[0]])->assertOk()->assertJsonPath('council.agreeing_peers',0);
@@ -124,7 +149,7 @@ class PhaseFiveTest extends TestCase {
   $this->postAs($users[0],$s,'vote',['question_id'=>$q->id,'option_ids'=>[$ids[2]]])->assertOk();
   foreach($users as $u){
    $this->postAs($u,$s,'vote',['question_id'=>$q->id,'option_ids'=>[$ids[0],$ids[1]]])->assertOk()->assertJsonPath('council.questions.0.own_choices',[$ids[0],$ids[1]]);
-   $this->postAs($u,$s,'vote',['question_id'=>$secret->id,'option_ids'=>[$hidden[0]]])->assertOk()->assertJsonCount(0,'council.questions.1.public_support');
+   $this->postAs($u,$s,'vote',['question_id'=>$secret->id,'option_ids'=>[$hidden[0]]])->assertOk()->assertJsonCount(0,'council.questions.1.public_support')->assertJsonCount(0,'council.questions.1.public_voters');
   }
   $this->actingAs($a)->getJson('/api/v1/stages/'.$s->id.'/council')->assertOk()->assertJsonCount(0,'council.questions.1.public_support')->assertJsonCount(0,'council.questions.1.own_choices');
   $this->travel(5)->hours();$this->postAs($a,$s,'finalize')->assertOk()->assertJsonPath('council.status','completed');

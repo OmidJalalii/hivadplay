@@ -4,6 +4,7 @@ import {ref,computed,watch} from 'vue';
 import {CheckCircle2,Vote,LockKeyhole,Trophy,Crown,ChevronDown,ChevronLeft,ChevronRight} from 'lucide-vue-next';
 import {fa} from '../api';
 import OptionMedia from './OptionMedia.vue';
+import OptionVoters from './OptionVoters.vue';
 const props=defineProps({stage:Object,council:Object,canVote:Boolean,busy:Boolean,admin:Boolean});
 const emit=defineEmits(['vote','tie']);
 const idx=ref(0),draft=ref([]),reason=ref('');
@@ -71,16 +72,17 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
   <article v-for="o in options" :key="o.id" class="question-option" :class="{chosen:selected.includes(o.id),'council-leading-option':leadingOption===o.id,winner:completed&&q.result?.winner_ids?.includes(o.id)}">
    <div v-if="leadingOption===o.id" class="council-leader-mark" :aria-label="completed?'گزینهٔ برنده':'رتبهٔ اول'"><Crown :size="20"/></div>
    <details>
-    <summary class="question-option-heading"><b>{{o.title}}</b><small v-if="completed&&q.result?.winner_ids?.includes(o.id)"><Trophy :size="16"/> برنده</small><span v-if="(q.vote_public||completed)&&scores[o.id]!==undefined" class="question-support-summary">{{fa(support(o.id))}}٪ حمایت</span><ChevronDown :size="16" aria-hidden="true"/></summary>
+    <summary class="question-option-heading"><b>{{o.title}}</b><small v-if="completed&&q.result?.winner_ids?.includes(o.id)"><Trophy :size="16"/> برنده</small><span v-if="q.vote_public||(completed&&scores[o.id]!==undefined)" class="question-support-summary">{{fa(support(o.id))}}٪ حمایت</span><ChevronDown :size="16" aria-hidden="true"/></summary>
     <div class="question-option-details">
      <img data-image-zoom tabindex="0" role="button" v-if="o.image_url" :src="o.image_url" :alt="o.title" loading="lazy">
      <OptionMedia :option="o" :stage-id="stage.id"/>
      <p v-if="o.description" class="justify">{{o.description}}</p>
      <small v-if="o.estimate_minutes">زمان اجرا {{formatDuration(o.estimate_minutes)}}</small>
      <a v-if="o.video_url" :href="o.video_url" target="_blank" rel="noopener noreferrer">مشاهده ویدئو</a>
-     <div v-if="(q.vote_public||completed)&&scores[o.id]!==undefined" class="question-meter"><div><i :style="{width:support(o.id)+'%'}"></i></div></div>
+     <div v-if="q.vote_public||(completed&&scores[o.id]!==undefined)" class="question-meter"><div><i :style="{width:support(o.id)+'%'}"></i></div></div>
     </div>
    </details>
+   <OptionVoters v-if="q.vote_public" :title="o.title" :voters="q.public_voters?.[o.id]"/>
    <button v-if="editable" type="button" class="vote-select" :aria-pressed="selected.includes(o.id)" :disabled="busy||(!selected.includes(o.id)&&selected.length>=limit&&limit!==1)" @click="toggle(o.id)"><component :is="selected.includes(o.id)?CheckCircle2:Vote" :size="17"/>{{selected.includes(o.id)?(tieMode?'انتخاب شده':'لغو انتخاب'):'انتخاب گزینه'}}</button>
   </article>
  </TransitionGroup>
