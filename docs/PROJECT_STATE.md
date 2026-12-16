@@ -481,3 +481,5 @@ Public rank order derives from the actual weighted tally; displayed support rema
 - مدیریت بازی → کاور، رسانه و گزینه‌ها: accept the bundled Teh-e Jadeh images and, in the local Laravel environment, loopback HTTP links. The forms accept and preview bundled relative paths. Verified with `npm run build` and `git diff --check`. Local PHP/API execution was unavailable.
 
 - Workshop Teh-e Jadeh now seeds all roadmap fields required by the game editor and a positive build duration. An additive migration fills missing fields in the previously seeded game and its runs, preserving their decisions and progress. Verified with `git diff --check`. PHP/MySQL were unavailable to run the migration.
+
+- مدیریت بازی → پنل آزمایش: the single-game admin response now reports workshop availability, so opening the dedicated management page enables the panel inside the local workshop. A copied run links back to its source panel, and the normal demo shows the workshop launch command. Verified with `npm run build` and `git diff --check`. The live PHP response was not exercised.

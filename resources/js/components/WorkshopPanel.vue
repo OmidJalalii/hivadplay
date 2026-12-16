@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { ArrowLeft, FlaskConical } from 'lucide-vue-next';
 import { api, fa } from '../api';
 
-const props=defineProps({projectId:Number,enabled:Boolean});
+const props=defineProps({projectId:Number,enabled:Boolean,sourceId:Number});
 const emit=defineEmits(['auth-error']);
 const busy=ref(false),run=ref(null),error=ref(''),notice=ref('');
 const root='/admin/roadmap/'+props.projectId+'/workshop-run';
@@ -56,7 +56,11 @@ onMounted(()=>perform('load'));
    </div>
    <button v-if="enabled" type="button" class="btn subtle" :disabled="busy" @click="perform('new')">{{run?'اجرای تازه از ابتدا':'ساخت اجرای آزمایشی'}}</button>
   </div>
-  <p v-if="!enabled" class="hint">پنل آزمایش در دیتابیس کارگاه محلی فعال است.</p>
+  <div v-if="sourceId" class="hint">
+   <p>این بازی یک اجرای آزمایشی است. برای مدیریت اجرا به پنل آزمایش بازی اصلی بروید.</p>
+   <a class="btn subtle" :href="'#/admin-game?project='+sourceId+'&tool=workshop'">پنل آزمایش بازی اصلی <ArrowLeft :size="16"/></a>
+  </div>
+  <p v-else-if="!enabled" class="hint">برای باز کردن پنل آزمایش، برنامه را با <bdi dir="ltr">easy-run.bat -Workshop</bdi> اجرا کنید.</p>
   <p v-if="error" class="error-box" role="alert">{{error}}</p>
   <p v-if="notice" class="academy-success" role="status">{{notice}}</p>
   <template v-if="run&&enabled">

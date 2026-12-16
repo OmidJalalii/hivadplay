@@ -36,6 +36,7 @@ const activeLevelTab=computed(()=>levelTab.value??'execution');
 const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||'');
 const canChangePlan=computed(()=>!planLockReason.value);
 const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspaceId.value));
+const workshopSourceId=computed(()=>Number(/^workshop-run-(\d+)-/.exec(workspace.value?.code||'')?.[1])||null);
 const workspaceSeason=computed(()=>data.value?.seasons.find(season=>season.id===workspace.value?.season_id));
 const workspaceTabs=[
  {id:'roadmap',label:'مسیر ساخت بازی'},
@@ -233,7 +234,7 @@ onMounted(async ()=>{
   <GameBuildRoadmap v-if="workspaceSection==='roadmap'" :key="workspace.id" :project-id="workspace.id" admin
    @navigate="openRoadmapStep" @auth-error="emit('auth-error',$event)"/>
   <WorkshopPanel v-if="workspaceSection==='workshop'" :key="workspace.id" :project-id="workspace.id"
-   :enabled="!!data?.workshop&&!workspace.code?.startsWith('workshop-run-')" @auth-error="emit('auth-error',$event)"/>
+   :enabled="!!data?.workshop&&!workshopSourceId" :source-id="workshopSourceId" @auth-error="emit('auth-error',$event)"/>
   <StageWorkspace v-if="workspaceSection==='stages'&&!newLevel" v-show="!levelMode||activeLevelTab!=='settings'" :level-section="levelMode?activeLevelTab:undefined" :key="workspace.id+':'+(levelParam||'list')+':'+levelRevision" admin :project-scope="workspace.id" :level-page="levelMode" :level-position="levelMode?levelPosition:undefined" :plan-lock-reason="planLockReason" @open-level="openLevel" @edit-plan="showRoadmap" @auth-error="emit('auth-error',$event)"/>
   <AdminChat v-if="['chat','reports'].includes(workspaceSection)" :key="workspace.id+workspaceSection"
    :project-id="workspace.id" :reports-only="workspaceSection==='reports'" @auth-error="emit('auth-error',$event)"/>

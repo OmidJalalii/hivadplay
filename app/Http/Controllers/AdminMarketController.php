@@ -17,6 +17,7 @@ class AdminMarketController {
             $game=GameProject::with('season')->findOrFail($filter['project_id']);
             $levels=$game->stages()->pluck('status','position');
             return response()->json([
+                'workshop'=>BuildWorkshopService::enabled(),
                 'projects'=>[array_merge($s->data($game),[
                     'has_participation'=>$game->investments()->exists(),
                     'roadmap_lock_reason'=>$levels->contains(fn($status)=>$status!=='draft')?'مسیر اجرایی ایجاد شده است. تنظیمات سطح‌های قبل از باز شدن ورود قابل اصلاح‌اند.':null,
