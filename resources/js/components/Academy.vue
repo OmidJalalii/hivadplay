@@ -4,6 +4,7 @@ const reveal=ref(null);
 import {ref,computed,onMounted,onBeforeUnmount,watch} from 'vue';
 import {GraduationCap,BookOpen,ShieldCheck,CheckCircle2,LockKeyhole,Wallet,ArrowLeft,Clock3,Sparkles,Info,PlayCircle,ClipboardCheck} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
+import {gameFeedbackOnce} from '../gameFeedback';
 const emit=defineEmits(['updated','auth-error']);
 const data=ref(null),busy=ref(false),error=ref(''),notice=ref(''),selected=ref(null),confirm=ref(false),lessonId=ref(null),ack=ref(false),answers=ref({}),clock=ref(Date.now());
 let timer,reviewTimer,request=0;
@@ -36,22 +37,58 @@ const statusLabels={in_progress:'آزمون فعال',pending:'در انتظار
 const canStart=computed(()=>order.value&&(!pack.value.training||(data.value.progress.total>0&&data.value.progress.completed===data.value.progress.total))&&!['pending','approved'].includes(attempt.value?.status));
 const canSubmit=computed(()=>questions.value.length>0&&questions.value.every(q=>Number.isInteger(answers.value[q.id]))&&remaining.value>0);
 async function load(){const id=++request;try{const next=await api('/academy');if(id!==request)return;data.value=next;if(!lessonId.value&&next.lessons.length)lessonId.value=next.lessons.find(x=>!next.completed_ids.includes(x.id))?.id||next.lessons[0].id;}catch(e){error.value=e.message;emit('auth-error',e);}}
-async function perform(fn,message){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn();notice.value=message;await load();emit('updated');}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+async function perform(fn,message){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{const result=await fn();notice.value=message;await load();emit('updated');return result;}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
 function selectPack(p){selected.value=p;confirm.value=false;error.value='';}
 function openLesson(id){lessonId.value=id;showLessons.value=false;}
 function nextQuestion(){if(questionIndex.value<questions.value.length-1)questionIndex.value++;}
 function prevQuestion(){if(questionIndex.value>0)questionIndex.value--;}
-async function purchase(){if(!selected.value||!confirm.value)return;const p=selected.value;await perform(async()=>{await api('/academy/purchase','POST',{package_id:p.id,expected_price:p.price,confirm:true});selected.value=null;confirm.value=false;},'پرداخت آزمایشی ثبت شد.');}
-async function complete(){if(!lesson.value)return;await perform(()=>api('/academy/lessons/'+lesson.value.id+'/complete','POST',{}),'پیشرفت درس ثبت شد.');if(data.value){const next=data.value.lessons.find(l=>!data.value.completed_ids.includes(l.id));if(next)lessonId.value=next.id;}}
+async function purchase(){
+ if(!selected.value||!confirm.value)return;
+ const p=selected.value;
+ const result=await perform(async()=>{
+  const receipt=await api('/academy/purchase','POST',{package_id:p.id,expected_price:p.price,confirm:true});
+  selected.value=null;confirm.value=false;
+  return receipt;
+ },'پرداخت آزمایشی ثبت شد.');
+ if(result?.order?.id)gameFeedbackOnce('academy-pack:'+result.order.id,'milestone','مسیر آکادمی‌ات فعال شد',
+  result.order.snapshot?.training?'می‌توانی اولین درس را شروع کنی.':'آزمون آکادمی برایت در دسترس است.');
+}
+async function complete(){
+ if(!lesson.value)return;
+ const current=lesson.value,previous=data.value.progress.percent;
+ const result=await perform(()=>api('/academy/lessons/'+current.id+'/complete','POST',{}),'پیشرفت درس ثبت شد.');
+ if(!result)return;
+ if(result.newly_completed&&result.progress){
+  const finished=result.progress.completed===result.progress.total;
+  gameFeedbackOnce('lesson:'+order.value.id+':'+current.id,finished?'milestone':'learning',
+   finished?'آموزش را کامل کردی':'یک درس دیگر را کامل کردی',
+   finished?'حالا می‌توانی وارد آزمون آکادمی شوی.':current.title,{progress:{...result.progress,previous}});
+ }
+ const next=data.value.lessons.find(l=>!data.value.completed_ids.includes(l.id));
+ if(next)lessonId.value=next.id;
+}
 async function start(){if(!ack.value)return;await perform(async()=>{await api('/academy/exam/start','POST',{acknowledged:true});answers.value={};questionIndex.value=0;},'آزمون آغاز شد.');}
 async function skipDemo(){
  if(!data.value?.can_skip_demo||!activeExam.value)return;
- await perform(async()=>{
-  await api('/academy/exam/'+attempt.value.id+'/demo-skip','POST',{});
+ const result=await perform(async()=>{
+  const response=await api('/academy/exam/'+attempt.value.id+'/demo-skip','POST',{});
   answers.value={};
+  return response;
  },'نمرهٔ آزمایشی ۸۰ از ۱۰۰ ثبت شد.');
+ reportExam(result?.attempt);
 }
-async function submit(){if(!canSubmit.value)return;await perform(async()=>{await api('/academy/exam/'+attempt.value.id+'/submit','POST',{answers:answers.value});answers.value={};},'پاسخ‌ها ثبت شدند. نتیجه در همین صفحه نمایش داده می‌شود.');}
+function reportExam(result){
+ if(result?.id&&result.status==='pending')gameFeedbackOnce('exam-submitted:'+result.id,'milestone','حد نصاب آزمون را کسب کردی',
+  'نمرهٔ '+fa(result.score)+' از ۱۰۰ ثبت شد. نتیجه در انتظار بررسی مدیر است.');
+}
+async function submit(){
+ if(!canSubmit.value)return;
+ const result=await perform(async()=>{
+  const response=await api('/academy/exam/'+attempt.value.id+'/submit','POST',{answers:answers.value});
+  answers.value={};return response;
+ },'پاسخ‌ها ثبت شدند. نتیجه در همین صفحه نمایش داده می‌شود.');
+ reportExam(result?.attempt);
+}
 onMounted(()=>{reviewTimer=setInterval(checkReview,15000);document.addEventListener('visibilitychange',checkReview);load().then(()=>{if(data.value)emit('updated');});timer=setInterval(()=>clock.value=Date.now(),1000);});onBeforeUnmount(()=>{request++;clearInterval(timer);clearInterval(reviewTimer);document.removeEventListener('visibilitychange',checkReview);});
 </script>
 <template>

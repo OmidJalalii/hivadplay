@@ -511,6 +511,37 @@ test('compact council timeflow exposes two windows and stops at settlement',asyn
  c.phase='final_vote';expect(councilTimeline(c,at(36)).percent).toBe(75);
 });
 
+test('wallet shows an animated receipt only for a confirmed credit',async({page})=>{
+ await mock(page,{verified:true});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:360,height:760});
+ let fail=true,credited=false;
+ await page.route('**/api/v1/wallet?*',r=>r.fulfill({json:{
+  demo:true,market_access:true,available_balance:credited?7000000:5000000,
+  gift_balance:5000000,cash_balance:credited?2000000:0,entries:paginate([]),
+ }}));
+ await page.route('**/api/v1/wallet/topup',r=>{
+  if(fail)return r.fulfill({status:422,json:{message:'شارژ ثبت نشد'}});
+  credited=true;
+  return r.fulfill({json:{entry:{id:8,kind:'demo_topup',amount:2000000},balances:{available_balance:7000000,gift_balance:5000000,cash_balance:2000000}}});
+ });
+ await page.goto('/login#/wallet');
+ await page.getByLabel('تأیید می‌کنم که این تراکنش صرفاً آزمایشی است.').check();
+ const submit=page.getByRole('button',{name:'ثبت شارژ آزمایشی'});
+ await submit.click();
+ await expect(page.locator('.error-box')).toContainText('شارژ ثبت نشد');
+ const receipt=page.getByRole('dialog',{name:'کیف پولت شارژ شد'});
+ await expect(receipt).toHaveCount(0);
+ fail=false;await submit.click();
+ await expect(receipt).toBeVisible();
+ await expect(receipt).toContainText('۲٬۰۰۰٬۰۰۰ تومان');
+ await expect(receipt).toContainText('۷٬۰۰۰٬۰۰۰ تومان');
+ await receipt.getByRole('button',{name:'بازگشت به کیف پول'}).click();
+ await expect(receipt).toHaveCount(0);
+ await expect(page.locator('.wallet-amount')).toContainText('۷٬۰۰۰٬۰۰۰');
+ await fit(page);
+});
+
 test('merit reveal waits for approval, replays, and a real badge can be featured', async({page})=>{
  const err=errors(page);
  await mock(page,{verified:true});
@@ -518,7 +549,7 @@ test('merit reveal waits for approval, replays, and a real badge can be featured
  await page.route('**/api/v1/academy',r=>r.fulfill({json:{
   lessons:[],completed_ids:[],progress:{completed:2,total:2,percent:100},
   order:{id:41,snapshot:packages[1]},approved,market_access:approved,
-  attempt:{id:91,status:approved?'approved':'pending',score:87,pass_mark:70},gift_balance:5000000
+  attempt:{id:91,status:approved?'approved':'pending',score:87,pass_mark:70},gift_balance:4000000,gift_awarded:approved?5000000:0
  }}));
  await page.setViewportSize({width:390,height:844});
  await page.goto('/login#/academy');
@@ -529,6 +560,8 @@ test('merit reveal waits for approval, replays, and a real badge can be featured
  const win=page.locator('.merit-reveal[open]');
  await expect(win).toContainText('۸۷ از ۱۰۰');
  await expect(win).toContainText('سطح ۲');
+ await expect(win).toContainText('۵٬۰۰۰٬۰۰۰ تومان هدیه به کیف پولت اضافه شد');
+ await expect(win).toContainText('۴٬۰۰۰٬۰۰۰ تومان');
  await fit(page);
  await page.keyboard.press('Escape');
  await page.reload();
@@ -628,12 +661,13 @@ test('demo skip requests a server score and still waits for review',async({page}
   expect(r.request().method()).toBe('POST');
   expect(r.request().postDataJSON()).toEqual({});
   skipped=true;
-  return r.fulfill({json:{attempt:{status:'pending',score:80}}});
+  return r.fulfill({json:{attempt:{id:70,status:'pending',score:80}}});
  });
  await page.reload();
  await skip.click();
  await expect(page.locator('.exam-status')).toContainText('۸۰');
  await expect(page.locator('.exam-status')).toContainText('در انتظار بررسی مدیر');
+ await expect(page.locator('.game-feedback')).toContainText('حد نصاب آزمون را کسب کردی');
  await expect(skip).toHaveCount(0);
  await fit(page);
 });

@@ -2,6 +2,7 @@
 import {ref,computed,watch} from 'vue';
 import CropFilePicker from './CropFilePicker.vue';
 import {api,fa,dateFa} from '../api';
+import {gameFeedback} from '../gameFeedback';
 const props=defineProps({project:Number,staff:Boolean});
 const base='/projects/'+props.project+'/playtest';
 const state=ref(null),version=ref(''),kind=ref('bug'),busy=ref(false),error=ref(''),notice=ref('');
@@ -23,7 +24,9 @@ async function post(path,form){
   const data=form?new FormData(form):{};
   if(path==='/feedback'&&image.value)data.append('image',image.value);
   await api(base+path,'POST',data);
-  notice.value='تغییرات ثبت شد.';
+  notice.value=path==='/feedback'?'بازخورد شما به تیم ساخت رسید.':'تغییرات ثبت شد.';
+  if(path==='/feedback')gameFeedback('learning','بازخوردت به تیم ساخت رسید',
+   'وضعیت بررسی را می‌توانی در «پیگیری بازخوردهای من» ببینی.');
   if(path==='/feedback'||path==='/versions'){form.reset();kind.value='bug';image.value=null}
   if(path==='/versions')version.value='';
   await load(path.startsWith('/feedback/')?state.value.items.current_page:1);

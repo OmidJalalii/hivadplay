@@ -1,6 +1,7 @@
 <script setup>
 import {ref,computed,watch,onBeforeUnmount} from 'vue';
 import {fa} from '../api';
+import {playGameSound} from '../gameFeedback';
 const props=defineProps({academy:Object});
 const dialog=ref(null);
 const key=computed(()=>{
@@ -8,8 +9,10 @@ const key=computed(()=>{
  if(!a?.approved||!a.order?.id)return '';
  return 'hp-welcome-'+a.order.id+(a.attempt?.id?'-'+a.attempt.id:'');
 });
-function open(){
- if(key.value && !dialog.value?.open) dialog.value?.showModal();
+function open(celebrate=false){
+ if(!key.value||!dialog.value||dialog.value.open)return;
+ dialog.value.showModal();
+ if(celebrate)playGameSound('win');
 }
 function dismiss(){
  try{if(key.value)localStorage.setItem(key.value,'1');}catch{}
@@ -18,7 +21,7 @@ function dismiss(){
 watch([key,dialog],([id,el])=>{
  if(!id||!el)return;
  try{if(localStorage.getItem(id))return;}catch{}
- open();
+ open(true);
 },{flush:'post'});
 onBeforeUnmount(()=>dialog.value?.close());
 defineExpose({open});
@@ -35,7 +38,11 @@ defineExpose({open});
     <h2 id="award-title">{{academy.market_access?'به سطح ۲ خوش آمدی!':'آکادمی را با موفقیت گذراندی!'}}</h2>
     <p v-if="academy.attempt?.score!=null" class="merit-score">نتیجهٔ آزمون · {{fa(academy.attempt.score)}} از ۱۰۰</p>
     <p>{{academy.market_access?'صلاحیت مشارکت تأیید شد. حالا می‌توانی بازی‌ها را بررسی کنی و مسیر مشارکتت را انتخاب کنی.':'مدیر نتیجهٔ آزمونت را تأیید کرد. نشان تو در تالار دستاوردها ثبت شده است.'}}</p>
-    <p v-if="academy.market_access&&academy.gift_balance" class="merit-gift">اعتبار هدیهٔ باقی‌مانده · {{fa(academy.gift_balance)}} تومان <small>غیرقابل برداشت</small></p>
+    <p v-if="academy.market_access&&(academy.gift_awarded||academy.gift_balance)" class="merit-gift">
+     <strong v-if="academy.gift_awarded">{{fa(academy.gift_awarded)}} تومان هدیه به کیف پولت اضافه شد</strong>
+     <small>اعتبار هدیهٔ باقی‌مانده · {{fa(academy.gift_balance)}} تومان</small>
+     <a href="#/wallet" @click="dismiss">دیدن کیف پول</a>
+    </p>
     <div class="merit-actions">
      <a :href="academy.market_access?'#/market':'#/club'" @click="dismiss">{{academy.market_access?'فرصت‌های بازی‌سازی':'دیدن نشان من'}} ←</a>
      <button type="button" @click="dismiss" autofocus>متوجه شدم</button>

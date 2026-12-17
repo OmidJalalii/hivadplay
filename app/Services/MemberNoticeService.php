@@ -21,6 +21,13 @@ class MemberNoticeService {
   $positions=DB::table('game_investments')->where('user_id',$uid)->where('status','committed')->where('amount','>',0)->select('game_project_id')->selectRaw('MIN(created_at) AS joined_at')->groupBy('game_project_id');
   $attempt=DB::table('academy_attempts')->where('user_id',$uid)->where('status','approved')->where('reviewed_at','>=',$cutoff)->latest('id')->first();
   if($attempt)$rows[]=$this->notice($uid,'academy:'.$attempt->id,'account','ارزیابی شما تأیید شد','نتیجه ارزیابی در آکادمی قابل مشاهده است.','#/academy',$attempt->reviewed_at);
+  $gift=DB::table('wallet_entries')->where('user_id',$uid)->where('kind','gift')->where('amount','>',0)
+   ->where('created_at','>=',$cutoff)->latest('id')->first(['id','amount','created_at']);
+  if($gift){
+   $amount=strtr(number_format((int)$gift->amount),array_combine(str_split('0123456789,'),preg_split('//u','۰۱۲۳۴۵۶۷۸۹٬',-1,PREG_SPLIT_NO_EMPTY)));
+   $rows[]=$this->notice($uid,'wallet-gift:'.$gift->id,'account','هدیهٔ عضویت به کیف پولت اضافه شد',
+    $amount.' تومان اعتبار هدیه برایت ثبت شد.','#/wallet',$gift->created_at);
+  }
   $stages=DB::table('project_stages as s')->joinSub(clone $positions,'own',fn($j)=>$j->on('own.game_project_id','=','s.game_project_id'))->join('game_projects as g','g.id','=','s.game_project_id')->whereNotNull('s.gate_open_at')->where('s.gate_open_at','>=',$cutoff)->whereColumn('s.gate_open_at','>=','own.joined_at')->orderByDesc('s.gate_open_at')->limit(50)->get(['s.id','s.title','s.game_project_id','s.gate_open_at','g.title as game']);
   foreach($stages as $s)$rows[]=$this->notice($uid,'stage:'.$s->id.':open','project','مرحله جدید بازی آغاز شد',$s->game.' · '.$s->title.'؛ جزئیات را در مسیر بازی ببینید.','#/stages?project='.$s->game_project_id,$s->gate_open_at);
   $councils=DB::table('stage_councils as c')->join('project_stages as s','s.id','=','c.project_stage_id')->joinSub(clone $positions,'own',fn($j)=>$j->on('own.game_project_id','=','s.game_project_id'))->join('game_projects as g','g.id','=','s.game_project_id')->where('c.updated_at','>=',$cutoff)->select('c.*','s.game_project_id','s.status as stage_status','g.title as game','g.paused','own.joined_at')->orderByDesc('c.updated_at')->limit(50)->get();

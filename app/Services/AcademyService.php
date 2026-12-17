@@ -32,11 +32,11 @@ final class AcademyService {
             return $order;
         });
     }
-    public function complete(User $u,int $lessonId):void {
+    public function complete(User $u,int $lessonId):bool {
         $this->assertMember($u);$order=$this->order($u);
         abort_unless($order&&$order->snapshot['training'],403,'این پکیج دسترسی آموزشی ندارد.');
         $lesson=AcademyLesson::whereKey($lessonId)->where('published',true)->firstOrFail();
-        AcademyProgress::firstOrCreate(['user_id'=>$u->id,'lesson_id'=>$lesson->id],['completed_at'=>now()]);
+        return AcademyProgress::firstOrCreate(['user_id'=>$u->id,'lesson_id'=>$lesson->id],['completed_at'=>now()])->wasRecentlyCreated;
     }
     public function progress(User $u):array {
         $total=AcademyLesson::where('published',true)->count();

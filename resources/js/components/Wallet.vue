@@ -3,12 +3,32 @@ import {ref,onMounted,computed} from 'vue';
 import {Wallet,Gift,Info,RefreshCw,Plus,ArrowDownLeft,ArrowUpRight,CheckCircle2} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
+import {walletCreditFeedback} from '../gameFeedback';
 import AmountSlider from './AmountSlider.vue';
 const emit=defineEmits(['auth-error']);const data=ref(null),error=ref(''),notice=ref(''),busy=ref(false),page=ref(1),amount=ref(2000000),confirm=ref(false);
 let key=requestKey();const valid=computed(()=>Number.isSafeInteger(amount.value)&&amount.value>=100000&&amount.value<=100000000);
 const names={gift:'اعتبار هدیه عضویت',demo_topup:'شارژ آزمایشی',investment_gift:'مشارکت از هدیه',investment_cash:'مشارکت از شارژ آزمایشی',council_hold_gift:'رزرو هدیه شورا',council_hold_cash:'رزرو شارژ شورا',council_release_gift:'برگشت هدیه کنارگذاشته‌شده',council_release_cash:'برگشت اعتبار کنارگذاشته‌شده'};
-async function load(){try{data.value=await api('/wallet?page='+page.value);}catch(e){error.value=e.message;emit('auth-error',e);}}
-async function topup(){if(busy.value||!valid.value||!confirm.value||!data.value?.demo||!data.value?.market_access)return;busy.value=true;error.value='';try{await api('/wallet/topup','POST',{amount:amount.value,request_key:key,confirm:true});confirm.value=false;key=requestKey();notice.value='شارژ آزمایشی با موفقیت ثبت شد.';page.value=1;await load();}catch(e){error.value=e.message;emit('auth-error',e);}finally{busy.value=false;}}
+let loadId=0;
+async function load(){
+ const id=++loadId;
+ try{const result=await api('/wallet?page='+page.value);if(id===loadId)data.value=result;}
+ catch(e){if(id===loadId){error.value=e.message;emit('auth-error',e);}}
+}
+async function topup(){
+ if(busy.value||!valid.value||!confirm.value||!data.value?.demo||!data.value?.market_access)return;
+ busy.value=true;error.value='';notice.value='';
+ try{
+  const {entry,balances}=await api('/wallet/topup','POST',{amount:amount.value,request_key:key,confirm:true});
+  loadId++;
+  if(balances)data.value={...data.value,...balances};
+  confirm.value=false;key=requestKey();
+  notice.value='شارژ آزمایشی با موفقیت ثبت شد.';
+  walletCreditFeedback(entry,balances);
+  page.value=1;
+  await load();
+ }catch(e){error.value=e.message;emit('auth-error',e);}
+ finally{busy.value=false;}
+}
 onMounted(load);
 </script>
 <template>

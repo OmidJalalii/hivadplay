@@ -9,7 +9,7 @@ async function load(sync=false){if(busy.value||stopped)return;busy.value=true;tr
 function toggle(){open.value=!open.value;if(open.value){page.value=1;load(true);}else settings.value=false;}
 function refresh(){if(!document.hidden)load(true);}
 async function mark(id){if(busy.value)return;try{await api(id?'/notifications/'+id+'/read':'/notifications/read-all','POST',{});await load(false);}catch(e){error.value=e.message;emit('auth-error',e);}}
-async function follow(n){if(!n.read_at)await mark(n.id);if(n.link&&/^#\/(academy|stages\?project=\d+)$/.test(n.link)){open.value=false;location.hash=n.link;}}
+async function follow(n){if(!n.read_at)await mark(n.id);if(n.link&&/^#\/(academy|wallet|stages\?project=\d+)$/.test(n.link)){open.value=false;location.hash=n.link;}}
 async function savePrefs(){if(busy.value)return;try{await api('/notifications/preferences','PUT',preferences.value);settings.value=false;page.value=1;await load(true);}catch(e){error.value=e.message;emit('auth-error',e);}}
 function escape(e){if(e.key==='Escape')open.value=false;}
 onMounted(()=>{refresh();timer=setInterval(refresh,120000);document.addEventListener('visibilitychange',refresh);document.addEventListener('keydown',escape);});

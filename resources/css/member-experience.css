@@ -295,3 +295,26 @@ label.toggle-row{min-height:44px;align-items:center;gap:12px;cursor:pointer}labe
 .council-influence{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 11px;border:1px solid #e8c46f38;border-radius:10px;background:#e8c46f0d;color:#efd28a;font-size:.83rem}
 .council-influence strong{margin-inline-start:4px}
 .council-influence small{margin-inline-start:auto;color:#d1d3dd}
+
+.game-feedback[data-kind=wallet_credit]:not([open]) {display:none}
+.game-feedback[data-kind=wallet_credit] {
+ border-color:#eac776a1;
+ background:radial-gradient(ellipse at 50% 0,#5a3d1f 0,transparent 58%),#191c27;
+ color:#fff0ce;
+}
+.game-feedback[data-kind=wallet_credit]::backdrop {background:#0b0d15bb;backdrop-filter:blur(4px)}
+.game-feedback[data-kind=wallet_credit] .gf-symbol {
+ color:#ffe49b;background:#b37f252c;border:1px solid #edc76d8f;
+ box-shadow:0 0 26px #ffc15d60;
+}
+.gf-credit {display:grid;gap:8px;margin:14px 0 0;text-align:start}
+.gf-credit>div {
+ display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
+ padding:8px 11px;border-radius:10px;border:1px solid #f4d28333;background:#12152066;
+}
+.gf-credit dt {color:#e7dcc4;font-size:.81rem}
+.gf-credit dd {margin:0;font-weight:750;font-variant-numeric:tabular-nums}
+.gf-credit>div:first-child dd {color:#aaf3d8;font-size:clamp(1.05rem,4.3vw,1.45rem)}
+@media(prefers-reduced-motion:reduce){
+ .game-feedback[data-kind=wallet_credit],.game-feedback[data-kind=milestone]{animation:none}
+}

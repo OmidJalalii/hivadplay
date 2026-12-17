@@ -43,13 +43,14 @@ class PhaseTwoTest extends TestCase {
         $order=$this->buy($u,$p);
         $this->getJson('/api/v1/academy')->assertOk()->assertJsonPath('gift_balance',0)->assertJsonPath('market_access',false);
         $this->postJson('/api/v1/academy/exam/start',['acknowledged'=>true])->assertUnprocessable();
-        $this->postJson('/api/v1/academy/lessons/'.$lesson->id.'/complete')->assertOk()->assertJsonPath('progress.percent',100);
+        $this->postJson('/api/v1/academy/lessons/'.$lesson->id.'/complete')->assertOk()->assertJsonPath('progress.percent',100)->assertJsonPath('newly_completed',true);
+        $this->postJson('/api/v1/academy/lessons/'.$lesson->id.'/complete')->assertOk()->assertJsonPath('newly_completed',false);
         $id=$this->exam($u,$this->correctAnswers());
         $this->assertDatabaseHas('academy_attempts',['id'=>$id,'status'=>'pending','score'=>100]);
         $this->assertSame(1,$u->fresh()->membership_level);$this->assertDatabaseCount('wallet_entries',0);
         $this->approve($id);
         $this->postJson('/api/v1/admin/academy/reviews/'.$id,['decision'=>'approve'])->assertUnprocessable();
-        $this->actingAs($u->fresh())->getJson('/api/v1/academy')->assertOk()->assertJsonPath('gift_balance',5000000)->assertJsonPath('market_access',true);
+        $this->actingAs($u->fresh())->getJson('/api/v1/academy')->assertOk()->assertJsonPath('gift_balance',5000000)->assertJsonPath('gift_awarded',5000000)->assertJsonPath('market_access',true);
         $this->getJson('/api/v1/wallet')->assertOk()->assertJsonPath('gift_balance',5000000);
         $this->assertSame(2,$u->fresh()->membership_level);
         $this->assertDatabaseHas('wallet_entries',['order_id'=>$order,'amount'=>5000000,'kind'=>'gift']);

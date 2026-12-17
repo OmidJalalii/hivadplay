@@ -57,3 +57,4 @@ body:has(.merit-reveal[open]){overflow:hidden}
 .prep-guide summary{cursor:pointer;color:var(--gold);font-weight:700}
 .prep-guide p{margin:12px 0;line-height:2;color:#d9dae2}
 .prep-guide b{color:white}
+.merit-gift a {display:inline-block;margin-block-start:5px;color:#ffe99a;text-decoration:underline;text-underline-offset:3px}
