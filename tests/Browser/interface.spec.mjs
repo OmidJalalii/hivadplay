@@ -729,6 +729,31 @@ test('UI never references opaque legacy award artwork',async()=>{
  await walk(root);expect(offenders).toEqual([]);
 });
 
+test('SMS cooldown counts down and an existing session code can be used',async({page})=>{
+ await page.clock.install();
+ await page.route('**/api/v1/config',r=>r.fulfill({json:{demo:false}}));
+ await page.route('**/api/v1/me',r=>r.fulfill({status:401,json:{message:'Unauthenticated'}}));
+ let requests=0;
+ await page.route('**/api/v1/auth/request',r=>{
+  requests++;
+  if(requests===1)return r.fulfill({status:429,headers:{'Retry-After':'4'},json:{
+   message:'برای این شماره به‌تازگی درخواست کد ثبت شده است.',retry_after:4,retry_scope:'mobile',
+  }});
+  return r.fulfill({json:{demo:false,mobile:'09120000001',resend_in:45,expires_in:150,reused:true}});
+ });
+ await page.goto('/login');
+ await page.getByLabel('شماره موبایل').fill('09120000001');
+ await page.getByRole('button',{name:'دریافت کد ورود'}).click();
+ await expect(page.getByRole('alert')).toContainText('برای این شماره به‌تازگی درخواست کد ثبت شده است.');
+ await expect(page.getByRole('button',{name:/درخواست بعدی تا/})).toBeDisabled();
+ await page.clock.runFor(5000);
+ await page.getByRole('button',{name:'دریافت کد ورود'}).click();
+ await expect(page.getByLabel('کد تأیید')).toBeVisible();
+ await expect(page.getByRole('status').filter({hasText:'کد قبلی هنوز معتبر است'})).toBeVisible();
+ await expect(page.getByRole('button',{name:/ارسال مجدد تا/})).toBeDisabled();
+ expect(requests).toBe(2);
+});
+
 test('login card keeps comfortable interior spacing and usable OTP at narrow mobile widths',async({page})=>{
  await page.route('**/api/v1/config',r=>r.fulfill({json:{demo:true}}));
  await page.route('**/api/v1/me',r=>r.fulfill({status:401,json:{message:'Unauthenticated'}}));

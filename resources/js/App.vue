@@ -34,7 +34,24 @@ const journeyView=shallowRef(journeyComponent());
 import {api,fa,dateFa,roleNames} from './api';
 
 const user=ref(null),booting=ref(true),demo=ref(false),page=ref('dashboard'),mobileMenu=ref(false);
-const busy=ref(false),error=ref(''),notice=ref(''),step=ref(1),mobile=ref(''),code=ref(''),resend=ref(0),expiry=ref(0);
+const busy=ref(false),error=ref(''),notice=ref(''),step=ref(1),mobile=ref(''),code=ref('');
+const loginClock=ref(Date.now()),resendAt=ref(0),expiresAt=ref(0),sendHold=ref(null),verifyHold=ref(null),reusedCode=ref(false);
+const secondsLeft=deadline=>Math.max(0,Math.ceil((deadline-loginClock.value)/1000));
+function mobileKey(value){
+ const digits='۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩';
+ const normalized=value.replace(/[۰-۹٠-٩]/g,d=>String(digits.indexOf(d)%10)).replace(/[\s\-()]/g,'');
+ return normalized.replace(/^(?:\+98|0098)(?=9)/,'0').replace(/^9(?=\d{9}$)/,'09');
+}
+const currentMobile=computed(()=>mobileKey(mobile.value));
+const remainingHold=hold=>hold&&(hold.mobile===null||hold.mobile===currentMobile.value)?secondsLeft(hold.until):0;
+const resend=computed(()=>Math.max(remainingHold(sendHold.value),step.value===2?secondsLeft(resendAt.value):0));
+const expiry=computed(()=>secondsLeft(expiresAt.value));
+const verifyWait=computed(()=>remainingHold(verifyHold.value));
+function setLoginHold(hold,e,number){
+ if(!e.retryAfter)return;
+ loginClock.value=Date.now();
+ hold.value={mobile:e.retryScope==='mobile'?number:null,until:loginClock.value+e.retryAfter*1000};
+}
 const dash=ref(null),dashBusy=ref(false),dashError=ref('');
 const userSort=ref(null),userDirection=ref('ascending');
 const userColumns={name:'نام و نام خانوادگی',mobile:'شماره موبایل',role:'نقش',membership_level:'سطح',active:'وضعیت',last_login_at:'آخرین ورود'};
@@ -98,11 +115,24 @@ async function initialize(){
  try{user.value=(await api('/me')).user;}catch(e){if(![401,403].includes(e.status))error.value=e.message;}
  booting.value=false;syncPage();if(!user.value&&!requestedMemberJourney())window.history.replaceState(null,'','#/login');
 }
-async function sendCode(){if(busy.value)return;busy.value=true;error.value='';
- try{const r=await api('/auth/request','POST',{mobile:mobile.value});mobile.value=r.mobile;step.value=2;code.value='';resend.value=r.resend_in;expiry.value=r.expires_in;demo.value=r.demo;}
- catch(e){error.value=e.message;if(e.status===419){try{await api('/config');}catch{}}}finally{busy.value=false;}}
-async function verify(){if(busy.value)return;busy.value=true;error.value='';
- try{const r=await api('/auth/verify','POST',{code:String(code.value)});user.value=r.user;step.value=1;code.value='';dash.value=null;if(user.value.role==='member'&&requestedMemberJourney())syncPage();else go('dashboard');toast('به هیواد پلی خوش آمدید.');}catch(e){error.value=e.message;}finally{busy.value=false;}}
+async function sendCode(){
+ loginClock.value=Date.now();
+ if(busy.value||resend.value>0)return;
+ busy.value=true;error.value='';
+ const number=currentMobile.value;
+ try{
+  const r=await api('/auth/request','POST',{mobile:mobile.value});
+  loginClock.value=Date.now();
+  if(!r.reused||step.value===1)code.value='';
+  mobile.value=r.mobile;step.value=2;demo.value=r.demo;reusedCode.value=!!r.reused;
+  sendHold.value=null;resendAt.value=loginClock.value+r.resend_in*1000;expiresAt.value=loginClock.value+r.expires_in*1000;
+ }catch(e){
+  error.value=e.message;setLoginHold(sendHold,e,number);
+  if(e.status===419){try{await api('/config');}catch{}}
+ }finally{busy.value=false;}
+}
+async function verify(){loginClock.value=Date.now();if(busy.value||verifyWait.value>0||expiry.value===0)return;busy.value=true;error.value='';
+ try{const r=await api('/auth/verify','POST',{code:String(code.value)});user.value=r.user;step.value=1;code.value='';dash.value=null;if(user.value.role==='member'&&requestedMemberJourney())syncPage();else go('dashboard');toast('به هیواد پلی خوش آمدید.');}catch(e){error.value=e.message;setLoginHold(verifyHold,e,currentMobile.value);}finally{busy.value=false;}}
 async function logout(){try{await api('/auth/logout','POST',{});}catch(e){if(![401,403,419].includes(e.status)){toast(e.message);return;}}
  user.value=null;dash.value=null;users.value=[];step.value=1;code.value='';mobile.value='';page.value='login';mobileMenu.value=false;dialog.value=false;
  window.history.replaceState(null,'','#/login');error.value='';try{demo.value=(await api('/config')).demo;}catch{}}
@@ -129,7 +159,7 @@ async function refreshMember(){try{user.value=(await api('/me')).user;}catch(e){
 function activityName(action){return({'stage.initialized':'ایجاد مراحل بازی','stage.option_saved':'تدوین گزینه','stage.gate_opened':'باز شدن دروازه','stage.gate_closed':'پایان دروازه','stage.gate_blocked':'توقف شورا','stage.joined':'ورود به مرحله','stage.delivered':'ثبت خروجی مرحله','council.started':'آغاز شورا','council.round_settled':'پردازش افزایش سرمایه','council.runoff':'دور دوم رأی','council.result_locked':'تثبیت نتیجه شورا','council.blocked':'توقف شورا','market.demo_topup':'شارژ صوری کیف پول','market.invest_demo':'ثبت مشارکت بازی','market.admin_project':'مدیریت بازی','market.admin_season':'مدیریت فصل','academy.purchase_demo':'خرید آزمایشی پکیج','academy.submitted':'ثبت آزمون','academy.approved':'تأیید صلاحیت','academy.rejected':'رد صلاحیت','academy.admin_package':'مدیریت پکیج','academy.admin_lesson':'مدیریت درس','academy.admin_question':'مدیریت سؤال','auth.login':'ورود به سامانه','user.created':'تعریف کاربر جدید','user.updated':'ویرایش حساب'})[action]||action;}
 function chooseDemo(a){mobile.value=a.mobile;step.value=1;error.value='';}
 function keyHandler(e){if(e.key==='Escape'){closeForm();mobileMenu.value=false;}}
-onMounted(()=>{initialize();window.addEventListener('hashchange',syncPage);window.addEventListener('keydown',keyHandler);timer=setInterval(()=>{if(resend.value>0)resend.value--;if(expiry.value>0)expiry.value--;},1000);});
+onMounted(()=>{initialize();window.addEventListener('hashchange',syncPage);window.addEventListener('keydown',keyHandler);timer=setInterval(()=>{if(!user.value)loginClock.value=Date.now();},1000);});
 onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.removeEventListener('hashchange',syncPage);window.removeEventListener('keydown',keyHandler);});
 </script>
 <template>
@@ -151,15 +181,16 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    <h2>{{step===1?'خوش آمدید':'تأیید شماره موبایل'}}</h2>
    <p class="muted justify">{{step===1?'شماره موبایلی که توسط مدیریت ثبت شده است را وارد کنید.':'کد پنج‌رقمی را برای تکمیل ورود وارد کنید.'}}</p>
    <form v-if="step===1" @submit.prevent="sendCode" class="form-stack">
-    <label for="mobile">شماره موبایل</label><div class="input-icon"><Smartphone :size="18"/><input id="mobile" v-model="mobile" placeholder="0912 000 0000" dir="ltr" type="tel" inputmode="tel" autocomplete="tel" required maxlength="32"></div>
+    <label for="mobile">شماره موبایل</label><div class="input-icon"><Smartphone :size="18"/><input id="mobile" v-model="mobile" placeholder="0912 000 0000" dir="ltr" type="tel" inputmode="tel" autocomplete="tel" required maxlength="32" :disabled="busy" @input="error=''"></div>
     <div v-if="error" class="error-box" role="alert"><CircleAlert :size="17"/>{{error}}</div>
-    <button class="btn primary full" :disabled="busy">{{busy?'در حال ارسال درخواست...':'دریافت کد ورود'}}<ArrowLeft :size="18"/></button>
+    <button class="btn primary full" :disabled="busy||resend>0">{{busy?'در حال ارسال درخواست...':resend>0?'درخواست بعدی تا '+fa(resend)+' ثانیه':'دریافت کد ورود'}}<ArrowLeft :size="18"/></button>
    </form>
    <form v-else @submit.prevent="verify" class="form-stack">
-    <div class="number-row"><span dir="ltr">{{mobile}}</span><button type="button" class="text-btn" @click="step=1;error=''">ویرایش شماره</button></div>
+    <div class="number-row"><span dir="ltr">{{mobile}}</span><button type="button" class="text-btn" :disabled="busy" @click="step=1;error=''">ویرایش شماره</button></div>
+    <p v-if="reusedCode&&expiry>0" class="hint" role="status">کد قبلی هنوز معتبر است. همان کد را وارد کنید.</p>
     <label for="code">کد تأیید</label><input id="code" class="otp" v-model="code" inputmode="numeric" autocomplete="one-time-code" placeholder="• • • • •" dir="ltr" maxlength="5" required>
     <div v-if="demo" class="hint">کد محیط تست: <b dir="ltr">12345</b></div><div v-if="error" class="error-box" role="alert"><CircleAlert :size="17"/>{{error}}</div>
-    <button class="btn primary full" :disabled="busy||expiry===0">{{busy?'در حال بررسی...':'ورود به پنل'}}<ArrowLeft :size="18"/></button>
+    <button class="btn primary full" :disabled="busy||expiry===0||verifyWait>0">{{busy?'در حال بررسی...':verifyWait>0?'تأیید دوباره تا '+fa(verifyWait)+' ثانیه':'ورود به پنل'}}<ArrowLeft :size="18"/></button>
     <div class="number-row"><span class="muted">اعتبار کد: {{fa(expiry)}} ثانیه</span><button type="button" class="text-btn" :disabled="resend>0||busy" @click="sendCode">{{resend>0?'ارسال مجدد تا '+fa(resend)+' ثانیه':'ارسال کد جدید'}}</button></div>
    </form>
    <div class="secure-note"><LockKeyhole :size="14"/> ورود فقط برای شماره‌های تعریف‌شده توسط مدیریت</div>

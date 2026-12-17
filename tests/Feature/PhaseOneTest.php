@@ -34,9 +34,32 @@ class PhaseOneTest extends TestCase {
         $this->account();$this->postJson('/api/v1/auth/request',['mobile'=>'09120000991'])->assertOk();
         $this->travel(4)->minutes();$this->postJson('/api/v1/auth/verify',['code'=>'12345'])->assertUnprocessable();$this->assertGuest();
     }
-    public function test_resend_cooldown():void{
+    public function test_retry_in_same_session_reuses_sent_code_until_resend_is_available():void{
+        $this->travelTo(now()->startOfSecond());
         $this->account();$this->postJson('/api/v1/auth/request',['mobile'=>'09120000991'])->assertOk();
-        $this->postJson('/api/v1/auth/request',['mobile'=>'09120000991'])->assertStatus(429);
+        $this->travel(20)->seconds();
+        $this->postJson('/api/v1/auth/request',['mobile'=>'+989120000991'])->assertOk()
+            ->assertJsonPath('reused',true)->assertJsonPath('resend_in',40)->assertJsonPath('expires_in',160);
+        $this->travel(41)->seconds();
+        $this->postJson('/api/v1/auth/request',['mobile'=>'09120000991'])->assertOk()->assertJsonPath('expires_in',180);
+    }
+    public function test_resend_from_another_session_returns_remaining_wait():void{
+        $this->travelTo(now()->startOfSecond());
+        $this->account();$this->postJson('/api/v1/auth/request',['mobile'=>'09120000991'])->assertOk();
+        $this->travel(20)->seconds();
+        $this->withSession(['hivad_otp'=>null])->postJson('/api/v1/auth/request',['mobile'=>'09120000991'])
+            ->assertStatus(429)->assertHeader('Retry-After','40')->assertJsonPath('retry_after',40)
+            ->assertJsonPath('retry_scope','mobile');
+    }
+    public function test_failed_sms_has_short_retry_and_does_not_create_a_code():void{
+        $this->account();config(['hivad.demo_mode'=>false,'hivad.otp_driver'=>'webhook','hivad.sms_endpoint'=>'https://sms.example.invalid/send','hivad.sms_token'=>'test-token']);
+        Http::fake(['sms.example.invalid/*'=>Http::sequence()->push([],503)->push([],200)]);
+        $request=['mobile'=>'09120000991'];
+        $this->postJson('/api/v1/auth/request',$request)->assertStatus(503)->assertHeader('Retry-After','15')->assertSessionMissing('hivad_otp');
+        $this->travel(16)->seconds();
+        $this->postJson('/api/v1/auth/request',$request)->assertOk()->assertJsonPath('resend_in',60);
+        $this->postJson('/api/v1/auth/request',$request)->assertOk()->assertJsonPath('reused',true);
+        Http::assertSentCount(2);
     }
     public function test_member_cannot_access_admin_routes():void{
         $this->actingAs($this->account());$this->getJson('/api/v1/admin/users')->assertForbidden();
