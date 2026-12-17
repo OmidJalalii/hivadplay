@@ -806,7 +806,7 @@ test('admin opens project tools from the game and requests only that game report
   {id:32,position:4,title:'مرحلهٔ آینده',status:'scheduled',rules:{decision:true},options:[futureOption]},
  ];
  let removed=false;
- let chatUrl, scopedMarketUrl;
+ let chatUrl, scopedMarketUrl, liveReads=0;
  await page.route('**/api/v1/**',route=>{
   const url=new URL(route.request().url());
   const path=url.pathname.replace('/api/v1','');
@@ -820,6 +820,16 @@ test('admin opens project tools from the game and requests only that game report
    return route.fulfill({json:{projects:[projects[1]],seasons:[]}});
   }
   if(path==='/admin/roadmap/102')return route.fulfill({json:{plan_count:2,levels:stages.map(stage=>({...stage,decision:true})),launch:{ready:true,checks:{funding:true}},demo:true}});
+  if(path==='/admin/games/102/live'){
+   liveReads++;
+   return route.fulfill({json:{
+    server_now:new Date().toISOString(),paused:false,released_at:null,levels:stages,
+    current:{...stages[0],status:'admission',active:liveReads>1?2:1,observers:0},
+    funding:{total:2000000,increases:0,investors:2,capacity:30000000,floor:1000000},
+    members:paginate([{id:72,name:'عضو تازه',status:'active',entry_amount:0}]),
+    events:[{id:'join-1',type:'admission',title:'عضو وارد سطح شد',actor:'عضو تازه',at:new Date().toISOString()}],
+   }});
+  }
   if(path==='/admin/chat'){
    chatUrl=url;
    return route.fulfill({json:{pending_reports:1,stages:[],messages:paginate([])}});
@@ -838,6 +848,10 @@ test('admin opens project tools from the game and requests only that game report
  await expect(page.locator('.admin-game-grid')).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
  expect(scopedMarketUrl.searchParams.get('project_id')).toBe('102');
+ const dashboard=page.getByRole('region',{name:'داشبورد مدیریت بازی'});
+ await expect(dashboard.getByRole('link',{name:'عضو تازه'})).toHaveAttribute('href','#/admin-member?member=72');
+ await expect(dashboard.getByRole('region',{name:'اعضای سطح جاری'})).toContainText('۲ واردشده',{timeout:8000});
+ await page.getByRole('button',{name:'مسیر ساخت بازی',exact:true}).click();
  await page.reload();
  await expect(page.getByRole('heading',{name:'بازی نمونه دوم',exact:true})).toBeVisible();
  const roadmap=page.getByRole('region',{name:'مسیر ساخت بازی'});
@@ -1070,7 +1084,7 @@ test('image previews: game cover selection opens crop and previews the new file 
   const data={'/me':{user},'/config':{demo:true},'/admin/market':{projects:[project],seasons:[]}};
   return r.fulfill({json:data[path]||{}});
  });
- await page.setViewportSize({width:390,height:844});await page.goto('/login#/admin-game?project=102');
+ await page.setViewportSize({width:390,height:844});await page.goto('/login#/admin-game?project=102&tool=details');
  const cover=page.locator('.admin-cover-edit');
  await expect(cover.locator('.game-cover')).toBeVisible();
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=800;c.height=450;const x=c.getContext('2d');x.fillStyle='#cb9b40';x.fillRect(0,0,800,450);return c.toDataURL().split(',')[1];});

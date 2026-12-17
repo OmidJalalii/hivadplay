@@ -16,6 +16,26 @@ class PhaseFiveTest extends TestCase {
   return [$a,$p,$s,$users,$s->options()->orderBy('id')->pluck('id')];
  }
  private function postAs(User $u,ProjectStage $s,string $action,array $data=[]){return $this->actingAs($u)->postJson('/api/v1/'.($u->isAdmin()?'admin/':'').'stages/'.$s->id.'/council/'.$action,$data);}
+ public function test_live_game_dashboard_shows_project_activity_and_aggregate_turnout_for_admins():void{
+  [$admin,$project,$stage,$users,$options]=$this->setupCouncil();
+  $member=$users[0];
+  $this->travel(25)->hours();
+  $this->postAs($member,$stage,'vote',['option_id'=>$options[0]])->assertOk();
+  $this->postAs($member,$stage,'capital',['amount'=>100000,'request_key'=>(string)Str::uuid(),'confirm'=>true])->assertOk();
+  $url='/api/v1/admin/games/'.$project->id.'/live';
+  $this->getJson($url)->assertForbidden();
+  $this->actingAs($admin)->getJson($url)->assertOk()
+   ->assertJsonPath('current.position',$stage->position)
+   ->assertJsonPath('current.active',8)
+   ->assertJsonPath('current.council.voters',1)
+   ->assertJsonPath('current.council.seats',8)
+   ->assertJsonPath('funding.increases',100000)
+   ->assertJsonCount(8,'members.data')
+   ->assertJsonFragment(['title'=>'عضو وارد سطح شد','actor'=>$member->name])
+   ->assertJsonFragment(['title'=>'مشارکت افزایش یافت','actor'=>$member->name,'amount'=>100000])
+   ->assertJsonFragment(['title'=>'شورا شروع شد'])
+   ->assertJsonMissingPath('current.council.options');
+ }
  public function test_capital_is_committed_immediately_and_is_private_and_idempotent():void {
   [$a,$p,$s,$users]=$this->setupCouncil();$u=$users[0];$this->travel(25)->hours();$d=['amount'=>500000,'request_key'=>(string)Str::uuid(),'confirm'=>true];$this->postAs($u,$s,'capital',$d)->assertOk()->assertJsonPath('council.own_requests.0.amount',500000)->assertJsonPath('council.own_requests.0.accepted',400000)->assertJsonPath('capital_receipt.accepted',400000)->assertJsonPath('council.own_stake',2400000);
   $this->postAs($u,$s,'capital',$d)->assertOk();$this->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2600000);$this->actingAs($users[1])->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.own_requests');$this->actingAs($a)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.own_requests');

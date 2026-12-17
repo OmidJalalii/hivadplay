@@ -46,7 +46,7 @@ final class CouncilService {
   $this->flowCache[$c->id]=compact('version','steps');
   return $steps;
  }
- private function flowStep($c,string $phase):?array{
+ public function flowStep($c,string $phase):?array{
   foreach($this->flow($c) as $step)if($step['key']===$phase)return $step;
   return null;
  }

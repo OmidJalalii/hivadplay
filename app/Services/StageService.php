@@ -194,7 +194,7 @@ final class StageService {
    return $s;
   });
  }
- private function admissionProgress(GameProject $p,ProjectStage $s):array {
+ public function admissionProgress(GameProject $p,ProjectStage $s):array {
   $owners=$this->owners($p->investments()->where('status','committed')->get(['user_id','amount']));
   $active=$s->memberships()->where('status','active')->pluck('user_id');
   $qualified=$this->activeOwners($owners)->intersect($active);

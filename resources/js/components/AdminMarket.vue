@@ -10,6 +10,7 @@ import GameCover from './GameCover.vue';
 import GameBuildRoadmap from './GameBuildRoadmap.vue';
 import DecisionFlowEditor from './DecisionFlowEditor.vue';
 const WorkshopPanel=defineAsyncComponent(()=>import('./WorkshopPanel.vue'));
+const AdminGameDashboard=defineAsyncComponent(()=>import('./AdminGameDashboard.vue'));
 const StageWorkspace=defineAsyncComponent(()=>import('./StageWorkspace.vue'));
 const AdminChat=defineAsyncComponent(()=>import('./AdminChat.vue'));
 const AdminFinance=defineAsyncComponent(()=>import('./AdminFinance.vue'));
@@ -39,6 +40,7 @@ const workspace=computed(()=>data.value?.projects.find(game=>game.id===workspace
 const workshopSourceId=computed(()=>Number(/^workshop-run-(\d+)-/.exec(workspace.value?.code||'')?.[1])||null);
 const workspaceSeason=computed(()=>data.value?.seasons.find(season=>season.id===workspace.value?.season_id));
 const workspaceTabs=[
+ {id:'dashboard',label:'داشبورد بازی'},
  {id:'roadmap',label:'مسیر ساخت بازی'},
  {id:'workshop',label:'پنل آزمایش'},
  {id:'details',label:'مشخصات، مبالغ و رسانه'},
@@ -48,7 +50,7 @@ const workspaceTabs=[
  {id:'finance',label:'امور مالی'},
  {id:'production',label:'گزارش تولید و انتشار'},
 ];
-async function openWorkspace(game,section='roadmap'){
+async function openWorkspace(game,section='dashboard'){
  workspaceId.value=game.id;
  await selectWorkspace(section);
 
@@ -61,7 +63,7 @@ async function selectWorkspace(section){
 }
 function navigateWorkspace(section){if(busy.value)return;if(props.focused){location.hash='/admin-game?project='+workspaceId.value+'&tool='+section;}else selectWorkspace(section);}
 function locationToCover(game){location.hash='/admin-game?project='+game.id+'&tool=details&media=cover';}
-function navigateToGame(game,tool='roadmap'){
+function navigateToGame(game,tool='dashboard'){
  location.hash='/admin-game?project='+game.id+'&tool='+tool;
 }
 function cancelLevelSettings(){
@@ -231,6 +233,8 @@ onMounted(async ()=>{
   </div>
  </section>
  <template v-if="workspace">
+  <AdminGameDashboard v-if="workspaceSection==='dashboard'" :key="workspace.id" :project-id="workspace.id"
+   @auth-error="emit('auth-error',$event)"/>
   <GameBuildRoadmap v-if="workspaceSection==='roadmap'" :key="workspace.id" :project-id="workspace.id" admin
    @navigate="openRoadmapStep" @auth-error="emit('auth-error',$event)"/>
   <WorkshopPanel v-if="workspaceSection==='workshop'" :key="workspace.id" :project-id="workspace.id"
