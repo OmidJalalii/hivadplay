@@ -30,10 +30,15 @@ final class BuildWorkshopService
 
     public const RUN_PREFIX = 'workshop-run-';
 
+    public function latestRun(int $sourceId): ?GameProject
+    {
+        return GameProject::where('code','like',self::RUN_PREFIX.$sourceId.'-%')->latest('id')->first();
+    }
+
     public function state(User $admin, int $sourceId): array
     {
         abort_unless(self::enabled() && $admin->active && $admin->isAdmin(), 403);
-        $run = GameProject::where('code','like',self::RUN_PREFIX.$sourceId.'-%')->latest('id')->first();
+        $run = $this->latestRun($sourceId);
         if (!$run) return ['run'=>null];
         $levels = $run->stages()->orderBy('position')->get(['id','position','title','status']);
         $stage = $levels->first(fn($level)=>!in_array($level->status,['draft','scheduled','completed'],true));

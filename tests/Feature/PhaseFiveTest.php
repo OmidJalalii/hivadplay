@@ -36,6 +36,20 @@ class PhaseFiveTest extends TestCase {
    ->assertJsonFragment(['title'=>'شورا شروع شد'])
    ->assertJsonMissingPath('current.council.options');
  }
+ public function test_workshop_dashboard_links_to_the_correct_run_and_keeps_rosters_separate():void{
+  [$admin,$run]=$this->setupCouncil();
+  config(['hivad.blank_workshop'=>true,'hivad.release_enabled'=>false]);
+  $source=$run->replicate()->fill(['code'=>'dashboard-workshop-source']);
+  $source->save();
+  $run->update(['code'=>'workshop-run-'.$source->id.'-dashboard-test']);
+  $this->actingAs($admin)->getJson('/api/v1/admin/games/'.$source->id.'/live')->assertOk()
+   ->assertJsonPath('workshop.latest_run_id',$run->id)
+   ->assertJsonPath('members',null);
+  $this->getJson('/api/v1/admin/games/'.$run->id.'/live')->assertOk()
+   ->assertJsonPath('workshop.source_id',$source->id)
+   ->assertJsonPath('current.active',8)
+   ->assertJsonCount(8,'members.data');
+ }
  public function test_capital_is_committed_immediately_and_is_private_and_idempotent():void {
   [$a,$p,$s,$users]=$this->setupCouncil();$u=$users[0];$this->travel(25)->hours();$d=['amount'=>500000,'request_key'=>(string)Str::uuid(),'confirm'=>true];$this->postAs($u,$s,'capital',$d)->assertOk()->assertJsonPath('council.own_requests.0.amount',500000)->assertJsonPath('council.own_requests.0.accepted',400000)->assertJsonPath('capital_receipt.accepted',400000)->assertJsonPath('council.own_stake',2400000);
   $this->postAs($u,$s,'capital',$d)->assertOk();$this->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2600000);$this->actingAs($users[1])->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.own_requests');$this->actingAs($a)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.own_requests');

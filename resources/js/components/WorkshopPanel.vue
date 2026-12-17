@@ -71,6 +71,7 @@ onMounted(()=>perform('load'));
   <template v-if="run&&enabled">
    <div class="inline-actions">
     <button v-if="!run.release_preview&&run.current?.status!=='blocked'&&run.phase!=='tie_break'" type="button" class="btn primary" :disabled="busy" @click="perform('step')">{{stepLabel}}</button>
+    <a :href="'#/admin-game?project='+run.id+'&tool=dashboard'" class="btn subtle">داشبورد اجرای آزمایشی <ArrowLeft :size="16" aria-hidden="true"/></a>
     <a :href="levelLink" class="btn subtle">{{run.current?'مشاهدهٔ وضعیت سطح جاری':'مشاهدهٔ سطوح آزمایش'}} <ArrowLeft :size="16"/></a>
     <a :href="'#/admin-game?project='+run.id+'&tool=details'" class="btn subtle">تنظیم سقف سهم اجرای آزمایشی</a>
     <button type="button" class="btn subtle" :disabled="busy" @click="perform('load')">به‌روزرسانی</button>

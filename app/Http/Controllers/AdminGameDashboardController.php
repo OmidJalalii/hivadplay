@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{AuditLog,GameProject,ProjectStage};
-use App\Services\{CouncilService,MarketService,StageService};
+use App\Services\{BuildWorkshopService,CouncilService,MarketService,StageService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -28,9 +28,10 @@ final class AdminGameDashboardController {
         'council.question_results_locked'=>'نتیجهٔ رأی‌گیری ثبت شد',
     ];
 
-    public function __invoke(Request $request,int $project,MarketService $market,StageService $stages,CouncilService $councils){
+    public function __invoke(Request $request,int $project,MarketService $market,StageService $stages,CouncilService $councils,BuildWorkshopService $workshop){
         $params=$request->validate(['member_page'=>'sometimes|integer|min:1|max:100000']);
         $game=GameProject::with('season')->findOrFail($project);
+        $isRun=preg_match('/^'.BuildWorkshopService::RUN_PREFIX.'(\d+)-/',$game->code,$source);
         $levels=$game->stages()->orderBy('position')->get();
         $byId=$levels->keyBy('id');
         $current=$levels->first(fn($level)=>!in_array($level->status,['draft','scheduled','completed'],true));
@@ -57,6 +58,10 @@ final class AdminGameDashboardController {
 
         return response()->json([
             'server_now'=>now()->toIso8601String(),
+            'workshop'=>[
+                'source_id'=>$isRun?(int)$source[1]:null,
+                'latest_run_id'=>!$isRun&&BuildWorkshopService::enabled()?$workshop->latestRun($project)?->id:null,
+            ],
             'paused'=>$game->paused,
             'market_status'=>$market->status($game,(int)$funding->total),
             'released_at'=>$game->released_at?->toIso8601String(),

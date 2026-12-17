@@ -102,6 +102,14 @@ onBeforeUnmount(()=>{
   <div v-if="error" class="error-box" role="alert">{{data?'آخرین اطلاعات دریافت‌شده نمایش داده می‌شود. ':''}}{{error}}</div>
   <p v-if="!data&&!error" class="panel empty-state" role="status">در حال دریافت وضعیت بازی…</p>
   <template v-if="data">
+   <div v-if="data.workshop?.source_id||data.workshop?.latest_run_id" class="live-workshop">
+    <div>
+     <b>{{data.workshop.source_id?'داشبورد اجرای آزمایشی':'داشبورد بازی اصلی'}}</b>
+     <small v-if="data.workshop.latest_run_id">اعضا و فعالیت‌های آزمایشی در داشبورد اجرای آزمایشی دیده می‌شوند.</small>
+    </div>
+    <a v-if="data.workshop.source_id" :href="'#/admin-game?project='+data.workshop.source_id+'&tool=workshop'" class="btn subtle">بازگشت به پنل آزمایش <ArrowLeft :size="15" aria-hidden="true"/></a>
+    <a v-else :href="'#/admin-game?project='+data.workshop.latest_run_id+'&tool=dashboard'" class="btn subtle">مشاهدهٔ اجرای آزمایشی <ArrowLeft :size="15" aria-hidden="true"/></a>
+   </div>
    <div class="live-grid">
     <section class="panel live-status">
      <span class="live-kicker"><Flag :size="16" aria-hidden="true"/> وضعیت فعلی</span>
@@ -179,6 +187,8 @@ onBeforeUnmount(()=>{
 .live-heading,.live-heading h2,.live-kicker,.live-time,.live-link,.live-current a,
 .live-people h3,.live-events h3,.live-pagination {display:flex;align-items:center;gap:8px}
 .live-heading {justify-content:space-between;flex-wrap:wrap}
+.live-workshop {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 12px;border:1px solid #edd08645;border-radius:9px}
+.live-workshop small {display:block;color:#bcbec9;font-size:.77rem}
 .live-heading h2,.live-people h3,.live-events h3 {margin:0;color:#f2d58b}
 .live-heading small,.live-current small,.live-levels small,.live-people-list small,.live-events small,.live-events time {color:#bcbec9;font-size:.75rem}
 .live-tag {display:inline-flex;align-items:center;gap:7px;color:#a6ecd4;font-size:.76rem}
