@@ -164,18 +164,49 @@ watch(()=>[project.value?.id,project.value?.journey?.decisions],([id,decisions],
  }
 },{flush:'sync'});
 watch(()=>[project.value?.id,project.value?.journey?.released_at],([id,date],[oldId,oldDate])=>{if(id&&id===oldId&&date&&!oldDate)tab.value='mission';});
+const workshopRun=computed(()=>project.value?.journey?.workshop_run===true);
+const workshopRefreshMs=3000;
 let nextJourneyRefresh=0;
+watch(workshopRun,active=>{
+ if(active)nextJourneyRefresh=Math.min(nextJourneyRefresh,Date.now()+workshopRefreshMs);
+});
 function refreshJourneyClock(){
  clock.value=Date.now();
+ if(document.hidden||busy.value||loading.value||clock.value<nextJourneyRefresh)return;
  const current=stage.value;
  const end=current?.status==='preparation'?current.rest_until:current?.status==='admission'?current.gate_close_at:null;
  const elapsed=end&&Date.parse(end)<=clock.value;
- if(!busy.value&&!loading.value&&clock.value>=nextJourneyRefresh){
-  nextJourneyRefresh=clock.value+(elapsed?5000:10000);
-  load();
- }
+ nextJourneyRefresh=clock.value+(workshopRun.value?workshopRefreshMs:elapsed?5000:10000);
+ load();
 }
-onMounted(()=>{mobileQuery.addEventListener('change',syncMobile);selected.value=takeRequestedProject();window.addEventListener('hashchange',syncSelection);window.addEventListener('keydown',exitChat);window.addEventListener('hivad-feedback-action',feedbackAction);load();nextJourneyRefresh=Date.now()+10000;timer=setInterval(refreshJourneyClock,1000);});onBeforeUnmount(()=>{mobileQuery.removeEventListener('change',syncMobile);clearInterval(timer);clearTimeout(summaryTimer);clearTimeout(descriptionTimer);window.removeEventListener('hashchange',syncSelection);window.removeEventListener('keydown',exitChat);window.removeEventListener('hivad-feedback-action',feedbackAction);document.body.classList.remove('game-focus-open');seq++;request?.abort();});
+function refreshVisibleJourney(){
+ if(document.hidden||!workshopRun.value)return;
+ nextJourneyRefresh=0;
+ refreshJourneyClock();
+}
+onMounted(()=>{
+ mobileQuery.addEventListener('change',syncMobile);
+ selected.value=takeRequestedProject();
+ window.addEventListener('hashchange',syncSelection);
+ window.addEventListener('keydown',exitChat);
+ window.addEventListener('hivad-feedback-action',feedbackAction);
+ window.addEventListener('focus',refreshVisibleJourney);
+ document.addEventListener('visibilitychange',refreshVisibleJourney);
+ load();
+ nextJourneyRefresh=Date.now()+10000;
+ timer=setInterval(refreshJourneyClock,1000);
+});
+onBeforeUnmount(()=>{
+ mobileQuery.removeEventListener('change',syncMobile);
+ clearInterval(timer);clearTimeout(summaryTimer);clearTimeout(descriptionTimer);
+ window.removeEventListener('hashchange',syncSelection);
+ window.removeEventListener('keydown',exitChat);
+ window.removeEventListener('hivad-feedback-action',feedbackAction);
+ window.removeEventListener('focus',refreshVisibleJourney);
+ document.removeEventListener('visibilitychange',refreshVisibleJourney);
+ document.body.classList.remove('game-focus-open');
+ seq++;request?.abort();
+});
 </script>
 <template>
  <div class="member-experience" :class="{'game-chat-focus':chatFocus,'has-game-tabs':started}">

@@ -78,7 +78,7 @@ onMounted(()=>perform('load'));
    </div>
    <div v-if="run.viewer" class="workshop-member">
     <div><h4>نمای کاربر آزمایشی</h4>
-     <p v-if="isolatedHost">نمای کاربر روی نشانی محلی جدا باز می‌شود.</p>
+     <p v-if="isolatedHost">نمای کاربر روی نشانی محلی جدا باز می‌شود. بعد از هر گام، به همان تب برگردید تا وضعیت تازه را ببینید.</p>
      <p>شمارهٔ ورود <bdi dir="ltr">{{run.viewer.mobile}}</bdi> · کد آزمایشی <bdi dir="ltr">{{run.viewer.demo_code}}</bdi></p>
     </div>
     <div class="inline-actions">
