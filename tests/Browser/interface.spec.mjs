@@ -550,6 +550,30 @@ test('wallet opens the charge receipt and lets the member reopen it',async({page
  await fit(page);
 });
 
+test('demo wallet previews the charge dialog without posting a transaction',async({page})=>{
+ await mock(page,{verified:true});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:360,height:760});
+ let demo=true,posts=0;
+ await page.route('**/api/v1/wallet?*',r=>r.fulfill({json:{
+  demo,market_access:false,available_balance:5000000,gift_balance:5000000,cash_balance:0,entries:paginate([]),
+ }}));
+ await page.route('**/api/v1/wallet/topup',r=>{posts++;return r.fulfill({status:500});});
+ await page.goto('/login#/wallet');
+ const preview=page.getByRole('button',{name:'پیش‌نمایش دیالوگ شارژ'});
+ await preview.click();
+ const receipt=page.getByRole('dialog',{name:'کیف پولت شارژ شد'});
+ await expect(receipt).toContainText('موجودی کیف پول تغییری نکرده است');
+ await expect(receipt).toContainText('۷٬۰۰۰٬۰۰۰ تومان');
+ await receipt.getByRole('button',{name:'بازگشت به کیف پول'}).click();
+ await expect(page.locator('.wallet-amount')).toContainText('۵٬۰۰۰٬۰۰۰');
+ expect(posts).toBe(0);
+ demo=false;
+ await page.reload();
+ await expect(page.locator('.wallet-amount')).toContainText('۵٬۰۰۰٬۰۰۰');
+ await expect(preview).toHaveCount(0);
+});
+
 test('merit reveal waits for approval, replays, and a real badge can be featured', async({page})=>{
  const err=errors(page);
  await mock(page,{verified:true});

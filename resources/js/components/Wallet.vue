@@ -9,6 +9,12 @@ const emit=defineEmits(['auth-error']);const data=ref(null),error=ref(''),notice
 let key=requestKey();const valid=computed(()=>Number.isSafeInteger(amount.value)&&amount.value>=100000&&amount.value<=100000000);
 const receiptDialog=ref(null),confirmedReceipt=ref(null),lastCredit=ref(null);
 const latestReceipt=computed(()=>confirmedReceipt.value||topupReceipt(lastCredit.value,data.value));
+function previewTopup(){
+ if(!data.value?.demo||busy.value||!valid.value)return;
+ const current=Number(data.value.available_balance);
+ const balance=Number.isSafeInteger(current+amount.value)?current+amount.value:null;
+ receiptDialog.value?.show({amount:amount.value,balance},{preview:true});
+}
 const names={gift:'اعتبار هدیه عضویت',demo_topup:'شارژ آزمایشی',investment_gift:'مشارکت از هدیه',investment_cash:'مشارکت از شارژ آزمایشی',council_hold_gift:'رزرو هدیه شورا',council_hold_cash:'رزرو شارژ شورا',council_release_gift:'برگشت هدیه کنارگذاشته‌شده',council_release_cash:'برگشت اعتبار کنارگذاشته‌شده'};
 let loadId=0;
 async function load(){
@@ -58,10 +64,22 @@ onMounted(load);
   <button v-if="latestReceipt" type="button" class="text-btn" @click="receiptDialog?.show(latestReceipt,{animate:false})">مشاهدهٔ رسید شارژ</button>
  </div>
  <section class="panel"><div class="panel-head"><div><h3>موجودی قابل استفاده</h3><p>مبلغ به تومان</p></div><Gift class="gold-text" :size="27"/></div><div class="wallet-amount">{{data?fa(data.available_balance):'—'}} <small>تومان</small></div><div class="academy-metrics"><div><small>اعتبار هدیه باقی‌مانده</small><strong>{{fa(data?.gift_balance)}} تومان</strong></div><div><small>شارژ آزمایشی باقی‌مانده</small><strong>{{fa(data?.cash_balance)}} تومان</strong></div></div><div class="hint"><Info :size="17"/> برداشت وجه و پرداخت بانکی واقعی فعال نیست. برای ثبت مشارکت، ابتدا از هدیه و بعد از شارژ آزمایشی استفاده می‌شود.</div></section>
- <section v-if="data?.demo&&data.market_access" class="panel"><div class="panel-head"><div><h3>شارژ آزمایشی کیف پول</h3><p>بدون درگاه بانکی و کسر وجه واقعی</p></div><Plus :size="22"/></div><form class="form-stack" @submit.prevent="topup"><AmountSlider v-model="amount" label="مبلغ شارژ" :min="100000" :max="100000000" :step="100000" :disabled="busy" @change="confirm=false;key=requestKey()"/><label class="toggle-row"><input type="checkbox" v-model="confirm"> تأیید می‌کنم که این تراکنش صرفاً آزمایشی است.</label><button class="btn primary" :disabled="busy||!valid||!confirm">ثبت شارژ آزمایشی</button></form></section>
+ <section v-if="data?.demo" class="panel">
+  <div class="panel-head"><div><h3>شارژ آزمایشی کیف پول</h3><p>بدون درگاه بانکی و کسر وجه واقعی</p></div><Plus :size="22"/></div>
+  <form v-if="data.market_access" class="form-stack" @submit.prevent="topup">
+   <AmountSlider v-model="amount" label="مبلغ شارژ" :min="100000" :max="100000000" :step="100000" :disabled="busy" @change="confirm=false;key=requestKey()"/>
+   <label class="toggle-row"><input type="checkbox" v-model="confirm"> تأیید می‌کنم که این تراکنش صرفاً آزمایشی است.</label>
+   <button class="btn primary" :disabled="busy||!valid||!confirm">ثبت شارژ آزمایشی</button>
+  </form>
+  <button type="button" class="text-btn wallet-preview" :disabled="busy||!valid" @click="previewTopup">پیش‌نمایش دیالوگ شارژ</button>
+ </section>
  <section class="panel"><div class="panel-head"><div><h3>تاریخچه اعتبار</h3><p>سوابق ثبت‌شده قابل ویرایش نیستند.</p></div><button class="btn subtle" @click="load"><RefreshCw :size="16"/> به‌روزرسانی</button></div>
   <div v-for="e in data?.entries?.data||[]" :key="e.id" class="activity-row"><div class="activity-icon"><component :is="e.amount>=0?ArrowDownLeft:ArrowUpRight" :size="18"/></div><div><b>{{names[e.kind]||e.kind}} <span v-if="e.metadata?.title">· {{e.metadata.title}}</span></b><small>{{dateFa(e.created_at)}}</small></div><strong :class="e.amount>=0?'gold-text':'debit-text'">{{e.amount>=0?'+':'−'}}{{fa(Math.abs(e.amount))}} تومان</strong></div>
   <div v-if="!data?.entries?.data?.length" class="empty-state">{{data?'هنوز تراکنشی ثبت نشده است.':'در حال دریافت...'}}</div>
   <div v-if="data?.entries?.last_page>1" class="pagination"><span>صفحه {{fa(page)}}</span><div><button class="btn subtle" :disabled="page===1||busy" @click="page--;load()">قبلی</button><button class="btn subtle" :disabled="page>=data.entries.last_page||busy" @click="page++;load()">بعدی</button></div></div>
  </section>
 </template>
+
+<style scoped>
+.wallet-preview {display:inline-flex;align-items:center;min-height:44px;margin-block-start:6px}
+</style>

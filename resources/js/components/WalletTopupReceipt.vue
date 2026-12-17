@@ -4,14 +4,15 @@ import {Wallet,X} from 'lucide-vue-next';
 import {fa} from '../api';
 import {playGameSound} from '../gameFeedback';
 
-const dialog=ref(null),done=ref(null),receipt=ref(null),rolling=ref(0);
+const dialog=ref(null),done=ref(null),receipt=ref(null),rolling=ref(0),isPreview=ref(false);
 let frame;
 function stop(){
  if(frame!=null)cancelAnimationFrame(frame);
  frame=null;
 }
-async function show(value,{animate=true}={}){
+async function show(value,{animate=true,preview=false}={}){
  receipt.value=value;
+ isPreview.value=preview;
  stop();
  rolling.value=value.amount;
  await nextTick();
@@ -51,10 +52,11 @@ defineExpose({show});
     <div class="gf-symbol" aria-hidden="true"><Wallet :size="38" :stroke-width="1.6"/></div>
     <div class="gf-content">
      <b id="wallet-topup-title">کیف پولت شارژ شد</b>
-     <p>اعتبار آزمایشی به کیف پولت اضافه شد.</p>
+     <p v-if="isPreview">پیش‌نمایش آزمایشی · موجودی کیف پول تغییری نکرده است.</p>
+     <p v-else>اعتبار آزمایشی به کیف پولت اضافه شد.</p>
      <dl class="gf-credit">
-      <div><dt>اعتبار افزوده‌شده</dt><dd><span aria-hidden="true">+{{fa(rolling)}} تومان</span><span class="sr-only">{{fa(receipt.amount)}} تومان</span></dd></div>
-      <div v-if="receipt.balance!=null"><dt>موجودی قابل استفاده</dt><dd>{{fa(receipt.balance)}} تومان</dd></div>
+      <div><dt>{{isPreview?'مبلغ نمونهٔ شارژ':'اعتبار افزوده‌شده'}}</dt><dd><span aria-hidden="true">+{{fa(rolling)}} تومان</span><span class="sr-only">{{fa(receipt.amount)}} تومان</span></dd></div>
+      <div v-if="receipt.balance!=null"><dt>{{isPreview?'موجودی فرضی پس از شارژ':'موجودی قابل استفاده'}}</dt><dd>{{fa(receipt.balance)}} تومان</dd></div>
      </dl>
     </div>
    </div>
