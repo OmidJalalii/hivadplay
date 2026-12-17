@@ -50,6 +50,32 @@ class PhaseFiveTest extends TestCase {
    ->assertJsonPath('current.active',8)
    ->assertJsonCount(8,'members.data');
  }
+ public function test_a_fresh_workshop_run_starts_with_new_accounts_and_no_prior_stage_activity():void{
+  [$admin,$source]=$this->setupCouncil();
+  config(['hivad.blank_workshop'=>true,'hivad.release_enabled'=>false]);
+  $workshop=app(\App\Services\BuildWorkshopService::class);
+  $workshop->startClean($admin,$source->id);
+  $first=$workshop->latestRun($source->id);
+  $workshop->advance($admin,$first->id);
+  $workshop->advance($admin,$first->id);
+  $firstViewer=$workshop->state($admin,$source->id)['run']['viewer']['mobile'];
+  $this->assertSame('admission',$first->stages()->orderBy('position')->firstOrFail()->status);
+
+  $workshop->startClean($admin,$source->id);
+  $second=$workshop->latestRun($source->id);
+  $this->assertNotSame($first->id,$second->id);
+  $this->assertFalse($second->investments()->exists());
+  $this->assertSame('draft',$second->stages()->orderBy('position')->firstOrFail()->status);
+  $workshop->advance($admin,$second->id);
+
+  $secondState=$workshop->state($admin,$source->id)['run'];
+  $this->assertNotSame($firstViewer,$secondState['viewer']['mobile']);
+  $this->assertSame('preparation',$secondState['current']->status);
+  $this->assertSame('admission',$first->stages()->orderBy('position')->firstOrFail()->status);
+  $member=User::where('mobile',$secondState['viewer']['mobile'])->firstOrFail();
+  $this->actingAs($member)->getJson('/api/v1/stages')->assertOk()
+   ->assertJsonCount(1,'projects')->assertJsonPath('projects.0.id',$second->id);
+ }
  public function test_capital_is_committed_immediately_and_is_private_and_idempotent():void {
   [$a,$p,$s,$users]=$this->setupCouncil();$u=$users[0];$this->travel(25)->hours();$d=['amount'=>500000,'request_key'=>(string)Str::uuid(),'confirm'=>true];$this->postAs($u,$s,'capital',$d)->assertOk()->assertJsonPath('council.own_requests.0.amount',500000)->assertJsonPath('council.own_requests.0.accepted',400000)->assertJsonPath('capital_receipt.accepted',400000)->assertJsonPath('council.own_stake',2400000);
   $this->postAs($u,$s,'capital',$d)->assertOk();$this->getJson('/api/v1/wallet')->assertJsonPath('gift_balance',2600000);$this->actingAs($users[1])->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.own_requests');$this->actingAs($a)->getJson('/api/v1/stages/'.$s->id.'/council')->assertJsonCount(0,'council.own_requests');

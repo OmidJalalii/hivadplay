@@ -133,9 +133,9 @@ async function sendCode(){
 }
 async function verify(){loginClock.value=Date.now();if(busy.value||verifyWait.value>0||expiry.value===0)return;busy.value=true;error.value='';
  try{const r=await api('/auth/verify','POST',{code:String(code.value)});user.value=r.user;step.value=1;code.value='';dash.value=null;if(user.value.role==='member'&&requestedMemberJourney())syncPage();else go('dashboard');toast('به هیواد پلی خوش آمدید.');}catch(e){error.value=e.message;setLoginHold(verifyHold,e,currentMobile.value);}finally{busy.value=false;}}
-async function logout(){try{await api('/auth/logout','POST',{});}catch(e){if(![401,403,419].includes(e.status)){toast(e.message);return;}}
+async function logout(keepJourney=false){const target=keepJourney===true?requestedMemberJourney():null;try{await api('/auth/logout','POST',{});}catch(e){if(![401,403,419].includes(e.status)){toast(e.message);return;}}
  user.value=null;dash.value=null;users.value=[];step.value=1;code.value='';mobile.value='';page.value='login';mobileMenu.value=false;dialog.value=false;
- window.history.replaceState(null,'','#/login');error.value='';try{demo.value=(await api('/config')).demo;}catch{}}
+ window.history.replaceState(null,'',target||'#/login');error.value='';try{demo.value=(await api('/config')).demo;}catch{}}
 async function loadDashboard(){if(dashBusy.value)return;dashBusy.value=true;dashError.value='';
  try{dash.value=await api('/admin/dashboard');}catch(e){dashError.value=e.message;handleAuthError(e);}finally{dashBusy.value=false;}}
 async function loadUsers(){if(!isAdmin.value)return;const id=++serial;listBusy.value=true;listError.value='';
@@ -239,7 +239,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     <Market v-else-if="page==='market'&&isMember" @auth-error="handleAuthError"/>
     <Portfolio v-else-if="page==='portfolio'&&isMember" @auth-error="handleAuthError"/>
     <AdminMarket v-else-if="['admin-market','admin-game'].includes(page)&&isAdmin" :focused="page==='admin-game'" :key="marketplaceRoute" @auth-error="handleAuthError"/>
-    <component :is="journeyView" v-else-if="page==='stages'&&isMember" :key="journeyAttempt" :member-id="user.id" @auth-error="handleAuthError"/>
+    <component :is="journeyView" v-else-if="page==='stages'&&isMember" :key="journeyAttempt" :member-id="user.id" @auth-error="handleAuthError" @switch-account="logout(true)"/>
     <StaffGameWorkspace v-else-if="(page==='finance'&&isFinance)||(page==='production'&&isProduction)" :key="marketplaceRoute" :finance="isFinance" @auth-error="handleAuthError"/>
     <MemberClub :member-id="user.id" v-else-if="page==='club'&&isMember" @auth-error="handleAuthError"/>
     <AdminClub v-else-if="page==='admin-club'&&isAdmin" @auth-error="handleAuthError"/>

@@ -20,7 +20,7 @@ import ProjectClub from './ProjectClub.vue';
 import GameSoundToggle from './GameSoundToggle.vue';
 import ContextHelp from './ContextHelp.vue';
 import {decisionFeedbackRows,gameFeedback,gameFeedbackOnce} from '../gameFeedback';
-const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['auth-error']);const projects=ref([]),selected=ref(null),loaded=ref(false),loading=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),tab=ref('mission'),chatRevision=ref(0),clock=ref(Date.now());let key=requestKey(),timer,seq=0;const attemptedBegin=new Set(),attemptedRelease=new Set();const reportRequest=ref(0);
+const props=defineProps({memberId:[Number,String]});const emit=defineEmits(['auth-error','switch-account']);const unavailableProject=ref(false);const projects=ref([]),selected=ref(null),loaded=ref(false),loading=ref(false),error=ref(''),notice=ref(''),busy=ref(false),ack=ref(false),tab=ref('mission'),chatRevision=ref(0),clock=ref(Date.now());let key=requestKey(),timer,seq=0;const attemptedBegin=new Set(),attemptedRelease=new Set();const reportRequest=ref(0);
 const project=computed(()=>projects.value.find(p=>p.id===selected.value));const stage=computed(()=>project.value?.stages.find(s=>!['scheduled','completed'].includes(s.status))||null);const mission=computed(()=>gameMission(project.value,stage.value,clock.value));const sections=computed(()=>journeySections(project.value,stage.value,mission.value));const nextLevel=computed(()=>journeyLevels(project.value,stage.value).find(s=>s.state==='next'));const memberState=computed(()=>project.value?.journey?.paused?'بازی متوقف است':stage.value?.membership?.status==='active'?'عضو فعال این مرحله':stage.value?.membership?.status==='observer'?'مشاهده‌گر این مرحله':'مشارکت ثبت شده');const gateOpen=computed(()=>stage.value?.status==='admission'&&Date.parse(stage.value.gate_close_at)>clock.value);const canJoin=computed(()=>gateOpen.value&&mission.value.target==='entry'&&!firstFree.value);
 const entryOptionGroups=computed(()=>{
  const options=stage.value?.options||[];
@@ -120,7 +120,8 @@ async function load(){
  const id=++seq;
  request?.abort();
  loading.value=true;
- try{const r=await fetchJourney(id);if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&projects.value.length){if(selected.value!==null){error.value='این بازی در مسیر شما نیست.';loaded.value=true;return;}pick(projects.value[0]);}loaded.value=true;error.value='';await beginDemoIfNeeded();const p=project.value;if(p?.journey?.solo_demo&&p.journey.member_access&&!p.journey.paused&&allDone.value&&!released.value&&!busy.value&&!attemptedRelease.has(p.id)){attemptedRelease.add(p.id);await advanceDemo();}}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}finally{if(id===seq)loading.value=false;}}
+ unavailableProject.value=false;
+ try{const r=await fetchJourney(id);if(id!==seq)return;projects.value=r.projects||[];if(!project.value&&selected.value!==null){unavailableProject.value=true;error.value='این اجرا برای حساب فعلی در دسترس نیست.';loaded.value=true;return;}if(!project.value&&projects.value.length)pick(projects.value[0]);loaded.value=true;error.value='';await beginDemoIfNeeded();const p=project.value;if(p?.journey?.solo_demo&&p.journey.member_access&&!p.journey.paused&&allDone.value&&!released.value&&!busy.value&&!attemptedRelease.has(p.id)){attemptedRelease.add(p.id);await advanceDemo();}}catch(e){if(id===seq){error.value=e.message;emit('auth-error',e);}}finally{if(id===seq)loading.value=false;}}
 async function beginDemoIfNeeded(force=false){
  const p=project.value;
  if(!p?.journey?.solo_demo||p.journey.paused||!p.journey.member_access||p.stages.length||!p.journey.own_amount||busy.value||(!force&&attemptedBegin.has(p.id)))return;
@@ -211,7 +212,7 @@ onBeforeUnmount(()=>{
 <template>
  <div class="member-experience" :class="{'game-chat-focus':chatFocus,'has-game-tabs':started}">
   <div v-show="!chatFocus" class="hp-subnav"><a href="#/portfolio" class="icon-btn back-icon" aria-label="بازگشت به بازی‌های من" title="بازگشت به بازی‌های من"><ArrowRight :size="23"/></a><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="18"/></button></div>
-  <div v-if="error" class="error-box" role="alert"><span>{{error}}</span><button v-if="!project" type="button" class="btn subtle" :disabled="loading" @click="load">تلاش دوباره</button></div><div v-if="notice" v-show="!chatFocus" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
+  <div v-if="error" class="error-box" role="alert"><span>{{error}}</span><button v-if="unavailableProject" type="button" class="btn primary" @click="emit('switch-account')">ورود با حساب دیگر</button><button v-else-if="!project" type="button" class="btn subtle" :disabled="loading" @click="load">تلاش دوباره</button></div><div v-if="notice" v-show="!chatFocus" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
   <div v-if="!loaded&&!error" class="panel empty-state">در حال دریافت مسیر بازی…</div>
   <section v-else-if="!project&&loaded&&!error" class="panel hp-empty"><Gamepad2 :size="36"/><h3>هنوز بازی‌ای در مسیر شما نیست</h3><a href="#/market" class="btn primary">مشاهده بازار</a></section>
   <template v-if="project">

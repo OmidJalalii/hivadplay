@@ -202,8 +202,9 @@ final class BuildWorkshopService
                 $this->fail('حداقل مشارکت، کف و ظرفیت بازی برای تأمین با اعضای هم‌سهم سازگار نیستند. مقادیر را در شناسنامه بررسی کنید.');
             }
             $version = hash('sha256', json_encode($this->market->terms($game), JSON_THROW_ON_ERROR));
+            $runId = str_starts_with($game->code,self::RUN_PREFIX) ? $game->id : null;
             for ($index=1; $index<=$count; $index++) {
-                $bot = $this->bot($admin, $index);
+                $bot = $this->bot($admin, $index, $runId);
                 $this->credit($bot, $amount);
                 $this->market->invest($bot, $game->id, $amount, (string)Str::uuid(), $version, workshop: true);
             }
@@ -213,20 +214,29 @@ final class BuildWorkshopService
         return 'مشارکت آزمایشی ثبت شد و اولین سطح آمادهٔ اجراست.';
     }
 
-    private function bot(User $admin, int $index): User
+    private function bot(User $admin, int $index, ?int $runId=null): User
     {
-        $mobile = '0912001'.str_pad((string)$index, 4, '0', STR_PAD_LEFT);
-        $existing = User::where('mobile', $mobile)->first();
-        if ($existing) {
-            if (!$this->isBot($existing)) $this->fail('شمارهٔ رزرو کارگاه در اختیار حساب دیگری است.');
-            return $existing;
+        $fields=['name'=>'عضو خودکار کارگاه '.$index,'role'=>'member','membership_level'=>2,'active'=>true];
+        if ($runId===null) {
+            $mobile = '0912001'.str_pad((string)$index, 4, '0', STR_PAD_LEFT);
+            $bot = User::firstOrCreate(['mobile'=>$mobile],$fields);
+            if (!$bot->wasRecentlyCreated) {
+                if (!$this->isBot($bot)) $this->fail('شمارهٔ رزرو کارگاه در اختیار حساب دیگری است.');
+                return $bot;
+            }
+        } else {
+            // A fresh run needs fresh accounts so wallet and game history stay isolated.
+            for ($attempt=0;$attempt<12;$attempt++) {
+                $mobile = '091299'.str_pad((string)random_int(0,99999),5,'0',STR_PAD_LEFT);
+                $bot = User::firstOrCreate(['mobile'=>$mobile],$fields);
+                if ($bot->wasRecentlyCreated) break;
+            }
+            if (!$bot->wasRecentlyCreated) $this->fail('شمارهٔ آزمایشی آزاد پیدا نشد. دوباره تلاش کنید.');
         }
-
         $package = MembershipPackage::where('code', 'complete')->firstOrFail();
-        $bot = User::create(['name'=>'عضو خودکار کارگاه '.$index,'mobile'=>$mobile,'role'=>'member','membership_level'=>2,'active'=>true]);
         $order = MembershipOrder::create([
             'user_id'=>$bot->id,'package_id'=>$package->id,'reference'=>(string)Str::uuid(),
-            'snapshot'=>['code'=>'complete','title'=>$package->title,'price'=>0,'gift'=>0,'training'=>true,'market'=>true,'workshop_bot'=>true],
+            'snapshot'=>['code'=>'complete','title'=>$package->title,'price'=>0,'gift'=>0,'training'=>true,'market'=>true,'workshop_bot'=>true,'workshop_run_id'=>$runId],
             'payment_mode'=>'demo','paid_at'=>now(),
         ]);
         AcademyAttempt::create([

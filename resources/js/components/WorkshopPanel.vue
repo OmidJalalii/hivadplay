@@ -42,7 +42,7 @@ async function perform(action){
  try{
   if(action==='new'){
    run.value=(await api(root,'POST',{})).run;
-   notice.value='اجرای تازه آماده است.';
+   notice.value='اجرای تازه از سطح اول آماده شد. «شبیه‌سازی مشارکت و شروع بازی» را بزنید تا حساب‌های تازهٔ این اجرا ساخته شوند.';
   }else{
    if(action==='step')notice.value=(await api('/admin/roadmap/'+run.value.id+'/test-step','POST',{})).message;
    run.value=(await api(root)).run;
@@ -69,6 +69,7 @@ onMounted(()=>perform('load'));
   <p v-if="error" class="error-box" role="alert">{{error}}</p>
   <p v-if="notice" class="academy-success" role="status">{{notice}}</p>
   <template v-if="run&&enabled">
+   <p class="muted">اجرای آزمایشی {{fa(run.id)}}</p>
    <div class="inline-actions">
     <button v-if="!run.release_preview&&run.current?.status!=='blocked'&&run.phase!=='tie_break'" type="button" class="btn primary" :disabled="busy" @click="perform('step')">{{stepLabel}}</button>
     <a :href="'#/admin-game?project='+run.id+'&tool=dashboard'" class="btn subtle">داشبورد اجرای آزمایشی <ArrowLeft :size="16" aria-hidden="true"/></a>
@@ -79,7 +80,7 @@ onMounted(()=>perform('load'));
    <div v-if="run.viewer" class="workshop-member">
     <div><h4>نمای کاربر آزمایشی</h4>
      <p v-if="isolatedHost">نمای کاربر روی نشانی محلی جدا باز می‌شود. بعد از هر گام، به همان تب برگردید تا وضعیت تازه را ببینید.</p>
-     <p>شمارهٔ ورود <bdi dir="ltr">{{run.viewer.mobile}}</bdi> · کد آزمایشی <bdi dir="ltr">{{run.viewer.demo_code}}</bdi></p>
+     <p>با شمارهٔ همین اجرا وارد شوید. شمارهٔ ورود <bdi dir="ltr">{{run.viewer.mobile}}</bdi> · کد آزمایشی <bdi dir="ltr">{{run.viewer.demo_code}}</bdi></p>
     </div>
     <div class="inline-actions">
      <a v-if="isolatedHost" class="btn subtle" :href="memberLink" target="_blank" rel="noopener noreferrer">باز کردن نمای کاربر <ArrowLeft :size="16"/></a>
