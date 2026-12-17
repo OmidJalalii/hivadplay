@@ -235,7 +235,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
     </template>
     <div v-else-if="page==='academy'&&isMember" class="member-academy"><Academy @updated="refreshMember" @auth-error="handleAuthError"/></div>
     <AdminAcademy v-else-if="page==='admin-academy'&&isAdmin" @updated="refreshMember" @auth-error="handleAuthError"/>
-    <WalletPage v-else-if="page==='wallet'&&isMember" @auth-error="handleAuthError"/>
+    <WalletPage v-else-if="page==='wallet'&&isMember" :key="user.id" :member-id="user.id" @auth-error="handleAuthError"/>
     <Market v-else-if="page==='market'&&isMember" @auth-error="handleAuthError"/>
     <Portfolio v-else-if="page==='portfolio'&&isMember" @auth-error="handleAuthError"/>
     <AdminMarket v-else-if="['admin-market','admin-game'].includes(page)&&isAdmin" :focused="page==='admin-game'" :key="marketplaceRoute" @auth-error="handleAuthError"/>

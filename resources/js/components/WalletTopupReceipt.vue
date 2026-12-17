@@ -5,6 +5,7 @@ import {fa} from '../api';
 import {playGameSound} from '../gameFeedback';
 
 const dialog=ref(null),done=ref(null),receipt=ref(null),rolling=ref(0),isPreview=ref(false);
+const emit=defineEmits(['dismiss']);
 let frame;
 function stop(){
  if(frame!=null)cancelAnimationFrame(frame);
@@ -38,6 +39,7 @@ async function show(value,{animate=true,preview=false}={}){
 function dismiss(){
  stop();
  try{dialog.value.close();}catch{dialog.value.removeAttribute('open');}
+ emit('dismiss',isPreview.value);
 }
 onBeforeUnmount(stop);
 defineExpose({show});
