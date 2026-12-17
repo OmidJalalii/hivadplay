@@ -10,3 +10,66 @@
  color:#ffe4a2;background:#d8a64426;border:1px solid #dcb56366;
 }
 :is(.council-option,.question-option) .vote-select[aria-pressed=true]{border-color:#e0bd69;color:#ffe6a8;background:#d5a74724}
+
+.council-option-marks {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:space-between;
+ gap:6px;
+}
+.council-option-marks .council-leader-mark {margin:0;margin-inline-start:auto}
+.council-option-marks .council-leader-mark:only-child {margin-inline:auto}
+.council-personal-mark {
+ display:inline-flex;
+ align-items:center;
+ gap:6px;
+ padding:4px 9px;
+ border-radius:7px;
+ background:#9bffe5;
+ color:#102820;
+ font-size:.78rem;
+ font-weight:800;
+}
+.council-panel :is(.council-option,.question-option)[data-personal-choice=true] {
+ position:relative;
+ isolation:isolate;
+ border-color:#7affd9;
+ border-inline-start-width:3px;
+ background:radial-gradient(ellipse at right top,#224a44,transparent 80%),#16272b;
+ box-shadow:inset 0 0 18px #71ffd219,0 0 16px #52ffd23d;
+ animation:council-choice-glow 760ms ease-out both;
+}
+.council-panel :is(.council-option,.question-option)[data-personal-choice=true]::before {
+ content:"";
+ position:absolute;
+ inset:0;
+ z-index:-1;
+ border-radius:inherit;
+ background:linear-gradient(108deg,transparent 40%,#a3ffe755 50%,transparent 60%) no-repeat;
+ background-size:240% 100%;
+ background-position:0 0;
+ pointer-events:none;
+ animation:council-choice-sweep 680ms ease-out both;
+}
+.council-panel [data-personal-choice=true] .council-option-details>summary,
+.council-panel [data-personal-choice=true] .question-option-heading>b {
+ color:#eefff9;
+}
+.council-panel [data-personal-choice=true] .vote-select[aria-pressed=true] {
+ color:#caffef;
+ border-color:#70f9d6a1;
+ background:#24524b;
+}
+@keyframes council-choice-glow {
+ from {box-shadow:inset 0 0 24px #aaffea3d,0 0 25px #52ffd270}
+ to {box-shadow:inset 0 0 18px #71ffd219,0 0 16px #52ffd23d}
+}
+@keyframes council-choice-sweep {
+ from {background-position:0 0;opacity:1}
+ to {background-position:100% 0;opacity:0}
+}
+@media (prefers-reduced-motion:reduce) {
+ .council-panel :is(.council-option,.question-option)[data-personal-choice=true] {animation:none}
+ .council-panel [data-personal-choice=true]::before {display:none}
+}

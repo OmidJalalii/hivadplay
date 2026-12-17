@@ -375,12 +375,16 @@ test('member vote is saved with one click and public support is not shown during
  await page.getByRole('button',{name:'بازگشت به مأموریت'}).click();
  await page.setViewportSize({width:1440,height:900});
  await expect(option.getByRole('button',{name:'انتخاب شما'})).toHaveAttribute('aria-pressed','true');
+ await expect(option).toHaveAttribute('data-personal-choice','true');
+ await expect(option.locator('.council-personal-mark')).toBeVisible();
  await expect(option.locator('.vote-support strong')).toHaveText('۶۰٪');expect(posts).toBe(1);
  await expect(page.locator('.council-timeflow')).toBeVisible();
  await expect(page.locator('.ct-permission')).toHaveText('تغییر انتخاب باز است');
  const first=page.locator('.council-option').filter({hasText:'داستان اول'});
  await first.getByRole('button',{name:'انتخاب این گزینه'}).click();
  await expect(first.getByRole('button',{name:'انتخاب شما'})).toBeVisible();expect(posts).toBe(2);
+ await expect(first.locator('.council-personal-mark')).toHaveText('انتخاب شما');
+ await expect(option.locator('.council-personal-mark')).toHaveCount(0);
  const sound=page.getByRole('button',{name:'قطع صدای رویدادها',exact:true});await sound.click();await expect(page.getByRole('button',{name:'فعال کردن صدای رویدادها',exact:true})).toBeVisible();expect(await page.evaluate(()=>localStorage.getItem('hivadplay.sound.v1'))).toBe('off');
  peers=3;await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();await expect(page.locator('.game-feedback')).toContainText('هم‌نظر تازه!');
  phase='final_vote';await page.locator('.hp-subnav button[aria-label="به‌روزرسانی"]').first().click();

@@ -69,8 +69,13 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
  <p v-if="!completed" class="hint">اگر رأی کافی ثبت نشود، نتیجه با رأی‌های همین نوبت تعیین می‌شود. جای خالی با پیش‌فرض‌ها و سپس به ترتیب ثبت گزینه‌های تأییدشده پر می‌شود.<template v-if="defaultTitles.length"> پیش‌فرض: {{defaultTitles.join('، ')}}</template></p>
  <p v-if="completed&&fallbackReasons[q.result?.fallback_reason]" class="academy-success">{{fallbackReasons[q.result.fallback_reason]}}</p>
  <TransitionGroup name="question-rank" tag="div" class="question-options">
-  <article v-for="o in options" :key="o.id" class="question-option" :class="{chosen:selected.includes(o.id),'council-leading-option':leadingOption===o.id,winner:completed&&q.result?.winner_ids?.includes(o.id)}">
-   <div v-if="leadingOption===o.id" class="council-leader-mark" :aria-label="completed?'گزینهٔ برنده':'رتبهٔ اول'"><Crown :size="20"/></div>
+  <article v-for="o in options" :key="o.id" class="question-option"
+   :class="{chosen:admin&&selected.includes(o.id),'council-leading-option':leadingOption===o.id,winner:completed&&q.result?.winner_ids?.includes(o.id)}"
+   :data-personal-choice="!admin&&selected.includes(o.id)">
+   <div v-if="(!admin&&selected.includes(o.id))||leadingOption===o.id" class="council-option-marks">
+    <span v-if="!admin&&selected.includes(o.id)" class="council-personal-mark"><CheckCircle2 :size="15" aria-hidden="true"/> انتخاب شما</span>
+    <span v-if="leadingOption===o.id" class="council-leader-mark" :aria-label="completed?'گزینهٔ برنده':'رتبهٔ اول'"><Crown :size="20" aria-hidden="true"/></span>
+   </div>
    <details>
     <summary class="question-option-heading"><b>{{o.title}}</b><small v-if="completed&&q.result?.winner_ids?.length"><template v-if="q.result.winner_ids.includes(o.id)"><Trophy :size="16"/> برنده</template><template v-else>انتخاب نشد</template></small><ChevronDown :size="16" aria-hidden="true"/></summary>
     <div class="question-option-details">
