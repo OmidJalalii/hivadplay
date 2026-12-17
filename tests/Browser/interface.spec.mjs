@@ -511,34 +511,42 @@ test('compact council timeflow exposes two windows and stops at settlement',asyn
  c.phase='final_vote';expect(councilTimeline(c,at(36)).percent).toBe(75);
 });
 
-test('wallet shows an animated receipt only for a confirmed credit',async({page})=>{
+test('wallet opens the charge receipt and lets the member reopen it',async({page})=>{
  await mock(page,{verified:true});
- await page.emulateMedia({reducedMotion:'reduce'});
  await page.setViewportSize({width:360,height:760});
  let fail=true,credited=false;
  await page.route('**/api/v1/wallet?*',r=>r.fulfill({json:{
-  demo:true,market_access:true,available_balance:credited?7000000:5000000,
-  gift_balance:5000000,cash_balance:credited?2000000:0,entries:paginate([]),
+  demo:true,market_access:true,available_balance:credited?105000000:5000000,
+  gift_balance:5000000,cash_balance:credited?100000000:0,
+  entries:paginate(credited?[{id:8,kind:'demo_topup',amount:100000000,created_at:'2026-12-17T08:15:00Z'}]:[]),
  }}));
  await page.route('**/api/v1/wallet/topup',r=>{
   if(fail)return r.fulfill({status:422,json:{message:'شارژ ثبت نشد'}});
   credited=true;
-  return r.fulfill({json:{entry:{id:8,kind:'demo_topup',amount:2000000},balances:{available_balance:7000000,gift_balance:5000000,cash_balance:2000000}}});
+  return r.fulfill({json:{entry:{id:8,kind:'demo_topup',amount:100000000},balances:{available_balance:105000000,gift_balance:5000000,cash_balance:100000000}}});
  });
  await page.goto('/login#/wallet');
+ await page.getByRole('slider',{name:'مبلغ شارژ'}).press('End');
  await page.getByLabel('تأیید می‌کنم که این تراکنش صرفاً آزمایشی است.').check();
  const submit=page.getByRole('button',{name:'ثبت شارژ آزمایشی'});
  await submit.click();
  await expect(page.locator('.error-box')).toContainText('شارژ ثبت نشد');
  const receipt=page.getByRole('dialog',{name:'کیف پولت شارژ شد'});
- await expect(receipt).toHaveCount(0);
+ await expect(receipt).not.toBeVisible();
  fail=false;await submit.click();
  await expect(receipt).toBeVisible();
- await expect(receipt).toContainText('۲٬۰۰۰٬۰۰۰ تومان');
- await expect(receipt).toContainText('۷٬۰۰۰٬۰۰۰ تومان');
+ await expect(receipt.locator('.gf-credit dd [aria-hidden=true]')).toHaveText('+۱۰۰٬۰۰۰٬۰۰۰ تومان');
+ await expect(receipt).toContainText('۱۰۵٬۰۰۰٬۰۰۰ تومان');
  await receipt.getByRole('button',{name:'بازگشت به کیف پول'}).click();
- await expect(receipt).toHaveCount(0);
- await expect(page.locator('.wallet-amount')).toContainText('۷٬۰۰۰٬۰۰۰');
+ await expect(receipt).not.toBeVisible();
+ await expect(page.locator('.wallet-amount')).toContainText('۱۰۵٬۰۰۰٬۰۰۰');
+ await page.reload();
+ await expect(receipt).not.toBeVisible();
+ await page.getByRole('button',{name:'مشاهدهٔ رسید شارژ'}).click();
+ await expect(receipt).toBeVisible();
+ await expect(receipt).toContainText('۱۰۰٬۰۰۰٬۰۰۰ تومان');
+ await page.keyboard.press('Escape');
+ await expect(receipt).not.toBeVisible();
  await fit(page);
 });
 

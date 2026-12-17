@@ -17,14 +17,6 @@ export function playGameSound(kind){
 export function gameFeedback(kind,title,detail='',meta={}){window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind,title,detail,meta}}));}
 export function gameFeedbackOnce(id,kind,title,detail='',meta={}){const key='hivadplay.event.v2.'+id;try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');}catch{}gameFeedback(kind,title,detail,meta);}
 
-export function walletCreditFeedback(entry,balances){
- const amount=Number(entry?.amount);
- const balance=Number(balances?.available_balance);
- if(entry?.kind!=='demo_topup'||!entry.id||!Number.isSafeInteger(amount)||amount<=0||
-  balances?.available_balance==null||!Number.isSafeInteger(balance))return;
- gameFeedbackOnce('wallet-credit:'+entry.id,'wallet_credit','کیف پولت شارژ شد','اعتبار آزمایشی به کیف پولت اضافه شد.',{credit:{amount,balance}});
-}
-
 export function decisionFeedbackRows(stage, result, questions, ownVote, ownWeight){
  const options=stage.options||[];
  const title=id=>options.find(option=>Number(option.id)===Number(id))?.title||'گزینهٔ ثبت‌شده';

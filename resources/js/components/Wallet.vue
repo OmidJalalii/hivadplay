@@ -2,30 +2,48 @@
 import {ref,onMounted,computed} from 'vue';
 import {Wallet,Gift,Info,RefreshCw,Plus,ArrowDownLeft,ArrowUpRight,CheckCircle2} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
-import {requestKey} from '../market';
-import {walletCreditFeedback} from '../gameFeedback';
+import {requestKey,topupReceipt} from '../market';
 import AmountSlider from './AmountSlider.vue';
+import WalletTopupReceipt from './WalletTopupReceipt.vue';
 const emit=defineEmits(['auth-error']);const data=ref(null),error=ref(''),notice=ref(''),busy=ref(false),page=ref(1),amount=ref(2000000),confirm=ref(false);
 let key=requestKey();const valid=computed(()=>Number.isSafeInteger(amount.value)&&amount.value>=100000&&amount.value<=100000000);
+const receiptDialog=ref(null),confirmedReceipt=ref(null),lastCredit=ref(null);
+const latestReceipt=computed(()=>confirmedReceipt.value||topupReceipt(lastCredit.value,data.value));
 const names={gift:'اعتبار هدیه عضویت',demo_topup:'شارژ آزمایشی',investment_gift:'مشارکت از هدیه',investment_cash:'مشارکت از شارژ آزمایشی',council_hold_gift:'رزرو هدیه شورا',council_hold_cash:'رزرو شارژ شورا',council_release_gift:'برگشت هدیه کنارگذاشته‌شده',council_release_cash:'برگشت اعتبار کنارگذاشته‌شده'};
 let loadId=0;
 async function load(){
  const id=++loadId;
- try{const result=await api('/wallet?page='+page.value);if(id===loadId)data.value=result;}
+ try{
+  const result=await api('/wallet?page='+page.value);
+  if(id!==loadId)return;
+  data.value=result;
+  if(page.value===1)lastCredit.value=result.entries?.data?.find(entry=>entry.kind==='demo_topup')||null;
+  return result;
+ }
  catch(e){if(id===loadId){error.value=e.message;emit('auth-error',e);}}
 }
 async function topup(){
  if(busy.value||!valid.value||!confirm.value||!data.value?.demo||!data.value?.market_access)return;
  busy.value=true;error.value='';notice.value='';
+ const request=key;
  try{
-  const {entry,balances}=await api('/wallet/topup','POST',{amount:amount.value,request_key:key,confirm:true});
+  const {entry,balances}=await api('/wallet/topup','POST',{amount:amount.value,request_key:request,confirm:true});
   loadId++;
   if(balances)data.value={...data.value,...balances};
   confirm.value=false;key=requestKey();
   notice.value='شارژ آزمایشی با موفقیت ثبت شد.';
-  walletCreditFeedback(entry,balances);
   page.value=1;
-  await load();
+  const receipt=topupReceipt(entry,balances);
+  if(receipt){
+   confirmedReceipt.value=receipt;
+   receiptDialog.value?.show(receipt);
+  }
+  const refreshed=await load();
+  if(!receipt&&refreshed){
+   const row=refreshed.entries?.data?.find(item=>item.reference?.endsWith(':'+request));
+   const recovered=topupReceipt(row,refreshed);
+   if(recovered){confirmedReceipt.value=recovered;receiptDialog.value?.show(recovered);}
+  }
  }catch(e){error.value=e.message;emit('auth-error',e);}
  finally{busy.value=false;}
 }
@@ -33,7 +51,12 @@ onMounted(load);
 </script>
 <template>
  <section class="academy-banner"><div><div class="eyebrow"><Wallet :size="18"/> اعتبار من</div><h2>کیف پول <span>هیواد پلی</span></h2><p class="justify">موجودی و سوابق شما · مبالغ آزمایشی به تومان</p></div><div class="hp-prize" data-prize="chest" aria-hidden="true"></div></section>
- <div v-if="error" class="error-box">{{error}}</div><div v-if="notice" class="academy-success"><CheckCircle2 :size="18"/>{{notice}}</div>
+ <WalletTopupReceipt ref="receiptDialog"/>
+ <div v-if="error" class="error-box" role="alert">{{error}}</div>
+ <div v-if="notice||latestReceipt" class="academy-success" role="status">
+  <CheckCircle2 :size="18" aria-hidden="true"/>{{notice||'آخرین شارژ آزمایشی'}}
+  <button v-if="latestReceipt" type="button" class="text-btn" @click="receiptDialog?.show(latestReceipt,{animate:false})">مشاهدهٔ رسید شارژ</button>
+ </div>
  <section class="panel"><div class="panel-head"><div><h3>موجودی قابل استفاده</h3><p>مبلغ به تومان</p></div><Gift class="gold-text" :size="27"/></div><div class="wallet-amount">{{data?fa(data.available_balance):'—'}} <small>تومان</small></div><div class="academy-metrics"><div><small>اعتبار هدیه باقی‌مانده</small><strong>{{fa(data?.gift_balance)}} تومان</strong></div><div><small>شارژ آزمایشی باقی‌مانده</small><strong>{{fa(data?.cash_balance)}} تومان</strong></div></div><div class="hint"><Info :size="17"/> برداشت وجه و پرداخت بانکی واقعی فعال نیست. برای ثبت مشارکت، ابتدا از هدیه و بعد از شارژ آزمایشی استفاده می‌شود.</div></section>
  <section v-if="data?.demo&&data.market_access" class="panel"><div class="panel-head"><div><h3>شارژ آزمایشی کیف پول</h3><p>بدون درگاه بانکی و کسر وجه واقعی</p></div><Plus :size="22"/></div><form class="form-stack" @submit.prevent="topup"><AmountSlider v-model="amount" label="مبلغ شارژ" :min="100000" :max="100000000" :step="100000" :disabled="busy" @change="confirm=false;key=requestKey()"/><label class="toggle-row"><input type="checkbox" v-model="confirm"> تأیید می‌کنم که این تراکنش صرفاً آزمایشی است.</label><button class="btn primary" :disabled="busy||!valid||!confirm">ثبت شارژ آزمایشی</button></form></section>
  <section class="panel"><div class="panel-head"><div><h3>تاریخچه اعتبار</h3><p>سوابق ثبت‌شده قابل ویرایش نیستند.</p></div><button class="btn subtle" @click="load"><RefreshCw :size="16"/> به‌روزرسانی</button></div>
