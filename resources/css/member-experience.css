@@ -8,7 +8,6 @@
 @media(max-width:700px){.member-experience{gap:14px}.hp-hero,.hp-hero.compact{padding:18px;gap:12px;align-items:flex-start;flex-wrap:wrap}.hp-emblem,.compact .hp-emblem{width:60px;height:60px;flex-basis:60px;border-radius:18px}.hp-emblem svg{width:31px;height:31px}.hp-hero>div:nth-child(2){flex:1;min-width:150px}.hp-hero h1{font-size:22px}.hp-hero p{font-size:12px}.hp-hero select{width:100%}.hp-mission{padding:17px;gap:10px}.hp-mission-icon{width:38px;height:38px}.hp-mission-icon svg{width:21px}.hp-mission p{font-size:12px}.hp-mission .btn{width:100%}.hp-quick-grid{gap:9px}.hp-quick{padding:11px;gap:8px;align-items:flex-start}.hp-quick>svg:first-child{width:20px}.hp-quick>svg:last-child{display:none}.hp-quick strong{font-size:13px}.hp-quick small{font-size:10px}.hp-path-steps{gap:7px}.hp-path-steps>div{flex-direction:column;text-align:center;font-size:10px}.hp-portfolio-grid{grid-template-columns:1fr}.hp-current .btn.primary{width:100%}.hp-game-body{padding:15px}.member-market .game-grid{grid-template-columns:1fr}.member-council .council-options{grid-template-columns:1fr}.member-academy .academy-banner{padding:15px}}
 @media(prefers-reduced-motion:reduce){.hp-emblem{animation:none}.hp-progress i{transition:none}}
 
-
 /* Club experience: independent shell for members, not an administrative dashboard. */
 .play-shell{--club-gold:#f1ce71;--club-muted:#b4b4c0;--club-line:#ffffff13;background:radial-gradient(ellipse at 85% -5%,#30281b 0,transparent 38%),radial-gradient(ellipse at 10% 38%,#22203950,transparent 48%),#111216;min-height:100dvh}
 .play-shell .main-shell{margin:0!important;width:100%;min-width:0}
@@ -29,12 +28,11 @@
 @media(prefers-reduced-motion:reduce){.club-medal,.club-welcome{animation:none}.play-desktop-nav a{transition:none}}
 
 .play-shell .market-discovery{padding:31px 32px;background:radial-gradient(ellipse at 8% 10%,#76612f36,transparent 55%),#1c1d24}
-.play-shell .market-wallet-strip{padding:14px 20px;border-radius:17px;background:#1b1c22;border:1px solid var(--club-line)}
-.play-shell .market-wallet-strip h3{font-size:20px;margin:4px 0}.play-shell .market-wallet-strip .market-tools{gap:8px}
+
 .play-shell .member-market .market-detail>.game-cover{height:clamp(190px,32vw,350px);border-radius:18px}
 .play-shell .member-market .game-card .game-timer{background:transparent;border:0;padding:3px 0;color:#bdbbc7}
 .play-shell .member-market .game-card .game-desc{line-height:1.8}.play-shell .member-market .game-card .btn{margin-top:auto}
-@media(max-width:580px){.play-shell .market-discovery{padding:21px 17px}.play-shell .market-wallet-strip{padding:13px 15px}.play-shell .member-market .market-detail>.game-cover{height:185px}}
+@media(max-width:580px){.play-shell .market-discovery{padding:21px 17px}.play-shell .member-market .market-detail>.game-cover{height:185px}}
 
 /* Membership milestones are distinct from production progress. */
 .hp-membership-path{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 18px}

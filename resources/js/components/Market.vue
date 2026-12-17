@@ -10,6 +10,7 @@ import ParticipationWelcome from './ParticipationWelcome.vue';
 const emit=defineEmits(['auth-error']);
 const data=ref(null),error=ref(''),notice=ref(''),busy=ref(false),season=ref(''),page=ref(1),selected=ref(null),amount=ref(0),confirm=ref(false),clock=ref(Date.now()),offset=ref(0);
 let timer,attemptKey=null,loadId=0,nextExpiryCheck=0;const detailEl=ref(null),welcome=ref(null);
+const refreshing=ref(false);
 const projects=computed(()=>data.value?.projects?.data||[]);
 const game=computed(()=>projects.value.find(g=>g.id===selected.value));
 const maxAmount=computed(()=>game.value?Math.max(0,Math.min(game.value.remaining,game.value.personal_limit_remaining,game.value.solo_demo?6000000:1000000000,data.value.balances?.available_balance||0)):0);
@@ -22,6 +23,12 @@ async function load(){const id=++loadId;try{const q=new URLSearchParams({page:St
   notice.value=game.value.status==='open'?'مشارکت در این بازی باز شد.':'وضعیت مشارکت بازی به‌روز شد.';
  }
  if(r.server_time)offset.value=new Date(r.server_time).getTime()-Date.now();if(selected.value&&!projects.value.some(x=>x.id===selected.value))selected.value=null;}catch(e){if(id===loadId){error.value=e.message;emit('auth-error',e);}}}
+async function refreshMarket(){
+ if(refreshing.value)return;
+ refreshing.value=true;
+ error.value='';
+ try{await load();}finally{refreshing.value=false;}
+}
 const launch=ref(null);
 const gates={published:'معرفی بازی',market_finished:'پایان مهلت یا تکمیل ظرفیت',funding:'حداقل بودجه',members:'اعضای واجد شرایط',distribution:'رعایت سقف مشارکت هر فرد',roadmap:'نقشهٔ راه'};
 async function choose(p){
@@ -64,7 +71,20 @@ onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('focus',tic
  <div v-if="error" class="error-box" role="alert">{{error}}</div><div v-if="notice" class="academy-success" role="status"><CheckCircle2 :size="18"/>{{notice}}</div>
  <div v-if="!data&&!error" class="panel empty-state">در حال دریافت بازی‌ها…</div>
  <template v-if="data">
-  <section v-if="!game&&data.market_access" class="market-toolbar market-wallet-strip"><div><small class="muted">اعتبار قابل استفاده آزمایشی</small><h3 class="gold-text">{{fa(data.balances?.available_balance)}} تومان</h3></div><div class="market-tools"><a href="#/wallet" class="btn subtle"><Wallet :size="18"/> کیف پول</a><a href="#/portfolio" class="btn subtle">بازی‌های من</a><button class="icon-btn" aria-label="به‌روزرسانی بازی‌ها" @click="load"><RefreshCw :size="19"/></button></div></section>
+  <section v-if="!game&&data.market_access" class="market-balance-card" aria-labelledby="market-balance-label">
+   <div class="market-balance-main">
+    <span class="market-balance-icon"><Wallet :size="23" aria-hidden="true"/></span>
+    <div class="market-balance-number">
+     <h2 id="market-balance-label">اعتبار قابل استفاده <small>آزمایشی</small></h2>
+     <p aria-live="polite"><bdi>{{fa(data.balances?.available_balance)}}</bdi> <span>تومان</span></p>
+    </div>
+   </div>
+   <button type="button" class="market-balance-refresh" :disabled="refreshing" :aria-busy="refreshing" aria-label="به‌روزرسانی بازی‌ها" title="به‌روزرسانی بازی‌ها و اعتبار" @click="refreshMarket"><RefreshCw :size="18" aria-hidden="true"/></button>
+   <div class="market-balance-links">
+    <a href="#/wallet" class="market-balance-wallet">کیف پول <ArrowLeft :size="16" aria-hidden="true"/></a>
+    <a href="#/portfolio"><Gamepad2 :size="17" aria-hidden="true"/> بازی‌های من</a>
+   </div>
+  </section>
   <div v-if="!game" class="section-title"><div><h2>فرصت‌های فصل</h2><p>همه مبالغ و پروژه‌های اولیه نمونه و آزمایشی‌اند.</p></div><select class="season-filter" v-model="season" @change="changeSeason" aria-label="فصل"><option value="">همه فصل‌ها</option><option v-for="s in data.seasons" :key="s.id" :value="s.id">{{s.title}}</option></select></div>
   <div v-if="!game" class="game-grid"><article v-for="p in projects" :key="p.id" class="game-card" :class="{chosen:selected===p.id}"><GameCover :game="p"/><div class="game-content">
    <div class="game-badges"><span class="status-tag" :class="p.status==='open'?'success':p.status==='upcoming'?'gold':'inactive'">{{marketStatuses[p.status]}}</span><span v-if="p.personal_amount" class="status-tag gold">مشارکت شما ثبت شده</span></div>
@@ -142,4 +162,52 @@ onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('focus',tic
 .discovery-roadmap-conditions dd{margin:4px 0 0;font-weight:600}
 .discovery-roadmap-notes{margin:10px 0 0;padding-inline-start:16px;line-height:1.8}
 @media(max-width:520px){.discovery-roadmap-heading{display:grid}.discovery-roadmap-step{gap:8px}.discovery-roadmap-card summary{padding-inline:10px}}
+.market-balance-card {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto auto;
+ grid-template-areas:"balance refresh links";
+ align-items:center;
+ gap:12px;
+ padding:14px 16px;
+ border:1px solid #93805459;
+ border-radius:17px;
+ background:radial-gradient(ellipse at right top,#57422458,transparent 66%),linear-gradient(110deg,#171a23,#242128);
+ box-shadow:inset 0 1px #ffdc9820,0 6px 20px #0003;
+}
+.market-balance-main {grid-area:balance;display:flex;align-items:center;gap:10px;min-width:0}
+.market-balance-icon {
+ display:grid;place-items:center;flex:0 0 43px;height:43px;border-radius:12px;
+ color:#ffdda0;background:#302518;border:1px solid #d6ae655e;box-shadow:0 0 15px #f3b34426;
+}
+.market-balance-number {min-width:0}
+.market-balance-number h2 {display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin:0;color:#e4ded4;font-size:.8rem;font-weight:600}
+.market-balance-number h2 small {color:#e5c38c;font-size:.67rem}
+.market-balance-number p {display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;margin:0;color:#ffe4a3;font-size:clamp(1.25rem,3.3vw,1.8rem);font-weight:800;line-height:1.4}
+.market-balance-number bdi {overflow-wrap:anywhere}
+.market-balance-number p span {color:#dbcaad;font-size:.78rem;font-weight:600}
+.market-balance-links {grid-area:links;display:flex;gap:8px}
+.market-balance-links a,.market-balance-refresh {
+ display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+ border:1px solid #ffffff26;border-radius:10px;background:#ffffff08;color:#f1ede5;
+ font:inherit;font-size:.84rem;font-weight:700;text-decoration:none;
+ transition:background-color .2s,border-color .2s,box-shadow .2s;
+}
+.market-balance-links a {padding:6px 13px}
+.market-balance-links a.market-balance-wallet {background:#f4cc77;border-color:#ffde99;color:#2f2414}
+.market-balance-links a:hover,.market-balance-refresh:not(:disabled):hover {border-color:#f8d490;box-shadow:0 0 16px #f3bc5233}
+.market-balance-links a.market-balance-wallet:hover {background:#ffe1a3}
+.market-balance-links a:focus-visible,.market-balance-refresh:focus-visible {outline:2px solid #ffe3a6;outline-offset:3px}
+.market-balance-refresh {grid-area:refresh;width:44px;padding:0;cursor:pointer;color:#e6c385}
+.market-balance-refresh:disabled {cursor:wait}
+.market-balance-refresh[aria-busy=true] svg {animation:market-balance-spin .8s linear infinite}
+@keyframes market-balance-spin {to {transform:rotate(360deg)}}
+@media(max-width:600px){
+ .market-balance-card {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"balance refresh" "links links";gap:10px;padding:12px}
+ .market-balance-links {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-block-start:10px;border-block-start:1px solid #e9c48d26}
+ .market-balance-links a {padding-inline:5px}
+}
+@media(prefers-reduced-motion:reduce){
+ .market-balance-links a,.market-balance-refresh {transition:none}
+ .market-balance-refresh[aria-busy=true] svg {animation:none}
+}
 </style>
