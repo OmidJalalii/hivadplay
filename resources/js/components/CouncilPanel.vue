@@ -11,8 +11,8 @@ import QuestionBallot from './QuestionBallot.vue';
 import {capitalUnavailable} from '../memberJourney';
 import OptionSupport from './OptionSupport.vue';
 import ContextHelp from './ContextHelp.vue';
-import {decisionFeedbackRows,gameFeedback,gameFeedbackOnce} from '../gameFeedback';
-const props=defineProps({stage:{type:Object,required:true},admin:Boolean,compact:Boolean,refreshToken:String});const emit=defineEmits(['updated','auth-error']);
+import {decisionFeedbackRows,gameFeedback,gameFeedbackOnce,revealStageDecision} from '../gameFeedback';
+const props=defineProps({stage:{type:Object,required:true},memberId:Number,admin:Boolean,compact:Boolean,refreshToken:String});const emit=defineEmits(['updated','auth-error']);
 const c=ref(null),error=ref(''),busy=ref(false),loaded=ref(false),clock=ref(Date.now()),choice=ref(null),amount=ref(100000),reason=ref('');let key=requestKey(),serial=0,timer;const pendingVote=ref(null),offset=ref(0);function setCouncil(value){const time=Date.parse(value?.server_now);offset.value=Number.isFinite(time)?time-Date.now():0;clock.value=Date.now()+offset.value;const previous=c.value;c.value=value;if(!props.admin&&value){if(previous)feedbackForChange(previous,value);else if(value.status==='completed'&&(value.result?.winner||value.result?.questions))revealResult(value);}}
 const labels={discussion1:'معارفه و انتخاب اولیه',capital1:'نوبت اول افزایش اختیاری مشارکت',settle1:'در انتظار بررسی درخواست‌های نوبت اول',discussion2:'گفت‌وگو و بررسی مجدد',capital2:'نوبت دوم افزایش اختیاری مشارکت',settle2:'در انتظار بررسی درخواست‌های نوبت دوم',locked_discussion:'گفت‌وگو؛ افزایش مشارکت بسته است',final_vote:'رأی نهایی محرمانه',final_due:'در انتظار اعلام نتیجه رأی‌گیری',runoff:'دور دوم رأی‌گیری',runoff_due:'در انتظار نتیجه دور دوم',tie_break:'رأی‌ها برابرند؛ تصمیم نهایی با هیواد است',completed:'نتیجه تثبیت‌شده',blocked:'رأی‌گیری متوقف شده'};
 const phase=computed(()=>c.value?.phase);const compactFlow=computed(()=>c.value?.flow_mode==='compact');const custom=computed(()=>!!c.value?.decision_steps?.length);const settlement=computed(()=>/^settle\d+$/.test(phase.value||''));const phaseTitle=computed(()=>c.value?.current_step?.title||(settlement.value?'در انتظار تسویهٔ مشارکت':null)||(custom.value&&phase.value==='discussion1'?'گفتگو':phase.value==='final_vote'&&c.value?.vote_public?'رأی نهایی شفاف':phase.value==='discussion1'&&Number(props.stage.position)!==3?'گفت‌وگو و انتخاب اولیه':labels[phase.value]));const active=computed(()=>!props.admin&&c.value?.own_stake>0&&!c.value?.paused&&c.value?.demo);
@@ -71,10 +71,7 @@ function supportPercent(id){return supportTotal.value>0?Math.round(100*Number(c.
 const publicPhases=['discussion1','capital1','discussion2','capital2','locked_discussion'];
 function revealResult(next){
  const decisions=decisionFeedbackRows(props.stage,next.result,next.questions,next.own_vote,next.own_weight);
- if(!decisions.length)return;
- const won=decisions.some(decision=>decision.own_won);
- gameFeedbackOnce('result:'+props.stage.id+':'+(next.result.locked_at||next.result.winner),won?'win':'continue',
-  won?'انتخاب شما برنده شد':'نتیجه سطح مشخص شد','',{decisions});
+ revealStageDecision(props.memberId,props.stage.id,next.result.locked_at,props.stage.title,decisions);
 }
 function feedbackForChange(old,next){
  if(next.paused)return;

@@ -342,6 +342,45 @@ test('mission vote shortcut focuses the compact option list after the council lo
  await expect(ruleHelp).toHaveCount(0);
 });
 
+test('final level decision takes priority after advancing and recovers until acknowledged',async({page})=>{
+ await mock(page,{verified:true});
+ await page.setViewportSize({width:360,height:720});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const lockedAt='2026-12-18T07:00:00Z';
+ const question={question_id:10,title:'کدام سبک؟',winner_ids:[11],scores:{11:{equal:4,score:72},12:{equal:2,score:28}}};
+ const stage={id:300,position:3,title:'انتخاب گرافیک',status:'voting',rules:{decision:true},membership:{status:'active'},options:[
+  {id:11,stage_question_id:10,title:'واقع‌گرایانه',approved:true},
+  {id:12,stage_question_id:10,title:'کمیک و طنز',approved:true},
+ ]};
+ const next={id:301,position:4,title:'تولید و آزمایش',status:'scheduled',rules:{decision:false},options:[]};
+ const decisions=[];
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[{id:102,title:'ته جاده',roadmap:[{title:stage.title},{title:next.title}],stages:[stage,next],
+  journey:{member_access:true,demo:true,own_amount:1000000,decisions}}]}}));
+ await page.route('**/api/v1/stages/300/council',route=>route.fulfill({json:{council:null}}));
+ await page.goto('/login#/stages?project=102');
+ await page.getByRole('button',{name:'فعلاً رد کردن معرفی'}).click();
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind:'participation',title:'مشارکت ثبت شد',meta:{}}})));
+ await expect(page.locator('.game-feedback[data-kind=participation]')).toBeVisible();
+ stage.status='completed';
+ stage.result={locked_at:lockedAt,questions:{10:question}};
+ next.status='preparation';
+ decisions.push({stage_id:stage.id,title:stage.title,locked_at:lockedAt,winner:'واقع‌گرایانه',questions:[{id:10,own_choices:[12]}]});
+ await page.locator('.hp-subnav').getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+ const result=page.getByRole('dialog',{name:'نتیجهٔ مرحله'});
+ await expect(result).toHaveAttribute('data-outcome','lost');
+ await expect(result.getByRole('heading',{name:'این بار انتخاب شما برنده نشد'})).toBeVisible();
+ await expect(result.locator('.gf-result-winner')).toContainText('واقع‌گرایانه');
+ await expect(result.locator('.gf-result-own')).toContainText('کمیک و طنز');
+ await expect(result.locator('.gf-result-own')).toContainText('برنده نشد');
+ await page.reload();
+ await expect(result).toBeVisible();
+ await result.getByRole('button',{name:'ادامه مسیر'}).click();
+ await expect(result).toHaveCount(0);
+ await page.reload();
+ await expect(page.locator('.game-mission')).toBeVisible();
+ await expect(result).toHaveCount(0);
+});
+
 test('member vote is saved with one click and public support is not shown during sealed voting',async({page})=>{
  await mock(page,{verified:true});const err=errors(page);
  const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0,peers=2,finished=false;

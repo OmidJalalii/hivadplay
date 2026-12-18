@@ -318,3 +318,17 @@ label.toggle-row{min-height:44px;align-items:center;gap:12px;cursor:pointer}labe
 @media(prefers-reduced-motion:reduce){
  .game-feedback[data-kind=wallet_credit],.game-feedback[data-kind=milestone]{animation:none}
 }
+
+.game-feedback.gf-result:not([open]){display:none}
+.game-feedback.gf-result[open]{color:#fff3dc;pointer-events:auto;border:1px solid #bd975878;width:min(470px,calc(100% - 24px))}
+.gf-result::backdrop{background:#080910d9;animation:gf-result-backdrop .25s ease-out}
+.gf-result .gf-content{width:100%;text-align:center}
+.gf-result .gf-stage-label{display:block;color:#dabb7c;font-size:.78rem}
+.gf-result h2{margin:.35rem 0 0;color:#ffe1a0;font-size:clamp(1.25rem,5vw,1.8rem);line-height:1.55}
+.gf-result[data-outcome=lost] h2,.gf-result[data-outcome=neutral] h2{color:#ece8dd}
+.gf-result .gf-result-winner{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#ffe3a2}
+.gf-result .gf-result-own{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap}
+.gf-result-own [data-won]{padding:2px 6px;border-radius:6px;background:#d7ad6220;color:#ffe0ad}
+.gf-result-own [data-won=true]{background:#76dcc523;color:#a6f6dd}
+@keyframes gf-result-backdrop{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.gf-result::backdrop{animation:none}}

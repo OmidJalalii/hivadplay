@@ -2,6 +2,7 @@ import {ref} from 'vue';
 const storageKey='hivadplay.sound.v1';
 function saved(){try{return localStorage.getItem(storageKey)!=='off';}catch{return true;}}
 export const soundEnabled=ref(saved());
+export const decisionRevealActive=ref(false);
 let audio=null;
 function unlock(){
  if(!soundEnabled.value)return;
@@ -16,6 +17,17 @@ export function playGameSound(kind){
 }
 export function gameFeedback(kind,title,detail='',meta={}){window.dispatchEvent(new CustomEvent('hivad-game-feedback',{detail:{kind,title,detail,meta}}));}
 export function gameFeedbackOnce(id,kind,title,detail='',meta={}){const key='hivadplay.event.v2.'+id;try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');}catch{}gameFeedback(kind,title,detail,meta);}
+
+export function revealStageDecision(memberId, stageId, lockedAt, stageTitle, decisions){
+ if(!decisions.length)return;
+ const wins=decisions.some(row=>row.own_won);
+ const misses=decisions.some(row=>row.own_choice&&(!row.own_won||row.own_partial));
+ const outcome=wins?(misses?'mixed':'won'):misses?'lost':'neutral';
+ const titles={won:'انتخاب شما برنده شد',mixed:'بخشی از انتخاب‌های شما برنده شد',lost:'این بار انتخاب شما برنده نشد',neutral:'نتیجهٔ مرحله مشخص شد'};
+ gameFeedback(wins?'win':'continue',titles[outcome],stageTitle,{
+  resultKey:'hivadplay.decision.v1.'+memberId+':'+stageId+':'+(lockedAt||'final'),outcome,decisions,
+ });
+}
 
 export function decisionFeedbackRows(stage, result, questions, ownVote, ownWeight){
  const options=stage.options||[];
@@ -33,6 +45,7 @@ export function decisionFeedbackRows(stage, result, questions, ownVote, ownWeigh
    stage_id:stage.id,question_id:group.question_id,title:group.title,winner:winners.map(title).join('، '),
    own_choice:own.length?own.map(title).join('، '):null,own_weight:own.length?ownWeight:null,
    own_won:own.some(id=>winners.includes(Number(id))),scores,
+   own_partial:own.some(id=>winners.includes(Number(id)))&&own.some(id=>!winners.includes(Number(id))),
   };
  });
 }
