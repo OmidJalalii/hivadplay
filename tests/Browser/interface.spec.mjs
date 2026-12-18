@@ -169,11 +169,16 @@ test('mission follows readiness, access and current council phase',async()=>{
  expect(gameMission(p,s,now).target).toBe('entry');
  p.journey.paused=true;expect(gameMission(p,s,now).cta).toBeUndefined();
  p.journey.paused=false;p.journey.member_access=false;expect(gameMission(p,s,now).cta).toBeUndefined();
- p.journey.member_access=true;s.membership.status='active';expect(gameMission(p,s,now).title).toBe('ورود شما تأیید شد');
- expect(gameMission(p,s,Date.parse(deadline)).title).toBe('مهلت ورود تمام شده است');
+ p.journey.member_access=true;s.membership.status='active';expect(gameMission(p,s,now).target).toBe('chat');
+ expect(gameMission(p,s,Date.parse(deadline)).deadline).toBeUndefined();
+ s.membership.status='observer';expect(gameMission(p,s,Date.parse(deadline)).title).toBe('مهلت ورود تمام شده است');
+ s.membership.status='active';
  s.status='voting';p.journey.council={phase:'final_vote',deadline,has_seat:true,voted:false};
- expect(gameMission(p,s,now).target).toBe('council');
+ expect(gameMission(p,s,now).target).toBe('vote-options');
  p.journey.council.voted=true;expect(gameMission(p,s,now).cta).toBe('مشاهده یا تغییر انتخاب');
+ p.journey.council.current_step={title:'رأی‌گیری',vote_open:true};
+ expect(gameMission(p,s,now)).toMatchObject({target:'vote-options',cta:'مشاهده گزینه‌های رأی'});
+ delete p.journey.council.current_step;
  p.journey.council.phase='final_due';expect(gameMission(p,s,now).cta).toBeUndefined();
  s.status='awaiting_delivery';expect(gameMission(p,s,now).title).toBe('تیم در حال اجرای مرحله است');
  s.status='blocked';expect(gameMission(p,s,now).tone).toBe('blocked');
@@ -295,6 +300,41 @@ test('final stage decisions show winners and other options in the journey and fi
  await expect(history.getByText('بار چوب',{exact:true})).toBeVisible();
 });
 
+test('mission vote shortcut focuses the compact option list after the council loads',async({page})=>{
+ await mock(page,{verified:true});
+ await page.setViewportSize({width:360,height:720});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const deadline='2099-01-01T00:00:00Z';
+ const current_step={title:'انتخاب اولیه',description:'گزینه دلخواه را انتخاب کنید.',vote_open:true,end:deadline};
+ const stage={id:300,position:3,title:'انتخاب داستان',status:'voting',rules:{decision:true},membership:{status:'active'},
+  options:[{id:11,stage_question_id:3,title:'بار تا سپیده‌دم',description:'جزئیات داستان برای رأی‌دهندگان',approved:true,cost:0}]};
+ const council={phase:'final_vote',current_step,deadline,windows:Array(6).fill(deadline),starts_at:'2098-12-28T00:00:00Z',
+  status:'running',own_stake:1000000,own_weight:10,own_requests:[],demo:true,vote_public:true,
+  questions:[{id:3,title:'کدام داستان؟',winner_count:1,max_choices:1,can_answer:true,allowed_ids:[11],own_choices:[11],
+   vote_public:true,public_support:{11:10},rank_order:[11],public_voters:{11:[{id:71,name:'عضو نمونه'}]}}]};
+ let releaseCouncil;
+ const councilReady=new Promise(resolve=>{releaseCouncil=resolve;});
+ await page.route('**/api/v1/stages',route=>route.fulfill({json:{projects:[{id:102,title:'بازی نمونه دوم',roadmap:[{title:stage.title}],stages:[stage],
+  journey:{member_access:true,demo:true,own_amount:1000000,council:{phase:council.phase,current_step,deadline,has_seat:true}}}]}}));
+ await page.route('**/api/v1/stages/300/council',async route=>{await councilReady;await route.fulfill({json:{council}});});
+ await page.goto('/login#/stages?project=102');
+ await page.getByRole('button',{name:'فعلاً رد کردن معرفی'}).click();
+ await page.getByRole('button',{name:'مشاهده گزینه‌های رأی'}).click();
+ releaseCouncil();
+ const options=page.getByRole('group',{name:'گزینه‌های رأی',exact:true});
+ await expect(options).toBeFocused();
+ const card=options.locator('.question-option');
+ await expect(card).toBeInViewport({ratio:1});
+ await expect(card.locator('summary .council-personal-mark')).toContainText('انتخاب شما');
+ await expect(card.getByRole('img',{name:'رتبهٔ اول'})).toBeVisible();
+ await expect(card.getByRole('meter')).toHaveAttribute('aria-valuenow','100');
+ await expect(card.getByRole('button',{name:'لغو انتخاب'})).toBeVisible();
+ expect((await card.boundingBox()).height).toBeLessThan(144);
+ await card.locator('summary').click();
+ await expect(card.getByText('جزئیات داستان برای رأی‌دهندگان')).toBeVisible();
+ await expect(card.getByRole('meter')).toBeVisible();
+});
+
 test('member vote is saved with one click and public support is not shown during sealed voting',async({page})=>{
  await mock(page,{verified:true});const err=errors(page);
  const deadline='2099-01-01T00:00:00Z';let phase='discussion1',own=null,posts=0,peers=2,finished=false;
@@ -337,7 +377,7 @@ test('member vote is saved with one click and public support is not shown during
  await page.getByRole('button',{name:'بستن راهنما'}).click();
  await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو دوم',exact:true}).click();await expect(page.locator('.chat-vote-choice')).toHaveText('انتخاب نکرده');await page.getByRole('button',{name:'بستن راهنما'}).click();
  await expect(page.locator('.chat-actions').first()).not.toContainText('مفید');
- await expect(option.locator('.vote-support strong')).toHaveText('۴۰٪');
+ await expect(option.getByRole('meter')).toHaveAttribute('aria-valuenow','40');
  await page.setViewportSize({width:390,height:844});
  await page.locator('.game-view-tabs button').nth(1).click();
  await expect(page.getByRole('combobox',{name:'موضوع پیام'})).toHaveCount(0);
@@ -382,9 +422,9 @@ test('member vote is saved with one click and public support is not shown during
  await expect(option.getByRole('button',{name:'انتخاب شما'})).toHaveAttribute('aria-pressed','true');
  await expect(option).toHaveAttribute('data-personal-choice','true');
  await expect(option.locator('.council-personal-mark')).toBeVisible();
- await expect(option.locator('.vote-support strong')).toHaveText('۶۰٪');expect(posts).toBe(1);
+ await expect(option.getByRole('meter')).toHaveAttribute('aria-valuenow','60');expect(posts).toBe(1);
  await expect(page.locator('.council-timeflow')).toBeVisible();
- await expect(page.locator('.ct-permission')).toHaveText('تغییر انتخاب باز است');
+ await expect(page.locator('.ct-permission')).toHaveAttribute('data-open','true');
  const first=page.locator('.council-option').filter({hasText:'داستان اول'});
  await first.getByRole('button',{name:'انتخاب این گزینه'}).click();
  await expect(first.getByRole('button',{name:'انتخاب شما'})).toBeVisible();expect(posts).toBe(2);
@@ -393,7 +433,7 @@ test('member vote is saved with one click and public support is not shown during
  const sound=page.getByRole('button',{name:'قطع صدای رویدادها',exact:true});await sound.click();await expect(page.getByRole('button',{name:'فعال کردن صدای رویدادها',exact:true})).toBeVisible();expect(await page.evaluate(()=>localStorage.getItem('hivadplay.sound.v1'))).toBe('off');
  peers=3;await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();await expect(page.locator('.game-feedback')).toContainText('هم‌نظر تازه!');
  phase='final_vote';await page.locator('.hp-subnav button[aria-label="به‌روزرسانی"]').first().click();
- await expect(page.locator('.vote-support')).toHaveCount(0);
+ await expect(page.locator('.council-options').getByRole('meter')).toHaveCount(0);
  await page.getByRole('button',{name:'راهنما: اطلاعات رأی عضو نمونه',exact:true}).click();await expect(page.locator('.chat-vote-choice')).toHaveText('رأی محرمانه');await page.getByRole('button',{name:'بستن راهنما'}).click();
  await expect(page.locator('.council-panel')).toContainText('تا پایان رأی‌گیری نهایی');await expect(page.locator('.secret-vote-banner')).toBeVisible();await expect(page.locator('.game-feedback')).toContainText('لحظه تصمیم نهایی');
  finished=true;phase='completed';await page.locator('.council-panel button[aria-label="به‌روزرسانی"]').click();

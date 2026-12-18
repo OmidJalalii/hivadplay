@@ -114,7 +114,7 @@ export function gameMission(project,stage,now=Date.now()){
    if(c.current_step){
     const step=c.current_step;
     const canIncrease=step.capital_open&&c.capital_available!==0;
-    const target=step.vote_open||canIncrease?'council':step.chat_open?'chat':null;
+    const target=step.vote_open?'vote-options':canIncrease?'council':step.chat_open?'chat':null;
     const canAct=allowed&&c.has_seat&&target;
     const cta=step.vote_open?'مشاهده گزینه‌های رأی':canIncrease?'افزایش مشارکت':'ورود به گفتگو';
     return out(step.title,name,step.description,
@@ -124,7 +124,7 @@ export function gameMission(project,stage,now=Date.now()){
    const can=allowed&&c.has_seat&&c.can_vote_now!==false;
    return out(labels[c.phase],name,'این نوبت رأی‌گیری باید تمام شود تا مرحله بعد مشخص شود.',
     can?(c.voted?'مأموریت انجام شد؛ تا پایان مهلت می‌توانید رأی خود را تغییر دهید.':'گزینه‌ها را بررسی و انتخاب کنید.'):'شما در حال مشاهده شورا هستید؛ ثبت رأی برای حساب شما فعال نیست.',
-    'پس از پایان مهلت، گام بعدی مشخص می‌شود.',{deadline:c.deadline,deadlineKind:c.phase,tone:can&&!c.voted?'action':c.voted?'success':'waiting',...(can?{target:'council',cta:c.voted?'مشاهده یا تغییر انتخاب':'مشاهده گزینه‌ها'}:{})});
+    'پس از پایان مهلت، گام بعدی مشخص می‌شود.',{deadline:c.deadline,deadlineKind:c.phase,tone:can&&!c.voted?'action':c.voted?'success':'waiting',...(can?{target:'vote-options',cta:c.voted?'مشاهده یا تغییر انتخاب':'مشاهده گزینه‌ها'}:{})});
   }
   case 'awaiting_delivery':return out(stage.rules?.decision===false?'ساخت و اجرای بازی':stage.position===3&&stage.result?.winner?'سناریو انتخاب شد':'تیم در حال اجرای مرحله است',name,'تیم باید خروجی واقعی را ثبت کند.','فعلاً اقدامی لازم نیست.','گزارش ساخت و گام بعد',{...(stage.rules?.decision===false?{target:'reports',cta:'مشاهده گزارش تولید'}:{})});
   case 'blocked':

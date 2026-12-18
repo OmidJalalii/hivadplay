@@ -1,6 +1,6 @@
 <script setup>
 import {formatDuration} from '../productionEstimate';
-import {ref,computed,watch,onBeforeUnmount} from 'vue';
+import {ref,computed,watch,watchPostEffect,onBeforeUnmount} from 'vue';
 import {Vote,Clock3,LockKeyhole,ShieldCheck,Wallet,RefreshCw,CheckCircle2,Info,Trophy,Flag,Crown} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
@@ -133,10 +133,20 @@ async function capital(){
 watch(()=>props.stage.id,()=>{capitalError.value=capitalNotice.value='';c.value=null;loaded.value=false;choice.value=null;error.value='';reason.value='';key=requestKey();load();},{immediate:true});
 watch(()=>props.refreshToken,()=>load());
 timer=setInterval(()=>{clock.value=Date.now()+offset.value;if(!busy.value&&Math.floor(clock.value/1000)%(props.compact?5:15)===0)load();},1000);onBeforeUnmount(()=>{clearInterval(timer);serial++;});
-defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.length),busy,selectOption,remaining,error,own:computed(()=>c.value?.own_vote)});
+const panel=ref(null),optionsRequested=ref(false);
+function focusOptions(){optionsRequested.value=true;}
+watchPostEffect(()=>{
+ if(!optionsRequested.value||(!loaded.value&&!error.value)||!panel.value)return;
+ optionsRequested.value=false;
+ const target=panel.value.querySelector('[data-vote-options]')??panel.value;
+ if(!target.getClientRects().length)return;
+ target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+ target.focus({preventScroll:true});
+});
+defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.length),busy,selectOption,remaining,error,own:computed(()=>c.value?.own_vote),focusOptions});
 </script>
 <template>
-<section v-if="['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" class="panel council-panel" :class="{'member-council':!admin}">
+<section v-if="['awaiting_vote','voting','awaiting_delivery','completed','blocked'].includes(stage.status)&&stage.rules.decision" ref="panel" tabindex="-1" class="panel council-panel" :class="{'member-council':!admin}">
  <div class="panel-head"><div><div class="eyebrow"><Vote :size="18"/> {{compact?'انتخاب شما':'شورای تصمیم‌گیری'}}</div><h3>{{c?phaseTitle:'آماده آغاز شورا'}}</h3><p v-if="admin">وزن سرمایه ۶۵٪، وزن برابر ۳۰٪ و ۵٪ فقط رفع تساوی هیواد</p></div><button class="icon-btn" @click="load" aria-label="به‌روزرسانی"><RefreshCw :size="18"/></button></div>
  <div v-if="error" class="error-box" role="alert">{{error}}</div>
  <div v-if="!loaded" class="empty-state">در حال دریافت اطلاعات شورا...</div>
@@ -232,7 +242,7 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
     </article>
    </div>
   </details>
-  <div v-if="canVote||admin||compact&&stage.status==='voting'" class="council-options">
+  <div v-if="canVote||admin||compact&&stage.status==='voting'" class="council-options" data-vote-options tabindex="-1" role="group" aria-label="گزینه‌های رأی">
    <article v-for="o in rankedOptions" :key="o.id" class="council-option"
     :class="{chosen:admin&&choice===o.id,'council-leading-option':leadingOption===o.id}"
     :data-personal-choice="!admin&&c.own_vote===o.id">

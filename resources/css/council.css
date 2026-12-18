@@ -73,3 +73,24 @@
  .council-panel :is(.council-option,.question-option)[data-personal-choice=true] {animation:none}
  .council-panel [data-personal-choice=true]::before {display:none}
 }
+
+.council-panel.member-council,
+.member-council [data-vote-options] {
+ scroll-margin-block-start:90px;
+}
+.council-panel.member-council :is(.question-option,.council-option) {
+ gap:5px;
+ padding:8px 10px;
+}
+.council-panel.member-council .council-option-details {
+ margin:0;
+ padding:0;
+ border:0;
+}
+.council-panel.member-council .council-option-details > summary {padding-block:3px}
+.member-council .question-option-heading > b {min-inline-size:0;overflow-wrap:anywhere}
+.member-council .question-option-heading > :not(b) {flex-shrink:0}
+.member-council .question-option-heading .council-personal-mark {padding:2px 5px;gap:3px;font-size:.68rem}
+.member-council .question-option-heading .council-leader-mark {width:23px;height:23px;margin:0}
+.council-panel.member-council .option-support {gap:2px;margin:0}
+.council-panel.member-council .vote-select {min-block-size:36px;padding:4px 8px}
