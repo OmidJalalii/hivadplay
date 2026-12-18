@@ -1,6 +1,6 @@
 <script setup>
 import {ref,computed,onMounted,onBeforeUnmount,nextTick,watch} from 'vue';
-import {MessageCircle,Send,Reply,ThumbsUp,ThumbsDown,Flag,X,Users,ChevronDown,RefreshCw,ShieldCheck} from 'lucide-vue-next';
+import {MessageCircle,Send,Reply,ThumbsUp,ThumbsDown,Flag,X,Users,ChevronDown,RefreshCw,ShieldCheck,Smile} from 'lucide-vue-next';
 import {api,fa,dateFa} from '../api';
 import {requestKey} from '../market';
 import {openStageChatSocket} from '../stageChatSocket';
@@ -8,6 +8,7 @@ import ContextHelp from './ContextHelp.vue';
 import ChatInvestors from './ChatInvestors.vue';
 import ChatDialog from './ChatDialog.vue';
 import ChatMemberProfile from './ChatMemberProfile.vue';
+import CropFilePicker from './CropFilePicker.vue';
 // Future advanced levels can restore topic and circle controls without losing records.
 const lobbyEnabled=false;
 const props=defineProps({ballot:Object,stage:{type:Object,required:true},embedded:Boolean,active:Boolean,refreshToken:String,focused:Boolean,title:{type:String,default:'گفتگوی اعضا'}});const emit=defineEmits(['auth-error']);
@@ -15,6 +16,8 @@ const opened=ref(false),data=ref(null),messages=ref([]),draft=ref(''),reply=ref(
 let stopSocket=null,poller=null,refreshTimer=null,disposed=false,sequence=0,key=requestKey(),socketKey='';
 const topic=ref(''),filter=ref('');
 const failedAvatars=ref(new Set());
+const attachment=ref(null),composer=ref(null),emojiMenu=ref(null);
+const emojis=['😀','😂','😍','🤔','😮','😅','👏','👍','🙌','❤️','🔥','🎮','🚚','🏁','🎉','💡'];
 const topics=computed(()=>(props.stage.options||[]).filter(o=>o.approved));
 function applyFilter(){load(null)}
 const base=computed(()=>'/stages/'+props.stage.id+'/chat');
@@ -67,14 +70,29 @@ function toggle(){
  else{clearInterval(poller);clearTimeout(refreshTimer);stopSocket?.();stopSocket=null;socketKey='';sequence++;messages.value=[];data.value=null;historyBefore.value=null;}
 }
 function onDraft(){key=requestKey();}
+function attachImage(file){attachment.value=file;onDraft();}
+async function insertEmoji(emoji){
+ const field=composer.value;
+ const start=field?.selectionStart??draft.value.length,end=field?.selectionEnd??start;
+ const text=draft.value.slice(0,start)+emoji+draft.value.slice(end);
+ if(text.length>2000)return;
+ draft.value=text;onDraft();emojiMenu.value.open=false;
+ await nextTick();field?.focus();field?.setSelectionRange(start+emoji.length,start+emoji.length);
+}
 async function perform(fn,success){
  if(busy.value)return false;busy.value=true;error.value='';notice.value='';
  try{await fn();notice.value=success||'';await load();return true;}catch(e){error.value=e.message;emit('auth-error',e);return false;}finally{busy.value=false;}
 }
 async function send(){
- if(!data.value?.can_write||!draft.value.trim()||busy.value)return;
- const body=draft.value.trim(),replyId=reply.value?.id||null;
- if(await perform(()=>api(base.value,'POST',{body,topic:topic.value||null,reply_to_id:replyId,request_key:key}),'پیام ثبت شد.')){draft.value='';filter.value=topic.value;reply.value=null;key=requestKey();historyBefore.value=null;await load(null);scrollDown();}
+ if(!data.value?.can_write||(!draft.value.trim()&&!attachment.value)||busy.value)return;
+ const content={body:draft.value.trim(),topic:topic.value||null,reply_to_id:reply.value?.id||null,request_key:key};
+ let payload=content;
+ if(attachment.value){
+  payload=new FormData();
+  for(const [name,value] of Object.entries(content))if(value!=null)payload.set(name,value);
+  payload.set('image',attachment.value);
+ }
+ if(await perform(()=>api(base.value,'POST',payload),'پیام ثبت شد.')){draft.value='';attachment.value=null;filter.value=topic.value;reply.value=null;key=requestKey();historyBefore.value=null;await load(null);scrollDown();}
 }
 async function react(m,r){if(!canReact.value||m.mine||m.hidden)return;await perform(()=>api(base.value+'/'+m.id+'/reaction','POST',{reaction:m.my_reaction===r?'none':r}));}
 function beginReply(m){if(!data.value?.can_write||m.hidden)return;reply.value=m;key=requestKey();}
@@ -136,7 +154,8 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
       <small v-if="lobbyEnabled&&m.topic" class="gold-text">{{topics.find(o=>o.id===m.topic)?.title}}</small><div v-if="!continuation" class="chat-author"><b>{{m.mine?'شما':m.author}}</b><span v-if="m.staff" class="chat-staff"><ShieldCheck :size="13"/> تیم هیواد</span><ContextHelp v-if="m.vote_profile&&!m.staff" anchored :tip-key="'chat-vote-'+stage.id+'-'+m.id" :title="'اطلاعات رأی '+(m.mine?'شما':m.author)"><span v-if="voteLabel(m)" class="chat-vote-choice" :data-state="m.vote_profile.status">{{voteLabel(m)}}</span><span v-if="m.vote_profile.influence!=null" class="chat-vote-weight">تأثیر {{fa(m.vote_profile.influence)}}٪</span></ContextHelp></div>
       
       <div v-if="m.reply" class="chat-reply"><b>{{m.reply.author}}</b><small>{{m.reply.excerpt}}</small></div>
-      <p class="chat-text">{{m.body}}</p>
+      <p v-if="m.body" class="chat-text">{{m.body}}</p>
+      <img v-if="m.image_url" :src="m.image_url" class="chat-attachment" alt="عکس پیوست پیام" loading="lazy" data-image-zoom tabindex="0" role="button">
       <div class="chat-message-foot"><div class="chat-actions"><button type="button" :disabled="!canReact||m.mine||busy" :class="{active:m.my_reaction==='helpful'}" :aria-pressed="m.my_reaction==='helpful'" aria-label="پسندیدن پیام" title="پسندیدن" @click="react(m,'helpful')"><ThumbsUp :size="13"/> <span v-if="m.helpful">{{fa(m.helpful)}}</span></button><button type="button" :disabled="!canReact||m.mine||busy" :class="{active:m.my_reaction==='disagree'}" :aria-pressed="m.my_reaction==='disagree'" aria-label="مخالفت با پیام" title="مخالفت" @click="react(m,'disagree')"><ThumbsDown :size="13"/> <span v-if="m.disagree">{{fa(m.disagree)}}</span></button><button v-if="data?.can_write" type="button" @click="beginReply(m)" aria-label="پاسخ" title="پاسخ"><Reply :size="14"/></button><button v-if="!m.mine" type="button" @click="openReport(m)" aria-label="گزارش پیام" title="گزارش پیام"><Flag :size="12"/></button></div><time :title="dateFa(m.created_at)">{{timeLabel(m.created_at)}}</time></div>
       </div>
      </template>
@@ -153,7 +172,16 @@ onBeforeUnmount(()=>{disposed=true;sequence++;clearInterval(poller);clearTimeout
     </form>
    </ChatDialog>
    <select v-if="lobbyEnabled&&data?.can_write&&topics.length" v-model="topic" aria-label="موضوع پیام" @change="onDraft"><option value="">پیام عمومی</option><option v-for="o in topics" :key="o.id" :value="o.id">دربارهٔ {{o.title}}</option></select>
-   <form v-if="data?.can_write" class="chat-compose" @submit.prevent="send"><div v-if="reply" class="chat-reply chat-reply-select"><span>پاسخ به {{reply.author||'پیام'}}: {{reply.body?.slice(0,70)}}</span><button type="button" class="icon-btn" aria-label="لغو پاسخ" @click="reply=null;key=requestKey()"><X :size="17"/></button></div><div class="chat-compose-row"><textarea v-model="draft" @input="onDraft" rows="2" dir="auto" maxlength="2000" placeholder="نظرت را بنویس…" aria-label="متن پیام"/><button class="btn primary" :disabled="busy||!draft.trim()" aria-label="ارسال پیام"><Send :size="20"/></button></div></form>
+   <form v-if="data?.can_write" class="chat-compose" @submit.prevent="send">
+    <div v-if="reply" class="chat-reply chat-reply-select"><span>پاسخ به {{reply.author||'پیام'}}: {{reply.body?.slice(0,70)||'عکس'}}</span><button type="button" class="icon-btn" aria-label="لغو پاسخ" @click="reply=null;key=requestKey()"><X :size="17"/></button></div>
+    <div class="chat-compose-row"><textarea ref="composer" v-model="draft" :disabled="busy" @input="onDraft" rows="2" dir="auto" maxlength="2000" placeholder="نظرت را بنویس…" aria-label="متن پیام"/><button class="btn primary" :disabled="busy||(!draft.trim()&&!attachment)" aria-label="ارسال پیام"><Send :size="20"/></button></div>
+    <div class="chat-compose-tools">
+     <details ref="emojiMenu" class="chat-emojis"><summary class="icon-btn" aria-label="انتخاب ایموجی"><Smile :size="19" aria-hidden="true"/></summary>
+      <div class="chat-emoji-grid"><button v-for="emoji in emojis" :key="emoji" type="button" class="icon-btn" :disabled="busy" @click="insertEmoji(emoji)">{{emoji}}</button></div>
+     </details>
+     <CropFilePicker :model-value="attachment" compact label="افزودن عکس به پیام" :disabled="busy" :max-bytes="4*1024*1024" @update:model-value="attachImage"/>
+    </div>
+   </form>
    <details v-if="lobbyEnabled&&data?.circles?.length" class="chat-circles"><summary><Users :size="17"/> گروه‌های هم‌فکری اختیاری</summary><p class="hp-note">این گروه‌ها فقط برای گفت‌وگو درباره گزینه‌ها هستند. عضویت در گروه شما را مجبور به رأی دادن یا پرداخت پول نمی‌کند و قدرت رأی را تغییر نمی‌دهد.</p><div v-for="c in data.circles" :key="c.id" class="chat-circle-row"><div><b>{{c.title}}</b><small>{{fa(c.members)}} عضو</small></div><button v-if="data.can_circle" type="button" class="btn subtle" :disabled="busy" @click="circle(c.id)">{{data.my_circle===c.id?'خروج از گروه':'هم‌فکری'}}</button></div></details>
    <p v-if="data?.helpful_received" class="hp-note chat-credit"><ThumbsUp :size="12"/> {{fa(data.helpful_received)}} پسند دریافت‌شده · بدون اثر مالی یا رأی</p>
   </div>

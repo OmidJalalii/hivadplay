@@ -93,6 +93,7 @@ final class QuestionCouncil {
  }
  public static function results($c,ProjectStage $s,int $round,array $stakes):array{
   $rows=$round===2?self::prior($c):[];
+  $required=TeamPilot::quorum($s->project);
   foreach(self::questions($s)->get() as $q){
    $qid=(int)$q->id;$prev=$rows[$qid]??[];
    if($round===2&&empty($prev['runoff_ids']))continue;
@@ -101,7 +102,7 @@ final class QuestionCouncil {
    $fixed=$round===2?$prev['winner_ids']:[];
    $row=['question_id'=>$qid,'title'=>$q->title,'round'=>$round,'scores'=>$scores,'voters'=>$t['voters'],'winner_ids'=>$fixed,'winner_rounds'=>$prev['winner_rounds']??[]];
    if($round===2)$row['round1_scores']=$prev['scores'];
-   if($t['voters']<7&&count($keys)>=$need){
+   if($t['voters']<$required&&count($keys)>=$need){
     $defaults=self::decode($q->default_option_ids??null);
     [$selected,$reason]=self::lowTurnoutWinners($scores,$need,$defaults);
     if(count($selected)===$need){
@@ -111,7 +112,7 @@ final class QuestionCouncil {
      $rows[$qid]=$row;continue;
     }
    }
-   if($t['voters']<7||count($keys)<$need){$row['blocked']=true;$rows[$qid]=$row;continue;}
+   if($t['voters']<$required||count($keys)<$need){$row['blocked']=true;$rows[$qid]=$row;continue;}
    $cut=$scores[$keys[$need-1]]['score'];$next=$scores[$keys[$need]]['score']??null;
    $gap=$next===null?INF:$cut-$next;
    if(($round===1&&$gap<2)||($round===2&&abs($gap)<1e-9)){

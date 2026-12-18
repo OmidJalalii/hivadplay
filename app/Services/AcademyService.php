@@ -6,7 +6,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class AcademyService {
-    public function demo():bool {return app()->environment(['local','testing'])&&config('hivad.demo_mode');}
+    public function demo():bool {return (app()->environment(['local','testing'])&&config('hivad.demo_mode'))||TeamPilot::enabled();}
     public function fail(string $message):never {throw ValidationException::withMessages(['academy'=>$message]);}
     public function assertMember(User $u):void {abort_unless($u->role==='member'&&$u->active,403,'این بخش مختص اعضای فعال است.');}
     public function order(User $u):?MembershipOrder {return MembershipOrder::where('user_id',$u->id)->first();}

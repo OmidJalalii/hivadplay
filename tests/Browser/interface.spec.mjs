@@ -1121,6 +1121,48 @@ test('production staff opens the active level from the build roadmap',async({pag
  await expect(page.locator('.stage-detail').getByRole('heading',{name:/طراحی گرافیک/})).toBeVisible();
 });
 
+test('admin sends a cropped image and emoji from the level chat on mobile',async({page})=>{
+ const err=errors(page);
+ const admin={id:1,name:'مدیر نمونه',role:'admin',active:true};
+ const game={...sampleGames[1],roadmap:[{title:'فیزیک و گیم‌پلی',days:2,description:'تست اعضای تیم'}]};
+ const stage={id:24,position:3,title:'فیزیک و گیم‌پلی',status:'voting',rules:{decision:true},options:[]};
+ const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR4kAAAAASUVORK5CYII=','base64');
+ const imageUrl='/api/v1/stages/24/chat/1/image';
+ const responses={'/me':{user:admin},'/config':{demo:true},'/admin/market':{projects:[game],seasons:[]},'/admin/stages':{projects:[{...game,stages:[stage]}]}};
+ let posted=null;
+ await page.route('**/api/v1/**',r=>{
+  const path=new URL(r.request().url()).pathname.replace('/api/v1','');
+  if(path==='/stages/24/chat/1/image')return r.fulfill({contentType:'image/png',body:photo});
+  if(path==='/stages/24/chat'){
+   if(r.request().method()==='POST'){
+    posted=r.request().postDataBuffer()?.toString();
+    return r.fulfill({status:201,json:{id:1}});
+   }
+   return r.fulfill({json:{can_write:true,can_react:true,investor_count:5,messages:posted?[{id:1,mine:true,staff:true,author:'مدیر نمونه',body:'پیشنهاد تیم 💡',image_url:imageUrl,created_at:'2026-12-18T07:00:00Z'}]:[]}});
+  }
+  return r.fulfill({json:responses[path]||{}});
+ });
+ await page.setViewportSize({width:360,height:720});
+ await page.goto('/login#/admin-game?project=102&tool=stages&level=3&section=chat');
+ const room=page.locator('.stage-detail .stage-chat');
+ await room.getByRole('textbox',{name:'متن پیام'}).fill('پیشنهاد تیم ');
+ await room.getByLabel('انتخاب ایموجی').click();
+ await room.getByRole('button',{name:'💡',exact:true}).click();
+ await room.locator('input[type=file]').setInputFiles({name:'reference.png',mimeType:'image/png',buffer:photo});
+ const crop=page.getByRole('dialog',{name:'ویرایش تصویر'});
+ await expect(crop.locator('canvas')).toBeVisible();
+ await crop.getByRole('button',{name:'تأیید برش'}).click();
+ await expect(crop).toHaveCount(0);
+ await room.getByRole('button',{name:'ارسال پیام'}).click();
+ await expect(room.getByText('پیشنهاد تیم 💡')).toBeVisible();
+ await expect(room.getByText('تیم هیواد',{exact:true})).toBeVisible();
+ await expect(room.locator('img.chat-attachment')).toHaveAttribute('src',imageUrl);
+ expect(posted).toContain('name="image"');
+ expect(posted).toContain('پیشنهاد تیم 💡');
+ await fit(page);
+ expect(err).toEqual([]);
+});
+
 test('admin can advance discussion and record multi-question consensus',async({page})=>{
  const user={id:1,name:'مدیر نمونه',role:'admin',active:true};
  const game={...sampleGames[1],roadmap:[{title:'طراحی بازی',days:2,description:'شرح'}]};

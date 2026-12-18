@@ -32,6 +32,7 @@ const levelTabs=computed(()=>[
  {id:'settings',label:'تنظیمات و زمان‌بندی'},
  ...(decisionLevel.value?[{id:'content',label:'سؤال‌ها و گزینه‌ها'}]:[]),
  {id:'execution',label:'وضعیت اجرا'},
+ {id:'chat',label:'گفتگوی سطح'},
 ]);
 const activeLevelTab=computed(()=>levelTab.value??'execution');
 const planLockReason=computed(()=>workspace.value?.roadmap_lock_reason||'');

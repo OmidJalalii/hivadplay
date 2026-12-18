@@ -5,6 +5,8 @@ use App\Services\StageService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -24,6 +26,26 @@ class PhaseSixTest extends TestCase {
  }
  private function url(ProjectStage $s):string{return '/api/v1/stages/'.$s->id.'/chat';}
  private function send(User $u,ProjectStage $s,array $d=[]){return $this->actingAs($u)->postJson($this->url($s),$d+['body'=>'پیشنهاد برای طراحی','request_key'=>(string)Str::uuid()]);}
+ public function test_staff_can_post_a_private_image_and_hide_it_from_the_room():void{
+  [$admin,$project,$stage,$users]=$this->room();
+  $url=$this->url($stage);$key=(string)Str::uuid();Storage::fake('local');
+  $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR4kAAAAASUVORK5CYII=');
+  $upload=fn()=>UploadedFile::fake()->createWithContent('photo.png',$png);
+  $this->travel(25)->hours();
+  $this->actingAs($users[0])->post($url,['image'=>$upload(),'request_key'=>$key],['Accept'=>'application/json'])->assertForbidden();
+  $this->actingAs($admin)->getJson($url)->assertJsonPath('can_write',true);
+  $id=$this->post($url,['image'=>$upload(),'request_key'=>$key],['Accept'=>'application/json'])->assertCreated()->json('id');
+  $this->post($url,['image'=>$upload(),'request_key'=>$key],['Accept'=>'application/json'])->assertCreated()->assertJsonPath('id',$id);
+  $this->assertCount(1,Storage::disk('local')->allFiles('stage-chat'));
+  $image=$url.'/'.$id.'/image';
+  $this->actingAs($users[0])->getJson($url)->assertJsonPath('messages.0.image_url',$image)->assertJsonPath('messages.0.staff',true);
+  $this->get($image)->assertOk()->assertHeader('Content-Type','image/png');
+  $outsider=User::where('mobile','09120000005')->firstOrFail();
+  $this->actingAs($outsider)->get($image)->assertForbidden();
+  $this->actingAs($admin)->postJson('/api/v1/admin/chat/'.$stage->id.'/'.$id,['action'=>'hide','reason'=>'بررسی عکس'])->assertOk();
+  $this->actingAs($users[0])->getJson($url)->assertJsonPath('messages.0.image_url',null);
+  $this->get($image)->assertNotFound();
+ }
  public function test_room_is_private_and_observers_can_only_read():void{
   [$a,$p,$s,$users]=$this->room(7);$url=$this->url($s);
   $id=$this->send($users[0],$s)->assertCreated()->json('id');

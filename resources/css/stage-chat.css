@@ -17,3 +17,14 @@
 .stage-chat .chat-compose-row .btn{flex:0 0 44px;min-width:44px;width:44px;height:44px;min-height:44px;padding:0;align-self:center}
 .stage-chat .chat-compose-row textarea::placeholder{font-size:14px;line-height:1.7}
 @media(max-width:600px){.chat-fullscreen .chat-compose{padding-bottom:max(4px,env(safe-area-inset-bottom));}.stage-chat .chat-compose-row textarea{font-size:16px}}
+
+.chat-attachment{display:block;width:min(240px,100%);height:auto;max-height:230px;object-fit:contain;object-position:right;border-radius:8px;margin-block:6px;cursor:zoom-in}
+.chat-compose-tools{display:flex;align-items:flex-start;gap:8px;margin-block-start:6px}
+.chat-compose .chat-emojis{position:relative;margin:0;padding:0;border:0}
+.chat-emojis>summary{list-style:none;padding:0}
+.chat-emojis>summary::-webkit-details-marker{display:none}
+.chat-compose-tools .icon-btn{min-width:40px;min-height:40px}
+.chat-emoji-grid{position:absolute;inset-inline-start:0;inset-block-end:calc(100% + 6px);display:grid;grid-template-columns:repeat(4,40px);padding:6px;gap:3px;border:1px solid #665637;border-radius:12px;background:#1a1b22;z-index:4}
+.chat-emoji-grid button{font-size:20px}
+.chat-compose-tools .hp-file-grid-compact{display:flex;align-items:flex-start;flex-wrap:wrap}
+.chat-compose-tools .hp-file-tile{width:128px}

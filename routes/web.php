@@ -67,6 +67,7 @@ Route::prefix('api/v1')->group(function(){
         Route::get('/stages/{stage}/chat/avatars/{user}',[StageChatController::class,'avatar'])->whereNumber('stage')->whereNumber('user');
         Route::get('/stages/{stage}/chat',[StageChatController::class,'index'])->whereNumber('stage')->middleware('throttle:120,1');
         Route::post('/stages/{stage}/chat',[StageChatController::class,'send'])->whereNumber('stage')->middleware('throttle:30,1');
+        Route::get('/stages/{stage}/chat/{message}/image',[StageChatController::class,'image'])->whereNumber('stage')->whereNumber('message');
         Route::post('/stages/{stage}/chat/{message}/reaction',[StageChatController::class,'react'])->whereNumber('stage')->whereNumber('message')->middleware('throttle:60,1');
         Route::post('/stages/{stage}/chat/{message}/report',[StageChatController::class,'report'])->whereNumber('stage')->whereNumber('message')->middleware('throttle:10,1');
         Route::post('/stages/{stage}/chat/circle',[StageChatController::class,'circle'])->whereNumber('stage')->middleware('throttle:20,1');

@@ -18,18 +18,18 @@ final class StageService {
  // Read-only launch checklist uses the same conditions as initialize().
  public function launchReadiness(GameProject $p):array {
   $owners=$this->owners($p->investments()->where('status','committed')->get(['user_id','amount']));
-  $funded=(int)$owners->sum();$eligible=$this->activeOwners($owners)->count();
+  $funded=(int)$owners->sum();$eligible=$this->activeOwners($owners)->count();$required=TeamPilot::quorum($p);
   $season=$p->season;$status=$this->market->status($p,$funded,$season);
   $checks=[
    'published'=>$p->published&&($season?->published??false),
    'market_finished'=>in_array($status,['closed','full'],true),
    'funding'=>$funded>=$p->funding_floor,
-   'members'=>$eligible>=7,
+   'members'=>$eligible>=$required,
    'distribution'=>$funded>0&&$owners->max()*100<=$funded*$p->max_percent,
    'roadmap'=>!empty($p->roadmap)
   ];
   $deadline=$season&&$season->closes_at->lt($p->closes_at)?$season->closes_at:$p->closes_at;
-  return ['market_status'=>$status,'funded'=>$funded,'funding_floor'=>$p->funding_floor,'eligible_members'=>$eligible,'required_members'=>7,'checks'=>$checks,'ready'=>!$p->paused&&!in_array(false,$checks,true),'closes_at'=>$deadline?->toIso8601String()];
+  return ['market_status'=>$status,'funded'=>$funded,'funding_floor'=>$p->funding_floor,'eligible_members'=>$eligible,'required_members'=>$required,'checks'=>$checks,'ready'=>!$p->paused&&!in_array(false,$checks,true),'closes_at'=>$deadline?->toIso8601String()];
  }
  /** Prepare editable stage records without opening participation or starting any clocks. */
  public function updateUnopenedLevels(GameProject $project,array $roadmap):void {
@@ -96,7 +96,8 @@ final class StageService {
    $existing=ProjectStage::where('game_project_id',$p->id)->where('status','!=','draft')->orderBy('position')->first();if($existing)return $existing;
    $owners=$this->owners($this->positions($p));$funded=(int)$owners->sum();$eligible=$this->activeOwners($owners);
    if(!$p->published||!$season->published||$p->paused||(!$workshop&&!in_array($this->market->status($p,$funded,$season),['closed','full'],true)))$this->fail('ابتدا فرصت باید پایان یابد یا ظرفیت تکمیل شود.');
-   if($funded<$p->funding_floor||$eligible->count()<7)$this->fail('کف تأمین مالی و حداقل ۷ حساب تأییدشده لازم است.');
+   $required=TeamPilot::quorum($p);
+   if($funded<$p->funding_floor||$eligible->count()<$required)$this->fail('کف تأمین مالی و حداقل '.$required.' حساب تأییدشده لازم است.');
    if($owners->max()*100>$funded*$p->max_percent)$this->fail('تمرکز واقعی سرمایه از سقف پروژه بیشتر است.');
    if(!$p->roadmap)$this->fail('نقشه راه مشخص نشده است.');
    $first=null;
@@ -202,7 +203,7 @@ final class StageService {
   $total=$amounts->sum();
   $largest=(int)$amounts->max();
   return [
-   'qualified'=>$qualified->count(),'required'=>7,
+   'qualified'=>$qualified->count(),'required'=>TeamPilot::quorum($p),
    'distribution_ok'=>$total>0&&$largest*100<=$total*$p->max_percent,
    'largest_percent'=>$total>0?round($largest*100/$total,2):null,
    'minimum_cap'=>$total>0?intdiv($largest*100+$total-1,$total):null,
@@ -238,7 +239,7 @@ final class StageService {
    $this->enrollFirst($admin,$p,$s);
    $owners=$this->owners($this->positions($p));$active=$s->memberships()->where('status','active')->pluck('user_id');$qualified=$this->activeOwners($owners)->intersect($active);$amounts=$owners->only($qualified->all());
    if($early&&$qualified->isEmpty())$this->fail('هنوز هیچ عضو واجد شرایطی وارد نشده است. فرصت ورود را باز بگذارید تا دست‌کم یک عضو وارد شود.');
-   if($early&&!$confirmCurrentMembers&&($qualified->count()<7||$amounts->max()*100>$amounts->sum()*$p->max_percent))$this->fail('شرایط بستن خودکار کامل نیست. می‌توانید منتظر بمانید یا ادامه با اعضای فعلی را تأیید کنید.');
+   if($early&&!$confirmCurrentMembers&&($qualified->count()<TeamPilot::quorum($p)||$amounts->max()*100>$amounts->sum()*$p->max_percent))$this->fail('شرایط بستن خودکار کامل نیست. می‌توانید منتظر بمانید یا ادامه با اعضای فعلی را تأیید کنید.');
    if($qualified->isEmpty()){$s->update(['status'=>'blocked']);$this->audit($admin,'gate_blocked',$s,['active'=>$qualified->count()]);return $s;}
    $s->update(['status'=>$s->rules['decision']?'awaiting_vote':'awaiting_delivery']+($early?['gate_close_at'=>now()]:[]));$this->audit($admin,'gate_closed',$s,['active'=>$qualified->count(),'early'=>$early,'confirmed_current_members'=>$early&&$confirmCurrentMembers]);return $s;
   });

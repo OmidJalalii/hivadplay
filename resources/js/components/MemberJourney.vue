@@ -62,7 +62,7 @@ function toggleDescription(){
 const released=computed(()=>!!project.value?.journey?.released_at);
 const allDone=computed(()=>!!project.value?.stages?.length&&project.value.stages.every(x=>x.status==='completed'));
 const finished=computed(()=>released.value||allDone.value);
-const started=computed(()=>!!project.value?.stages?.length);const chatStage=computed(()=>{if(finished.value||!project.value?.journey?.member_access)return null;const s=stage.value;if(s?.rules?.decision&&['admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(s.status))return s;return [...(project.value?.stages||[])].reverse().find(x=>x.status==='completed'&&x.rules?.decision)||null;});
+const started=computed(()=>!!project.value?.stages?.length);const chatStage=computed(()=>{if(finished.value||!project.value?.journey?.member_access)return null;const s=stage.value;if(s&&['admission','awaiting_vote','voting','awaiting_delivery','blocked'].includes(s.status))return s;return [...(project.value?.stages||[])].reverse().find(x=>x.status==='completed'&&x.rules?.decision)||null;});
 const ballot=ref(null);
 const chatFocus=computed(()=>tab.value==='chat'&&!!chatStage.value);
 const presentation=ref(null),seenPresentations=new Set();
@@ -255,7 +255,7 @@ onBeforeUnmount(()=>{
    <GameMission v-else :mission="mission" :help-scope="'mission-'+project.id" :journey="project.journey" :clock="clock" :compact="started" :hide-timer="stage?.status==='voting'&&!!project.journey?.council&&project.journey?.member_access" @proceed="proceed"/>
    <button v-if="presentationKey" type="button" class="btn subtle option-show-replay" @click="openPresentation">مرور معرفی گزینه‌ها <Gamepad2 :size="18"/></button>
    <button v-if="!released&&!allDone&&sections.reports&&mission.target!=='reports'" type="button" class="btn subtle report-shortcut" @click="openReports">مشاهده گزارش تولید <ArrowLeft :size="18"/></button>
-   <button v-if="chatStage&&stage?.rules?.decision&&!mobile" type="button" class="game-chat-link" @click="tab='chat'"><MessagesSquare :size="23"/><span><b>{{chatTitle}}</b></span><ArrowLeft :size="18"/></button>
+   <button v-if="chatStage&&!mobile" type="button" class="game-chat-link" @click="tab='chat'"><MessagesSquare :size="23"/><span><b>{{chatTitle}}</b></span><ArrowLeft :size="18"/></button>
    <p v-else-if="started&&!finished&&!chatStage" class="game-chat-wait">گفتگو پس از باز شدن اولین مرحله تصمیم‌گیری در دسترس قرار می‌گیرد.</p>
    <template v-if="stage">
     <section v-if="['admission','awaiting_vote'].includes(stage.status)" id="game-entry" tabindex="-1" class="panel hp-current"><h2>شرکت در این مرحله</h2>

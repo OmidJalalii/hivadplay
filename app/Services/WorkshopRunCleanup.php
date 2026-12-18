@@ -35,8 +35,9 @@ final class WorkshopRunCleanup
             $reportMedia = DB::table('project_report_media')->whereIn('project_weekly_report_id', $reports);
             $feedback = DB::table('play_feedback')->whereIn('build_id', $builds);
             $files = $optionMedia->pluck('path')->concat($reportMedia->pluck('path'))->concat($feedback->pluck('image'))
+                ->concat(DB::table('stage_messages')->whereIn('id', $messages)->pluck('image_path'))
                 ->filter(fn ($path) => is_string($path) && !str_contains($path, '..')
-                    && preg_match('~\A(?:workshop-media|stage-options|production-reports|playtest)/[a-zA-Z0-9_./-]+\z~', $path))
+                    && preg_match('~\A(?:workshop-media|stage-options|production-reports|playtest|stage-chat)/[a-zA-Z0-9_./-]+\z~', $path))
                 ->unique()->values()->all();
 
             $optionMedia->delete();

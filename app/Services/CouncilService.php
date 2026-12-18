@@ -196,7 +196,7 @@ final class CouncilService {
    }
    [$round,$restored]=$this->recoverBlockedBallot($c,$stage);
    $attendance=$this->votingAttendance($restored,$stage,$round);
-   if($attendance['eligible']<7||$attendance['eligible']!==$attendance['seats']){
+   if($attendance['eligible']<TeamPilot::quorum($project)||$attendance['eligible']!==$attendance['seats']){
     $this->fail('ابتدا دسترسی و شرایط اعضای ثبت‌شدهٔ شورا را بررسی کنید.');
    }
    $end=now()->addMinutes($minutes);
@@ -231,7 +231,7 @@ final class CouncilService {
    }
    $seats=$this->seats($c);
    $eligible=User::whereIn('id',array_keys($seats))->get()->filter(fn($user)=>$this->market->access($user));
-   if($eligible->count()<7||$eligible->count()!==count($seats))$this->fail('شرایط اعضای شورا برای ثبت نتیجه برقرار نیست.');
+   if($eligible->count()<TeamPilot::quorum($project)||$eligible->count()!==count($seats))$this->fail('شرایط اعضای شورا برای ثبت نتیجه برقرار نیست.');
    $result=['method'=>'consensus','consensus_reason'=>$reason,'round'=>1];
    $questions=QuestionCouncil::questions($stage)->get();
    if($questions->isNotEmpty()){
@@ -407,8 +407,8 @@ final class CouncilService {
    if(!$c||$p->paused||$c->status!=='blocked'||$s->status!=='blocked')return false;
    [$round,$restored]=$this->recoverBlockedBallot($c,$s);
    $attendance=$this->votingAttendance($restored,$s,$round);
-   if($attendance['eligible']!==$attendance['seats']||$attendance['eligible']<7
-      ||!collect($attendance['ballots'])->contains(fn($row)=>$row['voters']<7))return false;
+   if($attendance['eligible']!==$attendance['seats']||$attendance['eligible']<TeamPilot::quorum($p)
+      ||!collect($attendance['ballots'])->contains(fn($row)=>$row['voters']<TeamPilot::quorum($p)))return false;
    return $this->resolveExpiredBallot($admin,$p,$s,$restored,$round,true);
   });
  }
@@ -418,7 +418,7 @@ final class CouncilService {
   if(QuestionCouncil::has($s))return $this->finalizeQuestions($u,$p,$s,$c,$round,$seats,$qualified->count()===count($seats),$automatic);
   $result=$this->tally($c,$s,$round);$result['round']=$round;$result['automatic']=$automatic;if($qualified->count()!==count($seats)||!$result['scores']){$result['reason']='quorum_or_eligibility';$this->update($c,['status'=>'blocked','result'=>json_encode($result)]);$s->update(['status'=>'blocked']);$this->audit($u,'blocked',$s);return true;}
   $scores=$result['scores'];$keys=array_keys($scores);$first=$scores[$keys[0]]['score'];$second=$scores[$keys[1]]['score']??0;$gap=$first-$second;
-  if($result['voters']<7){
+  if($result['voters']<TeamPilot::quorum($p)){
    [$selected,$reason]=QuestionCouncil::lowTurnoutWinners($scores,1,[]);
    $result['fallback_reason']=$reason;
    $this->complete($c,$s,$u,$result,(int)$selected[0]);return true;
@@ -457,9 +457,10 @@ final class CouncilService {
   $phase=$this->phase($c);$round=$this->ballotRound($c,$phase);
   $blockedReason=null;
   if($c->status==='blocked'){
+   $required=TeamPilot::quorum($s->project);
    $result=$this->decode($c->result);
-   $missingVotes=isset($result['voters'])&&(int)$result['voters']<7;
-   $missingVotes=$missingVotes||collect($result['questions']??[])->contains(fn($question)=>!empty($question['blocked'])&&isset($question['voters'])&&(int)$question['voters']<7);
+   $missingVotes=isset($result['voters'])&&(int)$result['voters']<$required;
+   $missingVotes=$missingVotes||collect($result['questions']??[])->contains(fn($question)=>!empty($question['blocked'])&&isset($question['voters'])&&(int)$question['voters']<$required);
    $blockedReason=$missingVotes?'missing_votes':'conditions';
   }
   $deadline=$this->phaseDeadline($c,$phase);
@@ -525,7 +526,7 @@ final class CouncilService {
   if($admin&&$c->status==='blocked'&&$s->status==='blocked'){
    [$blockedRound,$restored]=$this->recoverBlockedBallot($c,$s);
    $recovery=$this->votingAttendance($restored,$s,$blockedRound);
-   $recovery['can_reopen']=!$s->project->paused&&$this->market->demo()&&$recovery['eligible']>=7&&$recovery['eligible']===$recovery['seats'];
+   $recovery['can_reopen']=!$s->project->paused&&$this->market->demo()&&$recovery['eligible']>=TeamPilot::quorum($s->project)&&$recovery['eligible']===$recovery['seats'];
   }
   if(!$admin&&$c->status==='blocked'){
    foreach($questions as &$question){

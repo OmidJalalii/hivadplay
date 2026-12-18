@@ -33,3 +33,29 @@ Artisan::command('hivad:release-check',function(){
 
 // Local demo and workshop automation; easy-run starts the scheduler.
 \Illuminate\Support\Facades\Schedule::call(fn()=>app(\App\Services\CouncilAutomation::class)->run())->name('hivad:council-auto')->everyTenSeconds()->withoutOverlapping();
+
+Artisan::command('hivad:pilot-tick',function(){
+    if(!app()->environment('staging')||!\App\Services\TeamPilot::enabled()){
+        $this->error('This command requires the isolated team staging environment.');
+        return 1;
+    }
+    $this->line((string)app(\App\Services\CouncilAutomation::class)->run());
+    return 0;
+});
+
+Artisan::command('hivad:prepare-team-pilot',function(){
+    if(!app()->environment('staging')||!\App\Services\TeamPilot::enabled()||app()->configurationIsCached()){
+        $this->error('Prepare an uncached, separate staging installation first.');
+        return 1;
+    }
+    $hasPilot=\Illuminate\Support\Facades\Schema::hasTable('game_projects')
+        && \App\Models\GameProject::where('code',\App\Services\TeamPilot::GAME)->exists();
+    if(!$hasPilot&&((\Illuminate\Support\Facades\Schema::hasTable('users')&&\App\Models\User::exists())
+        ||(\Illuminate\Support\Facades\Schema::hasTable('game_projects')&&\App\Models\GameProject::exists()))){
+        $this->error('Use a new database for the first team pilot installation.');
+        return 1;
+    }
+    if(!config('app.key')&&$this->call('key:generate',['--force'=>true])!==0)return 1;
+    if($this->call('migrate',['--force'=>true])!==0)return 1;
+    return $this->call('db:seed',['--class'=>\Database\Seeders\TeamPilotSeeder::class,'--force'=>true]);
+});
