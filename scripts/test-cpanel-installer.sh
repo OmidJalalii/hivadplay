@@ -13,7 +13,7 @@ cleanup() {
 trap cleanup EXIT
 cat > "$temp/router.php" <<'PHP'
 <?php
-$_SERVER['HTTPS'] = 'on';
+$_SERVER['HTTPS'] = isset($_GET['plain']) ? 'off' : 'on';
 return false;
 PHP
 php -S 127.0.0.1:8022 -t public "$temp/router.php" > "$temp/server.log" 2>&1 &
@@ -24,6 +24,7 @@ for i in {1..20}; do curl -sS -o /dev/null "$url" 2>/dev/null && break; sleep 1;
 
 secret=$(php -r 'echo bin2hex(random_bytes(32));')
 (umask 077; printf '%s\n' "$secret" > .hivad-install-key)
+[[ $(curl -sS -o /dev/null -w '%{http_code}' "$url?plain=1") == 404 ]]
 [[ $(curl -sS -o /dev/null -w '%{http_code}' --data 'install_key=wrong' "$url") == 403 ]]
 [[ ! -e .env ]]
 code=$(curl -sS -o "$temp/response" -w '%{http_code}' "$url" \
@@ -38,7 +39,7 @@ code=$(curl -sS -o "$temp/response" -w '%{http_code}' "$url" \
   --data-urlencode 'name_4=کاربر چهارم' --data-urlencode 'mobile_4=09120000904' \
   --data-urlencode 'name_5=کاربر پنجم' --data-urlencode 'mobile_5=09120000905')
 [[ $code == 200 ]] || { cat "$temp/response"; exit 1; }
-rg -q 'نصب کامل شد' "$temp/response"
+grep -Fq 'نصب کامل شد' "$temp/response"
 [[ $(curl -sS -o /dev/null -w '%{http_code}' "$url") == 404 ]]
 [[ ! -e .hivad-install-key && ! -e .hivad-install-state ]]
 php <<'PHP'
