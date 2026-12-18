@@ -212,7 +212,7 @@ test('published report opens at the right time and stays closed after manual dis
 });
 
 test('timer splits long deadlines into days and distinguishes the timed event from game launch',async()=>{
- const {gameMission,missionTimer}=await import('../../resources/js/memberJourney.js');
+ const {gameMission,missionTimer,stageAction}=await import('../../resources/js/memberJourney.js');
  const now=Date.parse('2026-01-01T00:00:00Z'),deadline='2026-01-09T01:02:03Z';
  const p={roadmap:[{title:'ایده'}],stages:[],journey:{paused:false,demo:true,member_access:true,launch:{ready:false,market_status:'open',checks:{funding:false},closes_at:deadline}}};
  let m=gameMission(p,null,now);
@@ -221,7 +221,12 @@ test('timer splits long deadlines into days and distinguishes the timed event fr
  expect(gameMission(p,null,Date.parse(deadline)).title).toBe('مهلت ثبت مشارکت تمام شده است');
  expect(missionTimer(gameMission(p,null,Date.parse(deadline)),Date.parse(deadline))).toBeNull();
  const stage={position:3,title:'ایده',status:'preparation',rest_until:deadline};
- expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان زمان آماده‌سازی این مرحله');
+ expect(gameMission(p,stage,now).title).toBe('در انتظار شروع');
+ expect(stageAction(stage).title).toBe('در انتظار شروع');
+ expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان آماده‌سازی برای شروع');
+ expect(gameMission(p,stage,Date.parse(deadline)).title).toBe('در انتظار شروع');
+ expect(missionTimer(gameMission(p,stage,Date.parse(deadline)),Date.parse(deadline))).toBeNull();
+ expect(missionTimer(gameMission(p,{...stage,position:4},now),now).title).toBe('تا پایان زمان آماده‌سازی این مرحله');
  stage.status='admission';stage.gate_close_at=deadline;
  expect(missionTimer(gameMission(p,stage,now),now).title).toBe('تا پایان مهلت ورود به این مرحله');
  stage.status='voting';p.journey.council={phase:'final_vote',deadline,has_seat:true,voted:false};

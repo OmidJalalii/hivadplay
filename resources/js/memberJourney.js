@@ -12,6 +12,7 @@ export function workshopMemberUrl(origin, projectId, separateHost=true){
 }
 export function stageAction(s){
  if(!s)return {title:'در انتظار شروع مسیر',cta:'مشاهده بازی',actionable:false};
+ if(s.status==='preparation'&&Number(s.position)===3)return {title:'در انتظار شروع',cta:'مشاهده مسیر',actionable:false};
  if(s.status==='admission'&&s.membership?.status!=='active'&&s.quote?.allowed&&Date.parse(s.gate_close_at)>Date.now())return {title:'ورود به مرحله جدید',cta:'بررسی شرایط ورود',actionable:true,deadline:s.gate_close_at};
  if(s.status==='voting'&&s.membership?.status==='active')return {title:'شورای بازی شما فعال است',cta:'مشاهده شورا',actionable:true};
  return {title:({preparation:'تیم در حال آماده‌سازی است',admission:'در انتظار شروع شورا',awaiting_vote:'رأی‌گیری هنوز شروع نشده است',voting:'شورا در جریان است',awaiting_delivery:'تیم در حال اجرای مرحله است',blocked:'مسیر فعلاً متوقف است',completed:'مرحله تکمیل شده',scheduled:'در انتظار شروع'})[s.status]||'مشاهده وضعیت',cta:'مشاهده مسیر',actionable:false};
@@ -67,7 +68,11 @@ export function gameMission(project,stage,now=Date.now()){
  const name='مرحله '+stage.position+' · '+stage.title,active=stage.membership?.status==='active';
  const allowed=j.member_access&&j.demo;
  switch(stage.status){
-  case 'preparation':return out(future(stage.rest_until)?'زمان استراحت و انتظار':'در حال آماده‌سازی مرحله',name+'؛ تیم در حال آماده‌کردن مسیر است.',future(stage.rest_until)?'تیم باید آماده‌سازی را تمام کند و مدیر گزینه‌ها را تأیید کند.':'پس از تأیید گزینه‌ها، ورود در زمان مقرر باز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن ورود به مرحله',{deadline:future(stage.rest_until)?stage.rest_until:null,deadlineKind:'preparation'});
+  case 'preparation':{
+   const deadline=future(stage.rest_until)?stage.rest_until:null;
+   if(Number(stage.position)===3)return out('در انتظار شروع',name,'ورود به مرحله اول پس از آماده‌سازی و تأیید مدیر باز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن ورود به مرحله اول',{deadline,deadlineKind:'first_preparation'});
+   return out(deadline?'زمان استراحت و انتظار':'در حال آماده‌سازی مرحله',name+'؛ تیم در حال آماده‌کردن مسیر است.',deadline?'تیم باید آماده‌سازی را تمام کند و مدیر گزینه‌ها را تأیید کند.':'پس از تأیید گزینه‌ها، ورود در زمان مقرر باز می‌شود.','فعلاً کاری لازم نیست انجام دهید.','باز شدن ورود به مرحله',{deadline,deadlineKind:'preparation'});
+  }
   case 'admission':
   case 'awaiting_vote':{
    const progress=stage.admission_progress;
@@ -162,6 +167,7 @@ export function missionTimer(mission,now=Date.now()){
  const total=Math.max(0,Math.ceil((end-now)/1000));
  const copy={
   market:['تا پایان مهلت ثبت مشارکت','اعضا تا این زمان فرصت دارند در بازی مشارکت کنند؛ اگر ظرفیت زودتر پر شود، مهلت زودتر تمام می‌شود.','پس از پایان مهلت دوباره وضعیت بازی را ببینید. ساخت فقط پس از تکمیل شرایط و تأیید مدیر شروع می‌شود.'],
+  first_preparation:['تا پایان آماده‌سازی برای شروع','این شمارش معکوس مهلت آماده‌سازی مرحله اول را نشان می‌دهد.','ورود به مرحله اول پس از تأیید مدیر باز می‌شود.'],
   preparation:['تا پایان زمان آماده‌سازی این مرحله','این زمان مربوط به آماده‌سازی تیم است، نه آغاز قطعی مرحله بعد.','پس از این زمان وضعیت مرحله را بررسی کنید؛ باز شدن ورود به تأیید مدیر بستگی دارد.'],
   admission:['تا پایان مهلت ورود به این مرحله','اعضا فقط تا پایان این مهلت می‌توانند ورود خود به مرحله را ثبت کنند.','با پایان مهلت یا تکمیل حد نصاب و شرط سهم اعضا، زمان‌بندی شروع می‌شود. وضعیت در همین صفحه خودکار به‌روز می‌شود.'],
   discussion1:['تا پایان معارفه و انتخاب اولیه','این مهلت مربوط به نوبت فعلی شورا است، نه نتیجه نهایی بازی.','پس از پایان این نوبت وضعیت شورا را بررسی کنید.'],
