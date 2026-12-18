@@ -2,11 +2,12 @@
 namespace Database\Seeders;
 use App\Models\{MembershipPackage,AcademyLesson,AcademyQuestion,MembershipOrder,AcademyAttempt,AcademyProgress,WalletEntry,User};
 use Illuminate\Database\Seeder;
+use App\Services\TeamPilot;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 class AcademyDemoSeeder extends Seeder {
     public function run():void {
-        if(!app()->environment(['local','testing'])||!config('hivad.demo_mode'))throw new \RuntimeException('Demo seeder disabled.');
+        if(!TeamPilot::enabled()&&(!app()->environment(['local','testing'])||!config('hivad.demo_mode')))throw new \RuntimeException('Demo seeder disabled.');
         $packs=[
             ['learn','آموزش سرمایه‌گذاری','دوره آموزشی، شناخت صنعت و آزمون؛ بدون عضویت بازار.',3000000,0,true,false,false],
             ['complete','آموزش + عضویت بازار','مسیر کامل آکادمی و بازار، با اعتبار هدیه مشروط به تأیید صلاحیت.',5000000,5000000,true,true,true],
@@ -56,6 +57,7 @@ class AcademyDemoSeeder extends Seeder {
                 }
             }
         }
+        if(TeamPilot::enabled())return;
         // Keep pre-existing demo level-2 accounts usable. Never overwrite an existing order or approval.
         $pack=MembershipPackage::where('code','complete')->firstOrFail();
         $reviewer=User::where('mobile','09120000001')->where('role','admin')->first();

@@ -6,7 +6,7 @@ use App\Models\GameProject;
 
 final class TeamPilot
 {
-    public const GAME = 'teh-jadeh-team-pilot';
+    public const GAME = 'teh-jadeh-opening';
     public const MEMBERS = 5;
 
     public static function enabled(): bool

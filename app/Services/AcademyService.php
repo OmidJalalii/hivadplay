@@ -66,8 +66,9 @@ final class AcademyService {
             return AcademyAttempt::create(['user_id'=>$u->id,'order_id'=>$order->id,'status'=>'in_progress','snapshot'=>$snapshot,'pass_mark'=>70,'expires_at'=>now()->addMinutes(30)]);
         });
     }
+    public function canSkipDemo():bool {return $this->demo()&&!TeamPilot::enabled();}
     public function skipDemo(User $user, int $id):AcademyAttempt {
-        abort_unless($this->demo(),403);
+        abort_unless($this->canSkipDemo(),403);
         return DB::transaction(function() use ($user,$id) {
             $u=User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $this->assertMember($u);

@@ -47,8 +47,9 @@ final class MarketService {
             'personal_percent_of_capacity'=>round(100*$own/max(1,$p->capacity),2),
             'terms_version'=>hash('sha256',json_encode($this->terms($p),JSON_THROW_ON_ERROR))]);
     }
+    public function canTopup():bool {return $this->demo()&&!TeamPilot::enabled();}
     public function topup(User $user,int $amount,string $key):WalletEntry {
-        abort_unless($this->demo(),403,'شارژ صوری فقط در محیط آزمایشی مجاز است.');
+        abort_unless($this->canTopup(),403,'شارژ صوری فقط در محیط آزمایشی مجاز است.');
         return DB::transaction(function()use($user,$amount,$key){
             $u=User::whereKey($user->id)->lockForUpdate()->firstOrFail();$this->requireAccess($u);
             $ref='demo-topup:'.$u->id.':'.$key;

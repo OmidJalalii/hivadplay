@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\{GameProject, User};
-use App\Services\{CouncilService, MarketService, StageService, TeamPilot};
+use App\Models\{GameProject, MembershipPackage, User};
+use App\Services\{AcademyService, CouncilService, MarketService, StageService, TeamPilot};
 use Database\Seeders\TeamPilotSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -22,12 +22,27 @@ final class TeamPilotTest extends TestCase
         $this->seed(TeamPilotSeeder::class);
         $this->assertDatabaseCount('users',6);
         $this->assertDatabaseCount('game_projects',1);
+        $this->assertDatabaseCount('membership_orders',0);
+        $this->assertDatabaseCount('academy_attempts',0);
+        $this->assertDatabaseCount('wallet_entries',0);
         $p=GameProject::where('code',TeamPilot::GAME)->firstOrFail();
+        $this->assertSame('ته جاده',$p->title);
         $this->assertSame(7,TeamPilot::quorum(new GameProject(['code'=>'unrelated'])));
         $admin=User::where('role','admin')->firstOrFail();
         $members=User::where('role','member')->get();
         $market=app(MarketService::class);
+        $academy=app(AcademyService::class);
+        $marketPackage=MembershipPackage::where('code','market')->firstOrFail();
+        $this->assertFalse($academy->canSkipDemo());
+        $this->assertFalse($market->canTopup());
         foreach($members as $member){
+            $this->assertSame(1,$member->membership_level);
+            $this->assertFalse($market->access($member));
+            $academy->purchase($member,$marketPackage->id,$marketPackage->price);
+            $attempt=$academy->start($member,true);
+            $answers=collect($attempt->snapshot)->mapWithKeys(fn($question)=>[$question['id']=>$question['correct_index']])->all();
+            $academy->submit($member,$attempt->id,$answers);
+            $academy->review($admin,$attempt->id,'approve',null);
             $market->invest($member,$p->id,1000000,(string)Str::uuid(),$market->data($p,$member)['terms_version']);
         }
         $stages=app(StageService::class);

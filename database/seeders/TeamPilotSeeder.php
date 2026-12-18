@@ -2,11 +2,10 @@
 
 namespace Database\Seeders;
 
-use App\Models\{AcademyAttempt, GameProject, MarketSeason, MembershipOrder, MembershipPackage, ProjectStage, User, WalletEntry};
+use App\Models\{GameProject, MarketSeason, ProjectStage, User};
 use App\Services\{StageService, TeamPilot};
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 final class TeamPilotSeeder extends Seeder
@@ -20,12 +19,13 @@ final class TeamPilotSeeder extends Seeder
         $adminMobile = trim((string) config('hivad.pilot_admin'));
         $members = array_map('trim', explode(',', (string) config('hivad.pilot_members')));
         $mobiles = [$adminMobile, ...$members];
+        $names = array_map('trim', explode('|', (string) config('hivad.pilot_names')));
         if (count($members) !== TeamPilot::MEMBERS || count(array_unique($mobiles)) !== count($mobiles)
             || collect($mobiles)->contains(fn ($mobile) => !preg_match('/\A09[0-9]{9}\z/', $mobile))) {
             throw new RuntimeException('Configure one admin and five distinct member mobile numbers in the private environment file.');
         }
 
-        DB::transaction(function () use ($adminMobile, $members) {
+        DB::transaction(function () use ($adminMobile, $members, $names) {
             if (GameProject::where('code', TeamPilot::GAME)->exists()) {
                 return;
             }
@@ -33,32 +33,25 @@ final class TeamPilotSeeder extends Seeder
                 throw new RuntimeException('The first pilot install requires an empty, separate database.');
             }
 
-            $admin = User::create(['name'=>'مدیر تست هیواد','mobile'=>$adminMobile,'role'=>'admin','membership_level'=>1,'active'=>true]);
-            $package = MembershipPackage::create(['code'=>'team-pilot','title'=>'عضویت تیم آزمایش','description'=>'دسترسی آزمایشی برای پنج عضو تیم.',
-                'price'=>0,'gift'=>1000000,'market'=>true,'training'=>false,'active'=>true]);
+            $this->call(AcademyDemoSeeder::class);
+            User::create(['name'=>'مدیر هیواد پلی','mobile'=>$adminMobile,'role'=>'admin','membership_level'=>1,'active'=>true]);
             foreach ($members as $i => $mobile) {
-                $member = User::create(['name'=>'عضو تست '.($i+1),'mobile'=>$mobile,'role'=>'member','membership_level'=>2,'active'=>true]);
-                $order = MembershipOrder::create(['user_id'=>$member->id,'package_id'=>$package->id,'reference'=>(string)Str::uuid(),
-                    'snapshot'=>['code'=>'team-pilot','title'=>$package->title,'price'=>0,'gift'=>1000000,'market'=>true,'training'=>false],
-                    'payment_mode'=>'demo','paid_at'=>now()]);
-                AcademyAttempt::create(['user_id'=>$member->id,'order_id'=>$order->id,'status'=>'approved','snapshot'=>[],'answers'=>[],
-                    'score'=>100,'pass_mark'=>70,'expires_at'=>now(),'submitted_at'=>now(),'reviewed_at'=>now(),'reviewer_id'=>$admin->id,'review_note'=>'عضویت در تست داخلی تیم']);
-                WalletEntry::create(['user_id'=>$member->id,'order_id'=>$order->id,'kind'=>'gift','amount'=>1000000,
-                    'reference'=>'membership-gift:'.$order->id,'metadata'=>['demo'=>true,'team_pilot'=>true]]);
+                User::create(['name'=>($names[$i]??'')?:'عضو '.($i+1),'mobile'=>$mobile,
+                    'role'=>'member','membership_level'=>1,'active'=>true]);
             }
 
             $opens=now()->subMinute();$closes=now()->addDays(30);
-            $season=MarketSeason::create(['code'=>'team-pilot-season','title'=>'فصل تست تیم هیواد','description'=>'برای تست داخلی تیم.',
+            $season=MarketSeason::create(['code'=>'season-one','title'=>'فصل اول','description'=>'فرصت‌های مشارکت در ساخت بازی',
                 'opens_at'=>$opens,'closes_at'=>$closes,'published'=>true]);
-            $game=GameProject::create(['season_id'=>$season->id,'code'=>TeamPilot::GAME,'title'=>'ته جاده · تست تیم',
+            $game=GameProject::create(['season_id'=>$season->id,'code'=>TeamPilot::GAME,'title'=>'ته جاده',
                 'genre'=>'رانندگی آرکید','art'=>'racing','cover_url'=>'/play-art/teh-jadeh/cover.webp',
-                'description'=>'با نیسان آبی بار را از جاده‌های ایران عبور بدهید. در تست تیم، برای فیزیک خودرو، نوع مأموریت و ظاهر نسخهٔ موبایل تصمیم می‌گیریم.',
+                'description'=>'با نیسان آبی بار را از جاده‌های ایران عبور بدهید. در مسیر ساخت، دربارهٔ فیزیک خودرو، نوع مأموریت و ظاهر نسخهٔ موبایل تصمیم بگیرید.',
                 'minimum'=>1000000,'capacity'=>5000000,'funding_floor'=>5000000,'max_percent'=>20,'duration_days'=>14,
-                'risk'=>'medium','risk_notes'=>'اعتبار این تست داخلی آزمایشی است.', 'opens_at'=>$opens,'closes_at'=>$closes,
+                'risk'=>'medium','risk_notes'=>'زمان و نتیجهٔ ساخت به تصمیم‌های اعضا و اجرای تیم تولید بستگی دارد. این پروژه دریافت وجه واقعی ندارد.', 'opens_at'=>$opens,'closes_at'=>$closes,
                 'published'=>true,'paused'=>false,'roadmap'=>[
                     $this->level('فیزیک و گیم‌پلی','رفتار خودرو، کنترل موبایل و هدف مأموریت را انتخاب کنید.',5,true),
                     $this->level('ظاهر بازی موبایل','سبک تصویری نسخهٔ آزمایشی را انتخاب کنید.',3,true),
-                    $this->level('ساخت و تست تیمی','خروجی قابل بازی و نتیجهٔ آزمایش را ثبت کنید.',5,false),
+                    $this->level('تولید و آزمایش','خروجی قابل بازی و نتیجهٔ آزمایش را ثبت کنید.',5,false),
                     $this->level('آماده‌سازی انتشار','اطلاعات نسخه، رسانه و پیوند بازی را تکمیل کنید.',1,false),
                 ]]);
             app(StageService::class)->syncDrafts($game);

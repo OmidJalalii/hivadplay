@@ -195,7 +195,7 @@ onBeforeUnmount(()=>{clearInterval(timer);clearTimeout(toastTimer);window.remove
    </form>
    <div class="secure-note"><LockKeyhole :size="14"/> ورود فقط برای شماره‌های تعریف‌شده توسط مدیریت</div>
    <details v-if="demo" class="demo-accounts" :open="demoAccountsInitiallyOpen"><summary>حساب‌های تست <ChevronLeft :size="15"/></summary><div v-for="a in demoAccounts" :key="a.mobile" class="account-row"><span>{{a.label}}</span><button class="text-btn" type="button" dir="ltr" @click="chooseDemo(a)">{{a.mobile}}</button></div></details>
-   <footer class="login-footer">آینده پردازان هیواد <span>نسخه نمایشی · تراکنش آزمایشی</span></footer>
+   <footer class="login-footer">آینده پردازان هیواد <span v-if="demo">نسخه نمایشی · تراکنش آزمایشی</span></footer>
   </div></section>
  </main>
  <div v-else class="app-shell" :class="{'play-shell':isMember}">

@@ -15,7 +15,7 @@ class AcademyController {
             'attempt'=>$attempt?$s->attemptData($attempt,true):null,'approved'=>$s->approved($u),
             'market_access'=>$s->marketAccess($u),'gift_balance'=>$s->giftBalance($u),
             'gift_awarded'=>$order?(int)WalletEntry::where('user_id',$u->id)->where('reference','membership-gift:'.$order->id)->where('kind','gift')->value('amount'):0,
-            'demo'=>$s->demo(),'can_skip_demo'=>$s->demo() && $order?->payment_mode==='demo','solo_demo'=>\App\Services\DemoLabService::visible($u)]);
+            'demo'=>$s->demo(),'can_skip_demo'=>$s->canSkipDemo() && $order?->payment_mode==='demo','solo_demo'=>\App\Services\DemoLabService::visible($u)]);
     }
     public function purchase(Request $r,AcademyService $s){
         $d=$r->validate(['package_id'=>'required|integer|min:1','expected_price'=>'required|integer|min:0','confirm'=>'accepted']);
@@ -39,6 +39,6 @@ class AcademyController {
     }
     public function wallet(Request $r,AcademyService $s,\App\Services\MarketService $market){
         $u=$r->user();$s->assertMember($u);
-        return response()->json(array_merge($market->balances($u),['market_access'=>$market->access($u),'entries'=>WalletEntry::where('user_id',$u->id)->latest('id')->paginate(20),'demo'=>$s->demo()]));
+        return response()->json(array_merge($market->balances($u),['market_access'=>$market->access($u),'entries'=>WalletEntry::where('user_id',$u->id)->latest('id')->paginate(20),'demo'=>$market->canTopup()]));
     }
 }
