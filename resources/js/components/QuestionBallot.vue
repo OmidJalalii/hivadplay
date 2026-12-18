@@ -5,6 +5,7 @@ import {CheckCircle2,Vote,LockKeyhole,Trophy,Crown,ChevronDown,ChevronLeft,Chevr
 import {fa} from '../api';
 import OptionMedia from './OptionMedia.vue';
 import OptionSupport from './OptionSupport.vue';
+import ContextHelp from './ContextHelp.vue';
 const props=defineProps({stage:Object,council:Object,canVote:Boolean,busy:Boolean,admin:Boolean});
 const emit=defineEmits(['vote','tie']);
 const idx=ref(0),draft=ref([]),reason=ref('');
@@ -59,14 +60,19 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
  <div class="question-nav"><button type="button" class="icon-btn" :disabled="idx===0||busy" aria-label="سؤال قبلی" @click="idx--"><ChevronRight :size="20"/></button><b>سؤال {{fa(idx+1)}} از {{fa(questions.length)}}</b><button type="button" class="icon-btn" :disabled="idx>=questions.length-1||busy" aria-label="سؤال بعدی" @click="idx++"><ChevronLeft :size="20"/></button></div>
  <div class="question-progress"><button v-for="(item,i) in questions" :key="item.id" type="button" :aria-label="'سؤال '+fa(i+1)" :aria-current="i===idx?'step':undefined" :class="{current:i===idx,answered:item.own_choices?.length}" :disabled="busy" @click="idx=i">{{fa(i+1)}}</button></div>
  <h3>{{q.title}}</h3><p v-if="q.description" class="justify">{{q.description}}</p>
- <small>{{fa(q.max_choices)}} انتخاب مجاز · {{fa(q.winner_count)}} برنده <template v-if="!q.vote_public&&!completed"> · <LockKeyhole :size="13"/> نتیجه فعلاً مخفی است</template></small>
+ <div class="question-rules">
+  <small>{{fa(q.max_choices)}} انتخاب مجاز · {{fa(q.winner_count)}} برنده <template v-if="!q.vote_public&&!completed"> · <LockKeyhole :size="13"/> نتیجه فعلاً مخفی است</template></small>
+  <ContextHelp v-if="!completed" :tip-key="'vote-fallback-'+stage.id+'-'+q.id" title="اگر رأی کافی ثبت نشود چه می‌شود؟">
+   <span>ابتدا رأی‌های ثبت‌شده در همین نوبت حساب می‌شوند. اگر هنوز جای برنده‌ای خالی باشد، اول گزینه‌های پیش‌فرض و بعد گزینه‌های تأییدشده به ترتیب ثبت انتخاب می‌شوند.</span>
+   <span v-if="defaultTitles.length">گزینهٔ پیش‌فرض این سؤال {{defaultTitles.join('، ')}} است.</span>
+  </ContextHelp>
+ </div>
  <p v-if="tieMode" class="hint">برای رفع تساوی، {{fa(limit)}} گزینه از میان گزینه‌های مساوی انتخاب کنید و دلیل را ثبت کنید.</p>
  <p v-else-if="council.phase==='runoff'&&!q.can_answer" class="hint">این سؤال به دور دوم نیاز ندارد.</p>
  <p v-if="previousTitles.length" class="hint">
   <strong>انتخاب نوبت قبلی شما</strong> {{previousTitles.join('، ')}}
   <template v-if="editable"> · برای این نوبت می‌توانید همان گزینه یا گزینهٔ دیگری را انتخاب کنید.</template>
  </p>
- <p v-if="!completed" class="hint">اگر رأی کافی ثبت نشود، نتیجه با رأی‌های همین نوبت تعیین می‌شود. جای خالی با پیش‌فرض‌ها و سپس به ترتیب ثبت گزینه‌های تأییدشده پر می‌شود.<template v-if="defaultTitles.length"> پیش‌فرض: {{defaultTitles.join('، ')}}</template></p>
  <p v-if="completed&&fallbackReasons[q.result?.fallback_reason]" class="academy-success">{{fallbackReasons[q.result.fallback_reason]}}</p>
  <TransitionGroup name="question-rank" tag="div" class="question-options" data-vote-options tabindex="-1" role="group" aria-label="گزینه‌های رأی">
   <article v-for="o in options" :key="o.id" class="question-option"
@@ -99,4 +105,6 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
  </div>
  <p v-if="!admin&&editable&&!completed" role="status" class="vote-saved">{{busy?'در حال ثبت…':selected.length?'انتخاب شما ثبت شد.':'با انتخاب گزینه، رأی شما همان لحظه ثبت می‌شود.'}}</p><small v-if="completed&&q.result?.round===2">امتیازهای نمایش‌داده‌شده مربوط به گزینه‌های حاضر در دور دوم است.</small><p v-if="completed" class="academy-success"><Trophy :size="20"/> نتیجه سؤال قطعی شد.</p><p v-if="council.status==='blocked'" class="hint">نتیجه قطعی نشده است؛ حد نصاب یا شرایط شورا کامل نیست.</p>
  </section></template>
-<style scoped>.question-ballot{display:grid;gap:10px;min-width:0}.question-nav{display:flex;align-items:center;justify-content:space-between;color:#eac66f}.question-progress{display:flex;gap:5px;overflow:auto}.question-progress button{flex:none;width:33px;height:33px;border:1px solid #ffffff25;background:none;color:#ddd;border-radius:50%;font:inherit;cursor:pointer}.question-progress button.current{border-color:#efd28b;color:#efd28b}.question-progress button.answered{background:#2c4138}.question-ballot h3{margin:0;color:#efd28b}.question-ballot small{color:#bfc1ca;font-size:12px}.question-ballot small svg{display:inline;vertical-align:middle}.question-options{display:grid;gap:8px}.question-option{display:grid;gap:8px;padding:12px;border:1px solid #ffffff1c;border-radius:13px;background:#23252d;min-width:0}.question-option.chosen{border-color:#d4b15b99}.question-option.winner{border-color:#83c8ad}.question-option-heading{display:flex;justify-content:space-between;align-items:center;gap:6px}.question-option img{max-width:100%;max-height:240px;object-fit:contain;border-radius:9px}.question-save{display:grid;gap:6px}.question-rank-move{transition:transform .45s cubic-bezier(.2,.7,.25,1)}@media(prefers-reduced-motion:reduce){.question-rank-move{transition:none}}.question-option-heading{cursor:pointer;list-style:none}.question-option-heading::-webkit-details-marker{display:none}.question-option-heading b{flex:1}.question-option-details{display:grid;gap:8px;padding-block-start:10px}.question-option details[open]>.question-option-heading>svg{transform:rotate(180deg)}</style>
+<style scoped>.question-ballot{display:grid;gap:10px;min-width:0}.question-nav{display:flex;align-items:center;justify-content:space-between;color:#eac66f}.question-progress{display:flex;gap:5px;overflow:auto}.question-progress button{flex:none;width:33px;height:33px;border:1px solid #ffffff25;background:none;color:#ddd;border-radius:50%;font:inherit;cursor:pointer}.question-progress button.current{border-color:#efd28b;color:#efd28b}.question-progress button.answered{background:#2c4138}.question-ballot h3{margin:0;color:#efd28b}.question-ballot small{color:#bfc1ca;font-size:12px}.question-ballot small svg{display:inline;vertical-align:middle}.question-options{display:grid;gap:8px}.question-option{display:grid;gap:8px;padding:12px;border:1px solid #ffffff1c;border-radius:13px;background:#23252d;min-width:0}.question-option.chosen{border-color:#d4b15b99}.question-option.winner{border-color:#83c8ad}.question-option-heading{display:flex;justify-content:space-between;align-items:center;gap:6px}.question-option img{max-width:100%;max-height:240px;object-fit:contain;border-radius:9px}.question-save{display:grid;gap:6px}.question-rank-move{transition:transform .45s cubic-bezier(.2,.7,.25,1)}@media(prefers-reduced-motion:reduce){.question-rank-move{transition:none}}.question-option-heading{cursor:pointer;list-style:none}.question-option-heading::-webkit-details-marker{display:none}.question-option-heading b{flex:1}.question-option-details{display:grid;gap:8px;padding-block-start:10px}.question-option details[open]>.question-option-heading>svg{transform:rotate(180deg)}
+.question-rules{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+</style>

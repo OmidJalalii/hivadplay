@@ -310,7 +310,7 @@ test('mission vote shortcut focuses the compact option list after the council lo
   options:[{id:11,stage_question_id:3,title:'بار تا سپیده‌دم',description:'جزئیات داستان برای رأی‌دهندگان',approved:true,cost:0}]};
  const council={phase:'final_vote',current_step,deadline,windows:Array(6).fill(deadline),starts_at:'2098-12-28T00:00:00Z',
   status:'running',own_stake:1000000,own_weight:10,own_requests:[],demo:true,vote_public:true,
-  questions:[{id:3,title:'کدام داستان؟',winner_count:1,max_choices:1,can_answer:true,allowed_ids:[11],own_choices:[11],
+  questions:[{id:3,title:'کدام داستان؟',winner_count:1,max_choices:1,can_answer:true,allowed_ids:[11],own_choices:[11],default_option_ids:[11],
    vote_public:true,public_support:{11:10},rank_order:[11],public_voters:{11:[{id:71,name:'عضو نمونه'}]}}]};
  let releaseCouncil;
  const councilReady=new Promise(resolve=>{releaseCouncil=resolve;});
@@ -333,6 +333,13 @@ test('mission vote shortcut focuses the compact option list after the council lo
  await card.locator('summary').click();
  await expect(card.getByText('جزئیات داستان برای رأی‌دهندگان')).toBeVisible();
  await expect(card.getByRole('meter')).toBeVisible();
+ const ruleHelp=page.getByRole('region',{name:'اگر رأی کافی ثبت نشود چه می‌شود؟'});
+ await expect(page.getByText('ابتدا رأی‌های ثبت‌شده در همین نوبت حساب می‌شوند.',{exact:false})).toHaveCount(0);
+ await page.getByRole('button',{name:'راهنما: اگر رأی کافی ثبت نشود چه می‌شود؟'}).click();
+ await expect(ruleHelp).toBeVisible();
+ await expect(ruleHelp).toContainText('بار تا سپیده‌دم');
+ await ruleHelp.getByRole('button',{name:'بستن راهنما'}).click();
+ await expect(ruleHelp).toHaveCount(0);
 });
 
 test('member vote is saved with one click and public support is not shown during sealed voting',async({page})=>{
