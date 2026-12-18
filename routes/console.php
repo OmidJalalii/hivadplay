@@ -14,6 +14,16 @@ Artisan::command('hivad:reset-road-workshop {--confirm-reset}',function(){
     return 0;
 });
 
+Artisan::command('hivad:clear-workshop-runs {--confirm-clear}',function(){
+    if(!app()->environment('local')||!$this->option('confirm-clear')){
+        $this->error('Use --confirm-clear on the local workshop database to delete workshop runs.');
+        return 1;
+    }
+    $count=app(\App\Services\WorkshopRunCleanup::class)->clear();
+    $this->info("Removed {$count} workshop runs. Source games are ready for a fresh test.");
+    return 0;
+});
+
 Artisan::command('hivad:release-check',function(){
     $checks=app(\App\Services\ReleaseReadiness::class)->checks();
     foreach($checks as $name=>$passed)$this->line(($passed?'PASS ':'FAIL ').$name);

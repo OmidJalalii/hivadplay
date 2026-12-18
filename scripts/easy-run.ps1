@@ -1,6 +1,7 @@
-param([switch]$Update,[switch]$OnlineDependencies,[switch]$ForceBuild,[switch]$Workshop,[switch]$ResetRoadWorkshop)
+param([switch]$Update,[switch]$OnlineDependencies,[switch]$ForceBuild,[switch]$Workshop,[switch]$ResetRoadWorkshop,[switch]$ClearWorkshopRuns)
 $ErrorActionPreference='Stop'
-if ($ResetRoadWorkshop) {$Workshop=$true}
+if ($ResetRoadWorkshop -and $ClearWorkshopRuns) {throw 'Use only one workshop cleanup option.'}
+if ($ResetRoadWorkshop -or $ClearWorkshopRuns) {$Workshop=$true}
 $root=Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $runtime=Join-Path $root '.runtime'
@@ -133,6 +134,8 @@ try {
   catch {throw "Local $databaseMode migration failed. Resolve the error above and rerun the same launcher. $($_.Exception.Message)"}
   if ($ResetRoadWorkshop) {
     Invoke-Checked $php @('artisan','hivad:reset-road-workshop','--confirm-reset')
+  } elseif ($ClearWorkshopRuns) {
+    Invoke-Checked $php @('artisan','hivad:clear-workshop-runs','--confirm-clear')
   } else {
     Invoke-Checked $php @('artisan','db:seed','--class=Database\Seeders\DemoSeeder','--force')
   }
@@ -171,6 +174,7 @@ try {
   if ($health.StatusCode -ne 200) {throw 'Health check failed.'}
   Write-Host 'Ready: http://127.0.0.1:8010' -ForegroundColor Green
   if ($ResetRoadWorkshop) {Write-Host 'Workshop: Season 1 and Teh-e Jadeh are ready.'}
+  elseif ($ClearWorkshopRuns) {Write-Host 'Workshop: all test runs cleared. Create a fresh run from the source game.'}
   elseif ($Workshop) {Write-Host 'Workshop: existing workshop games are preserved.'}
   Write-Host 'Demo administrator: 09120000001 / OTP 12345'
   Start-Process 'http://127.0.0.1:8010'

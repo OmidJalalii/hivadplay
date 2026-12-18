@@ -50,6 +50,35 @@ class PhaseFiveTest extends TestCase {
    ->assertJsonPath('current.active',8)
    ->assertJsonCount(8,'members.data');
  }
+ public function test_workshop_cleanup_deletes_all_runs_and_preserves_source_data():void{
+  [$admin,$source]=$this->setupCouncil();
+  config(['hivad.blank_workshop'=>true,'hivad.release_enabled'=>false]);
+  $workshop=app(\App\Services\BuildWorkshopService::class);
+  $originalInvestments=$source->investments()->count();
+  $originalStages=$source->stages()->count();
+
+  $workshop->startClean($admin,$source->id);
+  $first=$workshop->latestRun($source->id);
+  $workshop->advance($admin,$first->id);
+  $investment=$first->investments()->firstOrFail();
+  $walletEntry=WalletEntry::where('investment_id',$investment->id)->firstOrFail();
+  $workshop->startClean($admin,$source->id);
+  $second=$workshop->latestRun($source->id);
+
+  $cleanup=app(\App\Services\WorkshopRunCleanup::class);
+  $this->assertSame(2,$cleanup->clear());
+  $this->assertDatabaseMissing('game_projects',['id'=>$first->id]);
+  $this->assertDatabaseMissing('game_projects',['id'=>$second->id]);
+  $this->assertSame($originalInvestments,$source->investments()->count());
+  $this->assertSame($originalStages,$source->stages()->count());
+  $this->assertDatabaseHas('wallet_entries',['id'=>$walletEntry->id,'investment_id'=>null,'amount'=>$walletEntry->amount]);
+  $this->assertSame(0,$cleanup->clear());
+
+  $workshop->startClean($admin,$source->id);
+  $fresh=$workshop->latestRun($source->id);
+  $this->assertFalse($fresh->investments()->exists());
+  $this->assertSame('draft',$fresh->stages()->orderBy('position')->firstOrFail()->status);
+ }
  public function test_a_fresh_workshop_run_starts_with_new_accounts_and_no_prior_stage_activity():void{
   [$admin,$source]=$this->setupCouncil();
   config(['hivad.blank_workshop'=>true,'hivad.release_enabled'=>false]);
