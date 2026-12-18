@@ -38,6 +38,7 @@ jobs:
           node-version: '22'
       - run: composer install --prefer-dist --no-interaction --no-progress
       - run: bash scripts/test-cpanel-installer.sh
+      - run: cp .env.example .env
       - run: php artisan test --filter='TeamPilotTest|PhaseSixTest'
       - run: npm install --no-audit --no-fund
       - run: npm run build

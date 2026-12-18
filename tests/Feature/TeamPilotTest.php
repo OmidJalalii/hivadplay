@@ -43,6 +43,8 @@ final class TeamPilotTest extends TestCase
             $answers=collect($attempt->snapshot)->mapWithKeys(fn($question)=>[$question['id']=>$question['correct_index']])->all();
             $academy->submit($member,$attempt->id,$answers);
             $academy->review($admin,$attempt->id,'approve',null);
+            $member->refresh();
+            $this->assertTrue($market->access($member));
             $market->invest($member,$p->id,1000000,(string)Str::uuid(),$market->data($p,$member)['terms_version']);
         }
         $stages=app(StageService::class);
