@@ -11,6 +11,8 @@ const emit=defineEmits(['vote','tie']);
 const idx=ref(0),draft=ref([]),reason=ref('');
 const questions=computed(()=>props.council.questions||[]);
 const q=computed(()=>questions.value[Math.min(idx.value,questions.value.length-1)]);
+const showQuestionNav=computed(()=>props.admin||questions.value.length>1);
+watch(()=>questions.value.length,count=>{idx.value=Math.min(idx.value,Math.max(0,count-1));});
 const completed=computed(()=>props.council.status==='completed');
 const tieMode=computed(()=>props.admin&&props.council.phase==='tie_break'&&q.value?.result?.tie_ids?.length);
 const limit=computed(()=>tieMode.value?q.value.result.needed:q.value?.max_choices||1);
@@ -57,9 +59,9 @@ const defaultTitles=computed(()=>props.stage.options.filter(option=>q.value?.def
 function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Number(v?.score??v??0),0);return total?Math.round(100*Number(scores.value[id]?.score??scores.value[id]??0)/total):0;}
 </script>
 <template><section v-if="q" class="question-ballot">
- <div class="question-nav"><button type="button" class="icon-btn" :disabled="idx===0||busy" aria-label="سؤال قبلی" @click="idx--"><ChevronRight :size="20"/></button><b>سؤال {{fa(idx+1)}} از {{fa(questions.length)}}</b><button type="button" class="icon-btn" :disabled="idx>=questions.length-1||busy" aria-label="سؤال بعدی" @click="idx++"><ChevronLeft :size="20"/></button></div>
- <div class="question-progress"><button v-for="(item,i) in questions" :key="item.id" type="button" :aria-label="'سؤال '+fa(i+1)" :aria-current="i===idx?'step':undefined" :class="{current:i===idx,answered:item.own_choices?.length}" :disabled="busy" @click="idx=i">{{fa(i+1)}}</button></div>
- <h3>{{q.title}}</h3><p v-if="q.description" class="justify">{{q.description}}</p>
+ <div v-if="showQuestionNav" class="question-nav"><button type="button" class="icon-btn" :disabled="idx===0||busy" aria-label="سؤال قبلی" @click="idx--"><ChevronRight :size="20"/></button><b>سؤال {{fa(idx+1)}} از {{fa(questions.length)}}</b><button type="button" class="icon-btn" :disabled="idx>=questions.length-1||busy" aria-label="سؤال بعدی" @click="idx++"><ChevronLeft :size="20"/></button></div>
+ <div v-if="showQuestionNav" class="question-progress"><button v-for="(item,i) in questions" :key="item.id" type="button" :aria-label="'سؤال '+fa(i+1)" :aria-current="i===idx?'step':undefined" :class="{current:i===idx,answered:item.own_choices?.length}" :disabled="busy" @click="idx=i">{{fa(i+1)}}</button></div>
+ <h3>{{q.title}} <ContextHelp v-if="!admin&&editable&&!completed" :tip-key="'vote-how-'+stage.id+'-'+q.id" title="چطور رأی بدهم؟" anchored>با انتخاب گزینه، رأی شما همان لحظه ثبت می‌شود. تا پایان مهلت می‌توانید انتخابتان را تغییر دهید.</ContextHelp></h3><p v-if="q.description" class="justify">{{q.description}}</p>
  <div class="question-rules">
   <small>{{fa(q.max_choices)}} انتخاب مجاز · {{fa(q.winner_count)}} برنده <template v-if="!q.vote_public&&!completed"> · <LockKeyhole :size="13"/> نتیجه فعلاً مخفی است</template></small>
   <ContextHelp v-if="!completed" :tip-key="'vote-fallback-'+stage.id+'-'+q.id" title="اگر رأی کافی ثبت نشود چه می‌شود؟">
@@ -71,7 +73,6 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
  <p v-else-if="council.phase==='runoff'&&!q.can_answer" class="hint">این سؤال به دور دوم نیاز ندارد.</p>
  <p v-if="previousTitles.length" class="hint">
   <strong>انتخاب نوبت قبلی شما</strong> {{previousTitles.join('، ')}}
-  <template v-if="editable"> · برای این نوبت می‌توانید همان گزینه یا گزینهٔ دیگری را انتخاب کنید.</template>
  </p>
  <p v-if="completed&&fallbackReasons[q.result?.fallback_reason]" class="academy-success">{{fallbackReasons[q.result.fallback_reason]}}</p>
  <TransitionGroup name="question-rank" tag="div" class="question-options" data-vote-options tabindex="-1" role="group" aria-label="گزینه‌های رأی">
@@ -103,7 +104,7 @@ function support(id){const total=Object.values(scores.value).reduce((n,v)=>n+Num
   <label>دلیل رفع تساوی<textarea v-model="reason" rows="2" maxlength="3000"/></label>
   <button type="button" class="btn primary" :disabled="busy||draft.length!==limit||!reason.trim()" @click="saveTie">ثبت رفع تساوی</button>
  </div>
- <p v-if="!admin&&editable&&!completed" role="status" class="vote-saved">{{busy?'در حال ثبت…':selected.length?'انتخاب شما ثبت شد.':'با انتخاب گزینه، رأی شما همان لحظه ثبت می‌شود.'}}</p><small v-if="completed&&q.result?.round===2">امتیازهای نمایش‌داده‌شده مربوط به گزینه‌های حاضر در دور دوم است.</small><p v-if="completed" class="academy-success"><Trophy :size="20"/> نتیجه سؤال قطعی شد.</p><p v-if="council.status==='blocked'" class="hint">نتیجه قطعی نشده است؛ حد نصاب یا شرایط شورا کامل نیست.</p>
+ <p v-if="!admin&&editable&&!completed&&(busy||selected.length)" role="status" class="vote-saved">{{busy?'در حال ثبت…':'انتخاب شما ثبت شد.'}}</p><small v-if="completed&&q.result?.round===2">امتیازهای نمایش‌داده‌شده مربوط به گزینه‌های حاضر در دور دوم است.</small><p v-if="completed" class="academy-success"><Trophy :size="20"/> نتیجه سؤال قطعی شد.</p><p v-if="council.status==='blocked'" class="hint">نتیجه قطعی نشده است؛ حد نصاب یا شرایط شورا کامل نیست.</p>
  </section></template>
 <style scoped>.question-ballot{display:grid;gap:10px;min-width:0}.question-nav{display:flex;align-items:center;justify-content:space-between;color:#eac66f}.question-progress{display:flex;gap:5px;overflow:auto}.question-progress button{flex:none;width:33px;height:33px;border:1px solid #ffffff25;background:none;color:#ddd;border-radius:50%;font:inherit;cursor:pointer}.question-progress button.current{border-color:#efd28b;color:#efd28b}.question-progress button.answered{background:#2c4138}.question-ballot h3{margin:0;color:#efd28b}.question-ballot small{color:#bfc1ca;font-size:12px}.question-ballot small svg{display:inline;vertical-align:middle}.question-options{display:grid;gap:8px}.question-option{display:grid;gap:8px;padding:12px;border:1px solid #ffffff1c;border-radius:13px;background:#23252d;min-width:0}.question-option.chosen{border-color:#d4b15b99}.question-option.winner{border-color:#83c8ad}.question-option-heading{display:flex;justify-content:space-between;align-items:center;gap:6px}.question-option img{max-width:100%;max-height:240px;object-fit:contain;border-radius:9px}.question-save{display:grid;gap:6px}.question-rank-move{transition:transform .45s cubic-bezier(.2,.7,.25,1)}@media(prefers-reduced-motion:reduce){.question-rank-move{transition:none}}.question-option-heading{cursor:pointer;list-style:none}.question-option-heading::-webkit-details-marker{display:none}.question-option-heading b{flex:1}.question-option-details{display:grid;gap:8px;padding-block-start:10px}.question-option details[open]>.question-option-heading>svg{transform:rotate(180deg)}
 .question-rules{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

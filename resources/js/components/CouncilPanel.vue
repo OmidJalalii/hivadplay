@@ -223,8 +223,9 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
   <QuestionBallot v-if="c.questions?.length" :stage="stage" :council="c" :can-vote="canVote" :admin="admin" :busy="busy" @vote="voteQuestion" @tie="body=>action('tie',body)"/>
   <template v-else>
   <p v-if="c.result?.fallback_reason" class="hint">{{c.result.fallback_reason==='leading_votes'?'رأی کافی ثبت نشد. نتیجه با رأی‌های همین نوبت تعیین شد.':'رأی کافی ثبت نشد و گزینه بر اساس ترتیب ثبت گزینه‌های تأییدشده انتخاب شد.'}}</p>
-  <p v-else-if="active" class="hint">اگر رأی کافی ثبت نشود، رأی‌های این نوبت تعیین‌کننده‌اند. اگر از آن‌ها برنده مشخص نشود، ترتیب ثبت گزینه‌های تأییدشده ملاک است.</p>
-  <div v-if="!admin&&canVote" class="council-choice-heading"><div><h3>{{c.own_vote?'انتخاب شما':'گزینه دلخواهتان را انتخاب کنید'}}</h3><small>{{c.own_vote?'تا پایان مهلت امکان تغییر انتخاب دارید.':'گزینه‌ها را بررسی کنید و رأی خود را ثبت کنید.'}}</small></div><ContextHelp tip-key="council-weight-summary" title="قواعد رأی و اثرگذاری"><span>وزن رأی شما: {{fa(Math.round(c.own_weight*100)/100)}} از ۱۰۰ امتیاز.</span><span>۶۵ امتیاز بر اساس مشارکت و ۳۰ امتیاز به‌طور برابر تقسیم می‌شود. ۵ امتیاز هیواد فقط برای رفع تساوی است. نسبت مشارکت، وزن رأی و حمایت فعلی متفاوت‌اند و هیچ‌کدام سود قطعی را تعیین نمی‌کنند.</span></ContextHelp></div>
+  <p v-else-if="active&&admin" class="hint">اگر رأی کافی ثبت نشود، رأی‌های این نوبت تعیین‌کننده‌اند. اگر از آن‌ها برنده مشخص نشود، ترتیب ثبت گزینه‌های تأییدشده ملاک است.</p>
+  <div v-else-if="active&&!admin" class="question-rules"><ContextHelp :tip-key="'vote-fallback-'+stage.id" title="اگر رأی کافی ثبت نشود چه می‌شود؟" anchored>اگر رأی کافی ثبت نشود، رأی‌های این نوبت تعیین‌کننده‌اند. اگر از آن‌ها برنده مشخص نشود، ترتیب ثبت گزینه‌های تأییدشده ملاک است.</ContextHelp></div>
+  <div v-if="!admin&&canVote" class="council-choice-heading"><div><h3>{{c.own_vote?'انتخاب شما':'گزینه دلخواهتان را انتخاب کنید'}}</h3></div><ContextHelp tip-key="council-weight-summary" title="قواعد رأی و اثرگذاری"><span>گزینه‌ها را بررسی کنید و رأی خود را ثبت کنید. تا پایان مهلت امکان تغییر انتخاب دارید.</span><span>وزن رأی شما: {{fa(Math.round(c.own_weight*100)/100)}} از ۱۰۰ امتیاز.</span><span>۶۵ امتیاز بر اساس مشارکت و ۳۰ امتیاز به‌طور برابر تقسیم می‌شود. ۵ امتیاز هیواد فقط برای رفع تساوی است. نسبت مشارکت، وزن رأی و حمایت فعلی متفاوت‌اند و هیچ‌کدام سود قطعی را تعیین نمی‌کنند.</span></ContextHelp></div>
   <details class="hp-tools option-compare" v-if="options.length>1">
    <summary>مقایسه گزینه‌ها <small>جزئیات</small></summary>
    <div class="hp-side">
@@ -255,7 +256,7 @@ defineExpose({options,canVote:computed(()=>canVote.value&&!c.value?.questions?.l
   </div>
   <p v-if="!admin&&c.own_vote" class="vote-saved" role="status"><CheckCircle2 :size="17"/> انتخاب شما ثبت شده است.</p>
   </template>
-  <div v-if="!c.questions?.length&&!admin&&supportOpen" class="vote-support-note">درصد حمایت گزینه‌ها موقتی است. <ContextHelp tip-key="vote-support" title="درصد حمایت چیست؟">درصدها سهم تقریبی از حمایت‌های ثبت‌شده هستند، نه احتمال قطعی برنده شدن.</ContextHelp></div>
+  <div v-if="!c.questions?.length&&!admin&&supportOpen" class="vote-support-note"><ContextHelp tip-key="vote-support" title="درصد حمایت چیست؟" anchored>درصد حمایت گزینه‌ها موقتی است. درصدها سهم تقریبی از حمایت‌های ثبت‌شده هستند، نه احتمال قطعی برنده شدن.</ContextHelp></div>
   <div v-if="!admin&&c.own_stake&&!canVote" class="council-read-weight"><small>وزن رأی شما: {{fa(Math.round(c.own_weight*100)/100)}} از ۱۰۰</small><ContextHelp tip-key="council-weight-read" title="قواعد رأی">۶۵ امتیاز بر اساس مشارکت و ۳۰ امتیاز به‌طور برابر؛ ۵ امتیاز هیواد فقط برای رفع تساوی.</ContextHelp></div>
 
   <details v-if="admin" open><summary>قواعد رأی و میزان تأثیر شما</summary><p>۶۵ امتیاز بر اساس مبلغ مشارکت و ۳۰ امتیاز به‌طور برابر بین اعضای شورا تقسیم می‌شود. ۵ امتیاز هیواد فقط در صورت تساوی استفاده می‌شود.</p>
